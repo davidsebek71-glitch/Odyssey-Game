@@ -2910,6 +2910,7 @@ var combatSubPhase     = 'story';   // story | rolling | spell | trivia | result
 var combatRollData     = null;      // { alliance_roll, god_roll, ... }
 var triviaTimerHandle  = null;
 var triviaAnswered     = false;
+var spellSkipSent      = false; // the skip is sent once per spell step (button + auto-skip can both fire)
 
 // ── startCombatReady ──────────────────────────────────────────────────────────
 // Leader-triggered. Marks this player as ready. When all present members are
@@ -3036,6 +3037,7 @@ function showRollAnimation(data) {
 // Followers see the same cards but buttons are disabled.
 async function showSpellPhase() {
   combatSubPhase = 'spell';
+  spellSkipSent = false;
   showCombatPhase('spell');
 
   var isLeader = raceState && raceState.is_leader;
@@ -3148,6 +3150,8 @@ async function applySpell(spellId) {
 }
 
 async function skipSpell() {
+  if (spellSkipSent) return;
+  spellSkipSent = true;
   var fateBtn = document.getElementById('btn-accept-fate');
   if (fateBtn) fateBtn.disabled = true;
   try {
@@ -3184,6 +3188,24 @@ async function showTriviaPhase() {
     await loadState();
     cs = raceState && raceState.combat_state;
     retries++;
+  }
+
+  // The leader answered while this screen was still loading (a second call
+  // arrived late): keep the screen they answered on, with its Continue button.
+  if (triviaAnswered) return;
+  // Already answered on the server (e.g. after a reload): show it as answered
+  // with the Continue button instead of fresh, dead answer buttons.
+  if (isLeader && cs && cs.trivia_answered) {
+    triviaAnswered = true;
+    document.getElementById('trivia-question-text').textContent = cs.trivia_question_text || '';
+    document.getElementById('trivia-answer-grid').innerHTML = '';
+    var fb0 = document.getElementById('trivia-feedback');
+    fb0.textContent = cs.trivia_correct ? '✦ Your answer was correct.' : '✗ Your answer was not correct.';
+    fb0.style.color = cs.trivia_correct ? '#8ae08a' : '#e07070';
+    var cb0 = document.getElementById('btn-continue-combat');
+    cb0.disabled = false; cb0.textContent = 'Accept the Outcome →'; cb0.style.display = 'block';
+    startPolling();
+    return;
   }
 
   // If question still not available after retries, show placeholder so timer
