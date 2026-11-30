@@ -6,7 +6,7 @@ const RNG = ENV.RNG_FILE;
 const call = async (t, m, p, b) => { const r = await fetch(B + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined }); let j = {}; try { j = await r.json(); } catch {} return { status: r.status, ...j }; };
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: 'pw-test-1' })).token;
 const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) problems.push(msg); };
-const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/data/monsters.json', 'utf8')).monsters.map(m => [m.key, m]));
+const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/content/monsters.json', 'utf8')).monsters.map(m => [m.key, m]));
 const pts = async t => (await call(t, 'GET', '/olympus/state')).alliance.total_points;
 const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
 

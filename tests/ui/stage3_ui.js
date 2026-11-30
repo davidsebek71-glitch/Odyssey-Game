@@ -28,7 +28,7 @@ const TRIAL = `UI trial ${stamp}`, PUZZLE = `UI puzzle ${stamp}`;
   const t = await open(T, '/teacher.html', { name: 'Teacher', type: 'teacher' });
   await t.click('text=Oracle & Labyrinth'); await t.waitForURL('**/reading_admin.html');
   await t.waitForSelector('text=Import (paste JSON)'); await t.click('text=Import (paste JSON)');
-  const sample = JSON.parse(fs.readFileSync(ENV.REPO + '/data/oracle_trial_format.json', 'utf8')); sample.title = TRIAL;
+  const sample = JSON.parse(fs.readFileSync(ENV.REPO + '/content/oracle_trial_format.json', 'utf8')); sample.title = TRIAL;
   await t.fill('textarea', JSON.stringify(sample)); await t.click('text=Open in editor');
   await t.waitForSelector('.qbox');
   check((await t.locator('.qbox').count()) === 8, `import opens the editor with ${await t.locator('.qbox').count()} questions`);

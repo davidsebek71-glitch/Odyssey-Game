@@ -115,7 +115,7 @@ module.exports = function registerOracleRoutes(app, deps) {
     res.json({ trial: Object.assign(t, { sections: parse(t.sections, []) }), questions: getQuestions(t.trial_id), attempts: attemptCount(t.trial_id) });
   });
 
-  // Create or import (same JSON shape; see data/oracle_trial_format.json)
+  // Create or import (same JSON shape; see content/oracle_trial_format.json)
   app.post('/api/teacher/oracle/trials', authenticateToken, (req, res) => {
     if (!teacherOnly(req, res)) return;
     try {

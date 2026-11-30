@@ -32,7 +32,7 @@ fi
 
 # ── A copy of the app with its own fresh database ────────────────────────────
 mkdir -p "$WORK/app" "$SHOTS_DIR"
-cp -r "$REPO/server.js" "$REPO/database.js" "$REPO/package.json" "$REPO/routes" "$REPO/lib" "$REPO/data" "$REPO/public" "$WORK/app/"
+cp -r "$REPO/server.js" "$REPO/database.js" "$REPO/package.json" "$REPO/routes" "$REPO/lib" "$REPO/content" "$REPO/public" "$WORK/app/"
 ln -s "$REPO/node_modules" "$WORK/app/node_modules"
 echo '[]' > "$RNG_FILE"
 

@@ -49,9 +49,9 @@ module.exports = function registerIslandRoutes(app, deps) {
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
 
-  // ── Quest content: data/island_quests.json → island_quests (upsert by quest_key)
+  // ── Quest content: content/island_quests.json → island_quests (upsert by quest_key)
   function loadQuestFile() {
-    const file = path.join(__dirname, '..', 'data', 'island_quests.json');
+    const file = path.join(__dirname, '..', 'content', 'island_quests.json');
     let data;
     try { data = JSON.parse(fs.readFileSync(file, 'utf8')); }
     catch (e) { console.error('❌ island_quests.json could not be read:', e.message); return; }
