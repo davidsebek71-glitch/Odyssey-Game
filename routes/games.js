@@ -5,7 +5,7 @@
 // same engine in the browser and here. Student input is never run as code.
 //
 // Levels
-//   starter  — a template (data/game_templates.json); only names, pictures,
+//   starter  — a template (content/game_templates.json); only names, pictures,
 //              words, questions and positions may change
 //   builder  — a template plus adding/removing things and rules (max 10 rules)
 //   inventor — start blank (max 8 rules)
@@ -34,7 +34,7 @@ const PLAYTEST = {
 };
 
 function loadTemplates() {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'game_templates.json'), 'utf8')).templates || []; }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'game_templates.json'), 'utf8')).templates || []; }
   catch (e) { console.error('❌ game_templates.json:', e.message); return []; }
 }
 const str = (v, max) => typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : '';

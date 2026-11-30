@@ -3,9 +3,9 @@
 // ----------------------------------------------------------------------------
 // God powers: a student writes an evidence card for a god (claim + quotation);
 // when the teacher approves it the student holds that god's power, and their
-// whole alliance can use it in battles. Gods: data/gods.json.
+// whole alliance can use it in battles. Gods: content/gods.json.
 //
-// Monsters (data/monsters.json) are awakened against an alliance by the teacher
+// Monsters (content/monsters.json) are awakened against an alliance by the teacher
 // (chosen, or a random "Fate" roll). An awake monster blocks ONE thing:
 //   harbor   — the alliance can't start voyage visits
 //   building — that building's bonus doesn't count (point bonus + battle power)
@@ -35,7 +35,7 @@ const BLOCKS = ['harbor', 'building', 'region'];
 const BLOCKABLE_BUILDINGS_WITH_POWER = { 'Stone Wall': 100, 'Wooden Wall': 50, 'Armory': 150, "Hero's Forge": 200 };
 
 function readJson(file, key) {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'))[key] || []; }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', file), 'utf8'))[key] || []; }
   catch (e) { console.error(`❌ data/${file}:`, e.message); return []; }
 }
 

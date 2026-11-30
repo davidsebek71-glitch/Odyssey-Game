@@ -776,7 +776,7 @@ async function initDatabase() {
 // god_powers:       a student's evidence card for a god; approved = power earned
 // island_monsters:  a monster awake against an alliance and what it blocks
 //                   (harbor | building | region). monster_key = built-in monster
-//                   from data/monsters.json; pin_id = a student-made monster.
+//                   from content/monsters.json; pin_id = a student-made monster.
 // monster_battles:  one battle (power chosen, questions, rolls, outcome)
 // monster_attributes: a student-made monster's four "impossible to escape"
 //                   attributes, each paired with a counter (god power or question)
@@ -1011,7 +1011,7 @@ function ensureStage3Tables() {
 }
 
 // ==================== ISLANDS (Stage 1) ====================
-// island_quests: quest content, loaded from data/island_quests.json at startup.
+// island_quests: quest content, loaded from content/island_quests.json at startup.
 // island_pins:   a student's work placed on their own island map. Also used
 //                for named map features (quest_id NULL, pin_type river/mountain/city).
 // Positions are percentages of the map image so they survive any display size.

@@ -41,7 +41,7 @@ initDatabase().then(() => {
   dbReady = true;
   console.log('✅ Database initialized');
 
-  // Islands (Stage 1): load quest content from data/island_quests.json
+  // Islands (Stage 1): load quest content from content/island_quests.json
   try { islandRoutes.loadQuestFile(); } catch (e) { console.error('❌ island quests:', e.message); }
 
   // ── Heroic Age column migration ───────────────────────────────────────────

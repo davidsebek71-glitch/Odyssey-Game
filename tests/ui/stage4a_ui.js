@@ -8,7 +8,7 @@ const B = ENV.BASE;
 const call = async (t, m, p, b) => (await fetch(B + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: 'pw-test-1' })).token;
 const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ ') + m); };
-const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/data/monsters.json', 'utf8')).monsters.map(m => [m.key, m]));
+const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/content/monsters.json', 'utf8')).monsters.map(m => [m.key, m]));
 
 (async () => {
   const T = await login('teacher', 'teacher@test.local'), C = await login('student', 'stuC@test.local'), D = await login('student', 'stuD@test.local');

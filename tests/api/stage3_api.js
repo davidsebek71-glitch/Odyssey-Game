@@ -5,7 +5,7 @@ const B = ENV.API;
 const call = async (t, m, p, b) => { const r = await fetch(B + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined }); let j = {}; try { j = await r.json(); } catch {} return { status: r.status, ...j }; };
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: 'pw-test-1' })).token;
 const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) problems.push(msg); };
-const sample = JSON.parse(fs.readFileSync(ENV.REPO + '/data/oracle_trial_format.json', 'utf8'));
+const sample = JSON.parse(fs.readFileSync(ENV.REPO + '/content/oracle_trial_format.json', 'utf8'));
 const pts = async t => (await call(t, 'GET', '/olympus/state')).alliance.total_points;
 
 (async () => {

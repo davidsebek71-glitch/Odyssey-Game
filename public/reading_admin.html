@@ -145,7 +145,7 @@ function renderTrials(d) {
       el('button', { class: 'btn primary', onclick: () => trialEditor(null) }, '+ New trial'),
       el('button', { class: 'btn', onclick: importTrial }, 'Import (paste JSON)')),
     d.trials.length ? el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Week', 'Trial', 'Words', 'Questions', 'Turned in / started', `In ${period()}`, ''].map((h, i) => el('th', { class: [0, 2, 3, 4].includes(i) ? 'n' : '', text: h })))), el('tbody', {}, rows)))
-      : el('p', { class: 'muted', text: 'No trials yet. Create one, or import the sample in data/oracle_trial_format.json.' })));
+      : el('p', { class: 'muted', text: 'No trials yet. Create one, or import the sample in content/oracle_trial_format.json.' })));
 }
 async function editTrial(id, readOnly) { const d = await api('GET', '/teacher/oracle/trials/' + id); trialEditor(d.trial, d.questions, readOnly); }
 async function copyTrial(id) {
@@ -153,7 +153,7 @@ async function copyTrial(id) {
   trialEditor(Object.assign({}, d.trial, { trial_id: null, title: d.trial.title + ' (copy)' }), d.questions, false);
 }
 function importTrial() {
-  const ta = el('textarea', { rows: '16', placeholder: 'Paste the trial JSON here (see data/oracle_trial_format.json for the format)…' });
+  const ta = el('textarea', { rows: '16', placeholder: 'Paste the trial JSON here (see content/oracle_trial_format.json for the format)…' });
   const msg = el('div', { class: 'msg' });
   main().replaceChildren(el('div', { class: 'card' }, el('h2', { text: 'Import a trial' }),
     el('p', { class: 'muted', text: 'Paste a trial in the import format. It opens in the editor so you can check it before saving.' }), ta,
