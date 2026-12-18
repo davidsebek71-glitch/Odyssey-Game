@@ -118,7 +118,11 @@ async function refresh() {
   const main = document.getElementById('main');
   main.replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
   try {
-    if (tab === 'queue') return renderQueue((await api('GET', '/teacher/island/queue' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).pins);
+    if (tab === 'queue') {
+      const q = period() ? '?period=' + encodeURIComponent(period()) : '';
+      const [pins, troubles] = await Promise.all([api('GET', '/teacher/island/queue' + q), api('GET', '/teacher/island/troubles' + q)]);
+      return renderQueue(pins.pins, troubles.troubles || []);
+    }
     if (tab === 'games') {
       const q = period() ? '?period=' + encodeURIComponent(period()) : '';
       const [g, ai] = await Promise.all([api('GET', '/teacher/games' + q), api('GET', '/teacher/ai-helper' + q)]);
@@ -154,10 +158,42 @@ async function photo(pinId, box) {
   } catch (e) { box.replaceChildren(el('span', { class: 'muted', text: 'Photo could not be loaded.' })); }
 }
 
-function renderQueue(pins) {
+function renderQueue(pins, troubles) {
   const main = document.getElementById('main');
-  if (!pins.length) return main.replaceChildren(el('div', { class: 'empty', text: 'Nothing is waiting for approval. 🎉' }));
-  main.replaceChildren(el('p', { class: 'muted', text: `${pins.length} waiting · oldest first` }), ...pins.map(renderSubmission));
+  const total = pins.length + troubles.length;
+  if (!total) return main.replaceChildren(el('div', { class: 'empty', text: 'Nothing is waiting for approval. 🎉' }));
+  main.replaceChildren(el('p', { class: 'muted', text: `${total} waiting · founding troubles first, then oldest first` }),
+    ...troubles.map(renderTrouble), ...pins.map(renderSubmission));
+}
+
+// Launch set P3: a founding trouble waiting for approval (one or two sentences)
+function renderTrouble(t) {
+  const card = el('div', { class: 'card trouble-card', 'data-student': t.student_name });
+  const note = el('textarea', { placeholder: 'Note to the student (required to return it; optional when approving)', 'aria-label': `Note for ${t.student_name}` });
+  const msg = el('span', { class: 'msg' });
+  async function review(action) {
+    msg.textContent = ''; card.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      await api('POST', `/teacher/island/troubles/${t.student_id}/review`, { action, note: note.value });
+      card.replaceChildren(el('div', { class: 'sub-head' }, el('span', { class: 'who', text: t.student_name }), el('span', { text: 'Founding trouble' }),
+        el('span', { style: `color:${action === 'approve' ? 'var(--green)' : 'var(--red)'}`, text: action === 'approve' ? '✓ Approved' : '↩ Returned to the student' })));
+    } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--red)'; card.querySelectorAll('button').forEach(b => b.disabled = false); }
+  }
+  card.append(...[
+    el('div', { class: 'sub-head' }, el('span', { text: '⚡' }), el('span', { class: 'who', text: t.student_name }),
+      el('span', { class: 'muted', text: `${t.crew_name || 'No crew'} · Period ${t.class_period}` }),
+      el('span', { class: 'muted', text: `Founding trouble · ${t.word_count} words` })),
+    el('div', { class: 'body', text: t.body }),
+    t.approved_body ? el('div', { class: 'muted', style: 'font-size:0.85rem;margin-top:6px', text: `Replaces the approved wording: ${t.approved_body}` }) : null,
+    note,
+    el('div', { class: 'actions' },
+      el('button', { class: 'btn approve', onclick: () => review('approve') }, '✓ Approve'),
+      el('button', { class: 'btn return', onclick: () => {
+        if (!note.value.trim()) { msg.textContent = 'Write a note telling the student what to change.'; msg.style.color = 'var(--amber)'; note.focus(); return; }
+        review('return'); } }, '↩ Return with note'),
+      el('a', { href: `/island.html?student=${t.student_id}`, target: '_blank' }, 'Open the whole island'),
+      msg)].filter(Boolean));
+  return card;
 }
 
 function renderSubmission(p) {

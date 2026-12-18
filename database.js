@@ -1019,6 +1019,9 @@ function ensureStage3Tables() {
 //                            after login. No row means the default (see routes/home.js).
 // crew_settings (P2):        per period, whether crews are locked. No row means
 //                            unlocked (see routes/crews.js).
+// island_troubles (P3):      each student's founding trouble. body is what the
+//                            student last typed; approved_body is what visitors
+//                            see (see routes/trouble.js).
 function ensureLaunchSetTables() {
   try {
     db.run(`
@@ -1033,6 +1036,22 @@ function ensureLaunchSetTables() {
         class_period  TEXT PRIMARY KEY,
         locked        INTEGER NOT NULL DEFAULT 0,
         updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_troubles (
+        student_id     INTEGER PRIMARY KEY,
+        class_period   TEXT,
+        body           TEXT NOT NULL DEFAULT '',
+        approved_body  TEXT,
+        status         TEXT NOT NULL DEFAULT 'draft',
+        teacher_note   TEXT,
+        submitted_at   DATETIME,
+        reviewed_at    DATETIME,
+        approved_at    DATETIME,
+        created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
       )
     `);
     console.log('✅ Launch-set tables ready');

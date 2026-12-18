@@ -47,6 +47,6 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 | P0 | Safety net: tag, branch, baseline | Done, except the Railway database backup (David) |
 | P1 | The island is home | Pull request open |
 | P2 | Crews | Pull request open |
-| P3 | Founding trouble | Not started |
+| P3 | Founding trouble | Pull request open |
 | P4 | Points belong to the student | Not started |
 | P5–P12 | See the plan | Not started |

@@ -131,6 +131,7 @@
 </div>
 
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
+<div class="next-step" id="trouble" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
   <section class="card">
@@ -148,6 +149,7 @@
 </div>
 <div id="fatal" class="err-page" style="display:none;"></div>
 
+<script src="/js/trouble.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -244,9 +246,23 @@ async function load() {
   document.getElementById('page-title').textContent = mode === 'view' ? `${island.owner.name}'s Island` : 'My Island';
   if (mode === 'view') document.getElementById('terrain-link').style.display = 'none';
   document.getElementById('walk-link').href = '/walk.html' + (mode === 'view' ? '?student=' + island.owner.student_id : '');
+  renderTrouble();
   renderAll();
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
 }
+
+// ── Founding trouble (launch set P3): drawn once, and again only when its status changes,
+//    so typing in it is never interrupted. renderHome() just shows or hides it. ──
+function renderTrouble() {
+  FoundingTrouble.render(document.getElementById('trouble'), {
+    mode, el, api, trouble: island.trouble, approved: island.founding_trouble, onChange: async t => {
+      island.trouble = t;
+      try { const fresh = await api('GET', '/island/me'); island.next_step = fresh.next_step; } catch (e) { /* the line updates on the next load */ }
+      renderHome();
+    } });
+  troubleShown = document.getElementById('trouble').style.display !== 'none';
+}
+let troubleShown = false;
 
 function pins() { return island.pins || []; }
 function pinById(id) { return pins().find(p => p.pin_id === id); }
@@ -294,6 +310,8 @@ function renderHome() {
   } else {
     box.style.display = 'none';
   }
+  // The founding trouble sits at the top of the island, out of the way while a piece is open
+  document.getElementById('trouble').style.display = (troubleShown && !current) ? '' : 'none';
   const tools = document.getElementById('map-tools');
   if (mode === 'own' && island.map_image) {
     tools.replaceChildren(mapPicker('Replace my map', 'btn small'),
