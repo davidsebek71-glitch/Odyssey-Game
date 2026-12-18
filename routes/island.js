@@ -14,6 +14,7 @@
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
+const { nextStep } = require('../lib/next_step');
 
 const TEST_PERIOD = 'Test';
 const PIN_TYPES = ['shrine', 'creature', 'landmark', 'poem', 'lair', 'guardian', 'monster'];
@@ -271,9 +272,11 @@ module.exports = function registerIslandRoutes(app, deps) {
             pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
           };
         });
+      const hasMap = !!(mapRow && mapRow.map_image);
       res.json({
         student: { student_id: me.student_id, name: me.name, class_period: me.class_period },
-        map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        map_image: hasMap ? mapRow.map_image : null,
+        next_step: nextStep({ has_map: hasMap, quests }),
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,

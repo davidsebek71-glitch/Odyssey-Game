@@ -128,7 +128,10 @@ async function refresh() {
       if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to manage its voyages.' }));
       return renderVoyages(await api('GET', '/teacher/voyage/overview?period=' + encodeURIComponent(period())));
     }
-    return renderStudents((await api('GET', '/teacher/island/students' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).students);
+    const [st, home] = await Promise.all([
+      api('GET', '/teacher/island/students' + (period() ? '?period=' + encodeURIComponent(period()) : '')),
+      api('GET', '/teacher/home')]);
+    return renderStudents(st.students, home.periods || []);
   } catch (e) { main.replaceChildren(el('div', { class: 'empty', text: e.message })); }
 }
 
@@ -226,11 +229,31 @@ function resetTestCard() {
     el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, and AI helper settings. Students, alliances, points and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
     el('div', { class: 'actions', style: 'flex-wrap:wrap;align-items:center' }, box, btn, msg));
 }
-function renderStudents(rows) {
+// Launch set P1: which screen each period's students land on after login
+function homeCard(periods) {
+  const card = el('div', { class: 'card', id: 'home-card' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: 'Home screen after login' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'When a period is set to Island, its students land on their own island and the old dashboard is no longer linked for them. Nothing is deleted, and you can switch back at any time.' }));
+  const shown = periods.filter(p => !period() || p.class_period === period());
+  if (!shown.length) card.append(el('div', { class: 'muted', text: 'No periods with students yet.' }));
+  shown.forEach(p => {
+    const set = async island_home => {
+      if (p.class_period !== 'Test' && island_home && !confirm(`Send Period ${p.class_period} students to their island when they log in? Check it in Test Period first.`)) return;
+      try { await api('POST', '/teacher/home', { class_period: p.class_period, island_home }); refresh(); }
+      catch (e) { alert(e.message); }
+    };
+    card.append(el('div', { class: 'home-row', 'data-period': p.class_period, style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0' },
+      el('strong', { style: 'min-width:110px', text: `Period ${p.class_period}` }),
+      el('span', { class: 'home-state', text: p.island_home ? '🏝️ Island' : 'Old dashboard' }),
+      el('button', { class: 'btn', onclick: () => set(!p.island_home) }, p.island_home ? 'Switch to old dashboard' : 'Switch to island')));
+  });
+  return card;
+}
+function renderStudents(rows, homePeriods) {
   const main = document.getElementById('main');
-  const top = period() === 'Test' ? resetTestCard() : '';
-  if (!rows.length) return main.replaceChildren(top, el('div', { class: 'empty', text: 'No students in this period.' }));
-  main.replaceChildren(top, el('div', { class: 'card' }, el('table', {},
+  const top = [homeCard(homePeriods || []), period() === 'Test' ? resetTestCard() : ''];
+  if (!rows.length) return main.replaceChildren(...top, el('div', { class: 'empty', text: 'No students in this period.' }));
+  main.replaceChildren(...top, el('div', { class: 'card' }, el('table', {},
     el('thead', {}, el('tr', {}, ['Student', 'Alliance', 'Period', 'Map', 'Terrain checked', 'Published', 'Waiting', 'Returned', 'Drafts', ''].map(h => el('th', { text: h })))),
     el('tbody', {}, rows.map(s => el('tr', {},
       el('td', { text: s.name }), el('td', { text: s.alliance_name || '—' }), el('td', { text: s.class_period || '—' }),
