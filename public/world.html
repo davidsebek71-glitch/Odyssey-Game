@@ -51,7 +51,7 @@
   <a class="btn" href="/island.html" id="my-island">🏝️ My Island</a>
 </div>
 <div class="status" id="status"></div>
-<div class="sea" id="sea" role="list" aria-label="Alliance islands"><div class="empty">Loading…</div></div>
+<div class="sea" id="sea" role="list" aria-label="Crew islands"><div class="empty">Loading…</div></div>
 <div class="detail" id="detail" aria-live="polite"></div>
 
 <script>
@@ -97,28 +97,28 @@ function render() {
   const box = el('div', { class: 'box' });
   if (w.mode === 'voyage') {
     box.append(el('div', {}, el('strong', { text: '⛵ A voyage is open! ' }),
-      teacherPeriod ? 'Students can visit other alliances\' islands.' : 'Choose another alliance\'s island, then a piece to visit.'));
+      teacherPeriod ? 'Students can visit other crews\' islands.' : 'Choose another crew\'s island, then a piece to visit.'));
     if (!teacherPeriod) {
-      box.append(el('div', { text: `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.` }));
-      if (w.tokens < 1) box.append(el('div', { class: 'muted', text: 'No tokens? Each piece your teacher approves earns your alliance more.' }));
+      box.append(el('div', { text: `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.` }));
+      if (w.tokens < 1) box.append(el('div', { class: 'muted', text: 'No tokens? Each piece your teacher approves earns your crew more.' }));
     }
   } else {
     box.append(el('div', {}, el('strong', { text: '🏗️ Build time. ' }),
-      'Work on your island. Each piece your teacher approves earns your alliance voyage tokens for the next voyage.'));
-    if (!teacherPeriod) box.append(el('div', { class: 'muted', text: `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} saved.` }));
+      'Work on your island. Each piece your teacher approves earns your crew voyage tokens for the next voyage.'));
+    if (!teacherPeriod) box.append(el('div', { class: 'muted', text: `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} saved.` }));
   }
   if (w.harbor_blocked_by && !teacherPeriod) box.append(el('div', { style: 'color:#f87171;margin-top:6px' },
-    `👹 ${w.harbor_blocked_by} is guarding your harbor — no voyages until your alliance defeats it. `, el('a', { href: '/monsters.html' }, 'Face it →')));
+    `👹 ${w.harbor_blocked_by} is guarding your harbor — no voyages until your crew defeats it. `, el('a', { href: '/monsters.html' }, 'Face it →')));
   if (w.open_visit) box.append(el('div', { class: 'open' }, `You have a visit in progress: "${w.open_visit.pin_title}". `,
     el('a', { href: `/island.html?student=${w.open_visit.owner_student_id}` }, 'Continue it →')));
   document.getElementById('status').replaceChildren(box);
 
   const sea = document.getElementById('sea');
-  if (!w.alliances.length) { sea.replaceChildren(el('div', { class: 'empty', text: 'No alliances in this period yet.' })); return; }
+  if (!w.alliances.length) { sea.replaceChildren(el('div', { class: 'empty', text: 'No crews in this period yet.' })); return; }
   sea.replaceChildren(...w.alliances.map(a => {
     const pieces = a.members.reduce((s, m) => s + m.published, 0);
     const toVisit = a.members.reduce((s, m) => s + m.to_visit, 0);
-    const sub = a.is_mine ? `Your alliance · ${pieces} published` :
+    const sub = a.is_mine ? `Your crew · ${pieces} published` :
       `${pieces} published${!teacherPeriod && w.mode === 'voyage' ? ` · ${toVisit} to visit` : ''}`;
     return el('button', { class: `island${a.is_mine ? ' mine' : ''}${selected === a.alliance_id ? ' selected' : ''}`, role: 'listitem',
       'aria-pressed': selected === a.alliance_id ? 'true' : 'false', onclick: () => { selected = a.alliance_id; render(); } },
@@ -130,7 +130,7 @@ function render() {
   const a = w.alliances.find(x => x.alliance_id === selected);
   if (!a) { detail.replaceChildren(); return; }
   detail.replaceChildren(el('div', { class: 'card' },
-    el('h2', { text: a.is_mine ? `${a.alliance_name} (your alliance)` : a.alliance_name }),
+    el('h2', { text: a.is_mine ? `${a.alliance_name} (your crew)` : a.alliance_name }),
     ...a.members.map(m => el('div', { class: 'member' },
       el('span', { class: 'who', text: m.name }),
       el('span', { class: 'muted', text: !m.has_map ? 'No map yet' : a.is_mine || teacherPeriod ? `${m.published} published` :
@@ -143,5 +143,6 @@ function render() {
 
 load();
 </script>
+<script src="/js/home.js"></script>
 </body>
 </html>

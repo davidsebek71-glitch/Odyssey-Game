@@ -14,6 +14,7 @@
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
+const { nextStep } = require('../lib/next_step');
 
 const TEST_PERIOD = 'Test';
 const PIN_TYPES = ['shrine', 'creature', 'landmark', 'poem', 'lair', 'guardian', 'monster'];
@@ -44,7 +45,7 @@ function cleanVideoUrl(v) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -271,9 +272,13 @@ module.exports = function registerIslandRoutes(app, deps) {
             pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
           };
         });
+      const hasMap = !!(mapRow && mapRow.map_image);
       res.json({
         student: { student_id: me.student_id, name: me.name, class_period: me.class_period },
-        map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        map_image: hasMap ? mapRow.map_image : null,
+        next_step: nextStep({ has_map: hasMap, quests, crew: crews ? crews.crewState(me.student_id) : null,
+          trouble: trouble ? trouble.troubleState(me.student_id) : null }),
+        trouble: trouble ? trouble.mine(me.student_id) : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
@@ -309,6 +314,9 @@ module.exports = function registerIslandRoutes(app, deps) {
       res.json({
         owner: { student_id: owner.student_id, name: owner.name, class_period: owner.class_period },
         map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        // Visitors see only approved wording; the teacher also sees what is waiting or in progress
+        founding_trouble: trouble ? trouble.approvedText(ownerId) : null,
+        trouble: trouble && isTeacher(req) ? trouble.mine(ownerId) : undefined,
         pins: out,
         monsters: regions,
         access,
@@ -649,6 +657,8 @@ module.exports = function registerIslandRoutes(app, deps) {
       del('challenge_assignments', 'class_period = ?', [TEST_PERIOD]);
       del('student_accommodations', `student_id IN ${STU}`, [TEST_PERIOD]);
       del('ai_helper_settings', 'class_period = ?', [TEST_PERIOD]);          // AI helper back to off
+      del('crew_settings', 'class_period = ?', [TEST_PERIOD]);               // crews unlocked again (crews themselves stay)
+      if (trouble) cleared.island_troubles = trouble.resetPeriod(TEST_PERIOD);
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
