@@ -1019,6 +1019,10 @@ function ensureStage3Tables() {
 //                            after login. No row means the default (see routes/home.js).
 // crew_settings (P2):        per period, whether crews are locked. No row means
 //                            unlocked (see routes/crews.js).
+// student_point_ledger (P4): every point a student earns, spends or has corrected.
+//                            A student's balance is the sum of their rows
+//                            (see routes/points.js). amount is negative for a
+//                            spend or a correction.
 // island_troubles (P3):      each student's founding trouble. body is what the
 //                            student last typed; approved_body is what visitors
 //                            see (see routes/trouble.js).
@@ -1054,6 +1058,20 @@ function ensureLaunchSetTables() {
         FOREIGN KEY (student_id) REFERENCES students(student_id)
       )
     `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS student_point_ledger (
+        entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id  INTEGER NOT NULL,
+        amount      INTEGER NOT NULL,
+        kind        TEXT NOT NULL DEFAULT 'award',
+        category    TEXT NOT NULL,
+        reason      TEXT,
+        teacher_id  INTEGER,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_point_ledger_student ON student_point_ledger (student_id)');
     console.log('✅ Launch-set tables ready');
   } catch (err) {
     console.error('❌ Launch-set tables failed:', err.message);

@@ -88,10 +88,12 @@ const MAP = ENV.REPO + '/public/images/classical/Psyche/palace_bg.png';
   const rowText = async per => (await t.textContent(`#home-card .home-row[data-period="${per}"] .home-state`)).trim();
   check(/Island/.test(await rowText('Test')) && /Old dashboard/.test(await rowText('1st')), `teacher sees: Test = ${await rowText('Test')}, 1st = ${await rowText('1st')}`);
   await t.click('#home-card .home-row[data-period="1st"] button');
-  await t.waitForFunction(() => /Island/.test(document.querySelector('#home-card .home-row[data-period="1st"] .home-state').textContent));
+  // (the tab shows "Loading…" for a moment while it refreshes, so the row may be briefly absent)
+  const stateOf1st = () => (document.querySelector('#home-card .home-row[data-period="1st"] .home-state') || {}).textContent || '';
+  await t.waitForFunction(`/Island/.test((${stateOf1st})())`);
   check((await call(await login('student', 'stuX@test.local'), 'GET', '/home')).home === '/island.html', 'teacher switches 1st to the island with one button');
   await t.click('#home-card .home-row[data-period="1st"] button');
-  await t.waitForFunction(() => /Old dashboard/.test(document.querySelector('#home-card .home-row[data-period="1st"] .home-state').textContent));
+  await t.waitForFunction(`/Old dashboard/.test((${stateOf1st})())`);
   check(true, 'and back to the old dashboard');
   await t.screenshot({ path: `${SC}/3-teacher-switch.png` });
 

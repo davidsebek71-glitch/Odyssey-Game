@@ -48,5 +48,16 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 | P1 | The island is home | Pull request open |
 | P2 | Crews | Pull request open |
 | P3 | Founding trouble | Pull request open |
-| P4 | Points belong to the student | Not started |
+| P4 | Points belong to the student | Pull request open |
 | P5–P12 | See the plan | Not started |
+
+## Known gaps to pick up later
+
+- `POST /api/teacher/island/pins/:id/review` will approve a pin that was never
+  submitted (a draft). The approval screen only lists submitted pins, so it does
+  not happen in normal use. Found while writing the P4 tests; left as it was.
+- Built-in monster battles (`routes/monsters.js`) still read and change the old
+  alliance pool. They are parked and get switched off with the other section 5
+  items.
+- A student in no crew does not appear on the world map.
+- The full planning documents are in the Claude project, not yet copied here.

@@ -55,6 +55,7 @@ calling the Test Period reset, so they can run in any order and more than once.
 | `api/p1_home_api.js`, `ui/p1_home_ui.js` | Launch set P1: login lands on the island (per period), map upload from the island, the "next" line, the teacher's home-screen switch |
 | `api/p2_crews_api.js`, `ui/p2_crews_ui.js` | Launch set P2: crews. Start, invite, accept, decline, leave; the limit of four; the teacher's Crews tab (move, new crew, lock) |
 | `api/p3_trouble_api.js`, `ui/p3_trouble_ui.js` | Launch set P3: the founding trouble. Write, submit, return with a note, approve, revise; only approved wording is shown to others |
+| `api/p4_points_api.js`, `ui/p4_points_ui.js` | Launch set P4: points belong to the student. The points helper on an empty database (award, spend, take back, never negative, ledger equals balance), crewmates earning separately, the teacher's points views |
 | `api/rotg_paths_api.js` | Revenge of the Gods: two alliances choosing the same path |
 | `ui/rotg_ui.js`, `ui/rotg_notimer_ui.js` | Revenge of the Gods: two students play through the page; trivia has no timer |
 

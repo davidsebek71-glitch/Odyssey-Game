@@ -126,6 +126,7 @@
   <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none">⛰️ Terrain</a>
   <a class="btn small" href="/crew.html" id="crew-link" style="text-decoration:none;display:none">👥 Crew</a>
   <a class="btn small" href="/world.html" style="text-decoration:none">🌍 World Map</a>
+  <span id="my-points" style="display:none;font-weight:700;color:var(--gold)" title="Points you have earned. They are yours to spend on your settlement."></span>
   <span id="topbar-status" class="muted" style="font-size:0.85rem;"></span>
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
@@ -303,6 +304,9 @@ function renderHome() {
   document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
   document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
   document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  const pts = document.getElementById('my-points');
+  if (mode === 'own' && Number.isInteger(island.points)) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }
+  else pts.style.display = 'none';
   const box = document.getElementById('next-step');
   if (atHome && island.next_step && island.next_step.text) {
     box.style.display = '';
@@ -973,7 +977,7 @@ async function finishVisit() {
     island.pins = island.pins.map(x => x.pin_id === p.pin_id ? p : x); current = p;
     if (world) world.open_visit = null;
     renderAll();
-    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for your crew.` }));
+    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for you.` }));
   } catch (e) { msg.textContent = e.message; btn.disabled = false; btn.textContent = 'Finish visit'; }
 }
 async function leaveVisit() {
@@ -1161,7 +1165,7 @@ function renderEncounter(panel) {
     });
     if (e.stage === 'done') {
       kids.push(e.outcome === 'defeated'
-        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for your crew.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
+        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for you.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
         : el('div', { class: 'banner bad', text: `${m.title} escapes — you countered ${m.countered} of 4. Earn more god powers and try another monster.` }));
     }
   }
