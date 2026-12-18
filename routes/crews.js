@@ -88,9 +88,14 @@ module.exports = function registerCrewRoutes(app, deps) {
     const me = getStudent(studentId);
     if (!me) return { has_crew: false, locked: false, invitations: 0 };
     const crew = getCrew(me.alliance_id);
-    const invitations = crew ? 0 : query(
-      `SELECT COUNT(*) AS n FROM alliance_invitations WHERE invited_student_id = ? AND status = 'pending'`, [studentId])[0].n;
-    return { has_crew: !!crew, crew_name: crew ? crew.alliance_name : null, locked: isLocked(me.class_period), invitations };
+    // Open invitations from crews that still exist, with who sent each one (shown on the island)
+    const from = crew ? [] : query(
+      `SELECT i.alliance_id, s.name AS invited_by FROM alliance_invitations i JOIN students s ON s.student_id = i.inviter_student_id
+       WHERE i.invited_student_id = ? AND i.status = 'pending' ORDER BY i.invitation_id`, [studentId])
+      .map(i => { const c = getCrew(i.alliance_id); return c ? { crew_name: c.alliance_name, invited_by: i.invited_by } : null; })
+      .filter(Boolean);
+    return { has_crew: !!crew, crew_name: crew ? crew.alliance_name : null, locked: isLocked(me.class_period),
+      invitations: from.length, invitation_from: from };
   }
 
   // ── STUDENT: my crew, my invitations, who I can invite ────────────────────

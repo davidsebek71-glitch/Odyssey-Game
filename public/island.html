@@ -131,6 +131,7 @@
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
 
+<div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
 <div class="next-step" id="trouble" style="display:none;"></div>
 
@@ -252,6 +253,32 @@ async function load() {
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
 }
 
+// ── Crew invitations: a notice on the island and a count on the Crew button, whatever
+//    the "Next" line says. Checked again every 30 seconds while the island is open. ──
+function renderCrewNotice() {
+  const box = document.getElementById('crew-notice'), link = document.getElementById('crew-link');
+  const c = (mode === 'own' && ISLAND_HOME) ? island.crew : null;
+  const from = c && !c.has_crew ? (c.invitation_from || []) : [];
+  link.textContent = from.length ? `👥 Crew · ${from.length} invitation${from.length === 1 ? '' : 's'}` : '👥 Crew';
+  link.classList.toggle('primary', from.length > 0);
+  if (!from.length || current) { box.style.display = 'none'; return; }
+  const text = from.length === 1 ? `${from[0].invited_by} invited you to join the crew "${from[0].crew_name}".`
+    : `You have ${from.length} crew invitations: ${from.map(f => `"${f.crew_name}"`).join(', ')}.`;
+  box.style.display = '';
+  box.replaceChildren(el('div', { class: 'box', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' },
+    el('span', { style: 'flex:1;min-width:200px' }, el('span', { class: 'label', text: 'Crew' }), text),
+    el('a', { class: 'btn small primary', href: '/crew.html', style: 'text-decoration:none', text: 'Open Crew' })));
+}
+setInterval(async () => {
+  if (document.hidden || !island || mode !== 'own' || !ISLAND_HOME) return;
+  try {
+    const d = await api('GET', '/crew');
+    const from = (d.invitations || []).map(i => ({ crew_name: i.crew.name, invited_by: i.invited_by }));
+    island.crew = { has_crew: !!d.crew, crew_name: d.crew ? d.crew.name : null, locked: d.locked, invitations: from.length, invitation_from: from };
+    renderCrewNotice();
+  } catch (e) { /* try again next time */ }
+}, 30000);
+
 // ── Founding trouble (launch set P3): drawn once, and again only when its status changes,
 //    so typing in it is never interrupted. renderHome() just shows or hides it. ──
 function renderTrouble() {
@@ -304,6 +331,7 @@ function renderHome() {
   document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
   document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
   document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  renderCrewNotice();
   const pts = document.getElementById('my-points');
   if (mode === 'own' && Number.isInteger(island.points)) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }
   else pts.style.display = 'none';

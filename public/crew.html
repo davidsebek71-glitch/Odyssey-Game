@@ -33,6 +33,7 @@
   .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
   .msg.good { border-color: var(--green); } .msg.bad { border-color: var(--red); }
   .empty { text-align: center; padding: 40px; color: var(--muted); }
+  .chip { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid #fbbf24; color: #fbbf24; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -104,7 +105,11 @@ function render() {
       else if (!data.can_invite.length) invite.append(el('p', { class: 'muted', style: 'margin:0', text: 'Everyone else in your class is in a crew or already invited.' }));
       else data.can_invite.forEach(s => invite.append(el('div', { class: 'row candidate' }, el('span', { class: 'who', text: s.name }),
         el('button', { class: 'btn small', onclick: () => act(() => api('POST', '/crew/invite', { student_id: s.student_id }), `Invitation sent to ${s.name}.`) }, 'Invite'))));
-      if (data.sent.length) invite.append(el('p', { class: 'muted', id: 'sent-list', style: 'margin:12px 0 0', text: 'Waiting for an answer from: ' + data.sent.map(s => s.name).join(', ') }));
+      if (data.sent.length) invite.append(el('div', { id: 'sent-list', style: 'margin-top:14px' },
+        el('h2', { style: 'font-size:0.95rem', text: 'Invitations sent' }),
+        data.sent.map(s => el('div', { class: 'row sent' }, el('span', { class: 'who', text: s.name }),
+          el('span', { class: 'chip', text: 'Invited · waiting for their answer' }))),
+        el('p', { class: 'muted', style: 'margin:8px 0 0;font-size:0.9rem', text: 'They will see the invitation on their island. This page updates by itself when they answer.' })));
       kids.push(invite);
       kids.push(el('div', { class: 'card' },
         el('button', { class: 'btn small', id: 'leave-btn', onclick: () => {
@@ -135,6 +140,37 @@ function render() {
   main.replaceChildren(...kids);
 }
 load().catch(e => document.getElementById('main').replaceChildren(el('div', { class: 'empty', text: e.message })));
+
+// Keep the screen current without a reload: every 10 seconds, look for a new invitation,
+// a classmate who joined or left, or a change made by the teacher, and say what changed.
+function whatChanged(before, after) {
+  const names = c => c ? c.members.map(m => m.name) : [];
+  if (before.crew && after.crew && before.crew.crew_id === after.crew.crew_id) {
+    const joined = names(after.crew).filter(n => !names(before.crew).includes(n)), left = names(before.crew).filter(n => !names(after.crew).includes(n));
+    if (joined.length) return `${joined.join(' and ')} joined your crew.`;
+    if (left.length) return `${left.join(' and ')} left your crew.`;
+    const declined = before.sent.filter(s => !after.sent.some(x => x.student_id === s.student_id)).map(s => s.name);
+    if (declined.length) return `${declined.join(' and ')} did not join.`;
+  }
+  if (!before.crew && after.crew) return `You are now in ${after.crew.name}.`;
+  if (before.crew && !after.crew) return `You are no longer in ${before.crew.name}.`;
+  const fresh = after.invitations.filter(i => !before.invitations.some(b => b.invitation_id === i.invitation_id));
+  if (fresh.length) return `${fresh[0].invited_by} invited you to join ${fresh[0].crew.name}.`;
+  if (before.locked !== after.locked) return after.locked ? 'Your teacher has set the crews.' : 'Crews are open again.';
+  return null;
+}
+setInterval(async () => {
+  if (document.hidden || !data) return;
+  const typing = document.getElementById('crew-name');
+  if (typing && typing.value) return;            // never redraw over a name being typed
+  try {
+    const fresh = await api('GET', '/crew');
+    if (JSON.stringify(fresh) === JSON.stringify(data)) return;
+    const note = whatChanged(data, fresh);
+    data = fresh; render();
+    if (note) say(note, true);
+  } catch (e) { /* try again next time */ }
+}, 10000);
 </script>
 </body>
 </html>

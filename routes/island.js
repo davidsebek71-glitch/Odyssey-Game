@@ -280,6 +280,7 @@ module.exports = function registerIslandRoutes(app, deps) {
           trouble: trouble ? trouble.troubleState(me.student_id) : null }),
         trouble: trouble ? trouble.mine(me.student_id) : null,
         points: points ? points.balance(me.student_id) : null,
+        crew: crews ? crews.crewState(me.student_id) : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,

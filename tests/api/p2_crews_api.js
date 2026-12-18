@@ -68,6 +68,8 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   console.log('== accept and decline');
   const inbox2 = await call(tok[2], 'GET', '/crew');
   note(inbox2.invitations.length === 1 && inbox2.invitations[0].crew.name === NAME && inbox2.invitations[0].invited_by === nm[1], 'student 2 sees the invitation, the crew and who sent it');
+  const isl2 = (await call(tok[2], 'GET', '/island/me')).crew;
+  note(isl2 && isl2.invitations === 1 && isl2.invitation_from[0].crew_name === NAME && isl2.invitation_from[0].invited_by === nm[1], 'the island page is told about the invitation and who sent it');
   const inv2 = inbox2.invitations[0].invitation_id, inv3 = (await call(tok[3], 'GET', '/crew')).invitations[0].invitation_id;
   note((await call(tok[3], 'POST', `/crew/invitations/${inv2}`, { accept: true })).status === 404, 'nobody can answer someone else\'s invitation');
   note((await call(tok[2], 'POST', `/crew/invitations/${inv2}`, {})).status === 400, 'an answer must be yes or no');
