@@ -27,10 +27,6 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
     await p.goto(B + url); return p;
   }
 
-  const a = await open(A, 'student', '/island.html');
-  await a.waitForSelector('#my-points');
-  check(/⭐ 0 points/.test(await a.textContent('#my-points')), `A starts with: "${await a.textContent('#my-points')}"`);
-
   // A publishes the 25-point sample shrine
   await call(T, 'POST', '/teacher/force-pass-quiz', { student_name: 'Student A', class_period: 'Test', portal_id: 1, score: 9, total_questions: 10 });
   const quest = (await call(A, 'GET', '/island/me')).quests.find(q => q.title.includes('Pandora'));
@@ -40,6 +36,11 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   const sub = await call(A, 'POST', `/island/pins/${pid}/submit`);
   check(sub.pin && sub.pin.status === 'submitted', `A submits a piece (${sub.error || 'ok'})`);
 
+  // A's island, open while the piece waits for the teacher
+  const a = await open(A, 'student', '/island.html');
+  await a.waitForSelector('#my-points');
+  check(/⭐ 0 points/.test(await a.textContent('#my-points')), `A starts with: "${await a.textContent('#my-points')}"`);
+
   // Teacher approves in the queue and is told whose points they are
   const t = await open(T, 'teacher', '/island_review.html');
   await t.getByRole('button', { name: /Approve and publish/ }).first().click();
@@ -47,7 +48,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   check(/\+25 points to Student A/.test(await t.textContent('#main')), 'the approval says "+25 points to Student A"');
 
   // No reload: the island checks for news by itself
-  await a.waitForFunction(() => /25 points/.test(document.getElementById('my-points').textContent), null, { timeout: 30000 });
+  await a.waitForFunction(() => /25 points/.test(document.getElementById('my-points').textContent), null, { timeout: 40000 });
   check(/was approved and is now published/.test(await a.textContent('#island-news')) && /You earned 25 points/.test(await a.textContent('#island-news')),
     `without a reload A is told: "${(await a.locator('#island-news li').allTextContents()).join(' / ')}"`);
   check((await a.locator('.map-wrap .pin.published').count()) === 1, 'and the pin on the map turns to published');

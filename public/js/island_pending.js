@@ -1,7 +1,7 @@
 // Teacher dashboard: island work (story pins and founding troubles) is approved on the
 // Island Approvals page, not in the old "Pending Approvals" box. This adds one line to
 // that box saying how much is waiting there, with a link, and a count badge on the
-// "Island Approvals" card. It checks again every 30 seconds
+// "Island Approvals" card. It checks again once a minute
 // and touches nothing else on the page.
 (function () {
   var token = localStorage.getItem('token');
@@ -43,5 +43,6 @@
       .catch(function () { /* try again next time */ });
   }
   check();
-  setInterval(check, 30000);
+  setInterval(check, 60000);   // one teacher, one small count: once a minute is plenty
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();

@@ -70,7 +70,7 @@ const MAP = 'data:image/png;base64,' + require('fs').readFileSync(ENV.REPO + '/p
   await b.getByRole('button', { name: 'Join' }).click(); await b.waitForSelector('#my-crew');
   check((await b.locator('#my-crew .member').count()) === 2 && /\(you\)/.test(await b.textContent('#my-crew')), 'student two joins and sees both crewmates');
   // Student one's crew screen, left open, updates by itself
-  await a.waitForFunction(n => (document.getElementById('msg').textContent || '').includes(n + ' joined your crew'), kid.two.name, { timeout: 20000 });
+  await a.waitForFunction(n => (document.getElementById('msg').textContent || '').includes(n + ' joined your crew'), kid.two.name, { timeout: 40000 });
   check((await a.locator('#my-crew .member').count()) === 2, `student one's open screen updates without a reload: "${(await a.textContent('#msg')).trim()}"`);
   await b.goto(B + '/island.html'); await b.waitForSelector('#next-step .box');
   check(!/crew/i.test(await b.textContent('#next-step')) && !(await b.isVisible('#crew-notice')) && (await b.textContent('#crew-link')).trim() === '👥 Crew', `with a crew, the island moves on: "${(await b.textContent('#next-step')).trim()}"`);

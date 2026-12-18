@@ -270,9 +270,32 @@ function renderCrewNotice() {
     el('span', { style: 'flex:1;min-width:200px' }, el('span', { class: 'label', text: 'Crew' }), text),
     el('a', { class: 'btn small primary', href: '/crew.html', style: 'text-decoration:none', text: 'Open Crew' })));
 }
-// ── News without a reload: every 15 seconds ask the server what changed while this
-//    page was open (a teacher's approval or note, new points, a crew invitation) and
-//    show it. Nothing a student is typing is ever redrawn. ──
+// ── News without a reload: ask the server what changed while this page was open (a
+//    teacher's approval or note, new points, a crew invitation) and show it. Nothing a
+//    student is typing is ever redrawn.
+//    Kept gentle on the server: one small read-only request (no map image, nothing
+//    saved), about every 20 seconds only while the student is waiting on something,
+//    about once a minute otherwise, never while the tab is hidden, never two at once,
+//    slower after a failed request, and spread out so a class does not ask in step. ──
+const PULSE_WAITING_MS = 20000, PULSE_IDLE_MS = 60000, PULSE_MAX_MS = 120000;
+let pulseFailures = 0, pulseBusy = false;
+function waitingOnSomething() {
+  if (!island || mode !== 'own') return false;
+  return (island.trouble && island.trouble.status === 'submitted') || pins().some(p => p.status === 'submitted')
+    || (island.crew && !island.crew.has_crew);
+}
+// A local clock ticks every 5 seconds (no network) and asks the server only when the
+// current gap has passed, so the pace follows what the student is doing right now.
+const PULSE_SPREAD = 0.8 + Math.random() * 0.4;   // each browser keeps its own slightly different pace
+let lastPulseAt = Date.now();
+function schedulePulse() {
+  setInterval(() => {
+    const gap = Math.min(PULSE_MAX_MS, (waitingOnSomething() ? PULSE_WAITING_MS : PULSE_IDLE_MS) * Math.pow(2, pulseFailures)) * PULSE_SPREAD;
+    if (Date.now() - lastPulseAt >= gap) pulse();
+  }, 5000);
+}
+// Coming back to the tab checks straight away (the timer does nothing while it is hidden)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pulse(); });
 function showNews(lines) {
   const box = document.getElementById('island-news');
   const list = box.querySelector('ul') || el('ul', { style: 'margin:0;padding-left:18px;flex:1' });
@@ -282,8 +305,11 @@ function showNews(lines) {
     list, el('button', { class: 'btn small', 'aria-label': 'Dismiss', onclick: () => { box.style.display = 'none'; box.replaceChildren(); } }, 'OK')));
 }
 async function pulse() {
-  if (document.hidden || !island || mode !== 'own') return;
-  let p; try { p = await api('GET', '/island/pulse'); } catch (e) { return; }
+  if (document.hidden || !island || mode !== 'own' || pulseBusy) return;
+  let p; pulseBusy = true; lastPulseAt = Date.now();
+  try { p = await api('GET', '/island/pulse'); pulseFailures = 0; }
+  catch (e) { pulseFailures = Math.min(pulseFailures + 1, 3); return; }
+  finally { pulseBusy = false; }
   const news = [];
   // Founding trouble: only while it was waiting for the teacher (so there is no open text box to disturb)
   if (p.trouble && island.trouble && island.trouble.status === 'submitted' && p.trouble.status !== 'submitted') {
@@ -303,7 +329,7 @@ async function pulse() {
   if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
   if (news.length) showNews(news);
 }
-setInterval(pulse, 15000);
+schedulePulse();
 
 // ── Founding trouble (launch set P3): drawn once, and again only when its status changes,
 //    so typing in it is never interrupted. renderHome() just shows or hides it. ──

@@ -74,7 +74,7 @@ const TEXT = 'The great bronze bell that kept the sea monsters asleep has been s
 
   // ── Student A sees the note, revises, resubmits
   // No reload: the island checks for news by itself
-  await a.waitForSelector('#trouble-note', { timeout: 30000 });
+  await a.waitForSelector('#trouble-note', { timeout: 40000 });
   check(/returned your founding trouble with a note/.test(await a.textContent('#island-news')), `without a reload the student is told: "${(await a.textContent('#island-news li')).trim()}"`);
   check(/Who stole it\?/.test(await a.textContent('#trouble-note')) && /returned your founding trouble/.test(await a.textContent('#next-step')), 'the student sees the note and the next step says to revise');
   await a.fill('#trouble-text', TEXT + ' A jealous sea nymph took it.');
@@ -87,7 +87,7 @@ const TEXT = 'The great bronze bell that kept the sea monsters asleep has been s
   check(true, 'teacher approves the revision');
 
   // ── Student A: approved, with Revise
-  await a.waitForSelector('#trouble-approved', { timeout: 30000 });
+  await a.waitForSelector('#trouble-approved', { timeout: 40000 });
   check(/approved your founding trouble/.test(await a.textContent('#island-news')), 'the approval also shows without a reload');
   await a.locator('#island-news button').click();
   check(!(await a.isVisible('#island-news')), 'the news box can be dismissed');

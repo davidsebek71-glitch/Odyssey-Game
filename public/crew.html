@@ -141,8 +141,11 @@ function render() {
 }
 load().catch(e => document.getElementById('main').replaceChildren(el('div', { class: 'empty', text: e.message })));
 
-// Keep the screen current without a reload: every 10 seconds, look for a new invitation,
-// a classmate who joined or left, or a change made by the teacher, and say what changed.
+// Keep the screen current without a reload: look for a new invitation, a classmate who
+// joined or left, or a change made by the teacher, and say what changed.
+// Kept gentle on the server: one small read-only request, about every 15 seconds only
+// while an invitation is open or the student has no crew, about once a minute otherwise,
+// never while the tab is hidden, slower after a failed request, and spread out.
 function whatChanged(before, after) {
   const names = c => c ? c.members.map(m => m.name) : [];
   if (before.crew && after.crew && before.crew.crew_id === after.crew.crew_id) {
@@ -159,18 +162,29 @@ function whatChanged(before, after) {
   if (before.locked !== after.locked) return after.locked ? 'Your teacher has set the crews.' : 'Crews are open again.';
   return null;
 }
-setInterval(async () => {
+let checkFailures = 0;
+async function checkCrew() {
   if (document.hidden || !data) return;
+  lastCheckAt = Date.now();
   const typing = document.getElementById('crew-name');
   if (typing && typing.value) return;            // never redraw over a name being typed
   try {
-    const fresh = await api('GET', '/crew');
+    const fresh = await api('GET', '/crew'); checkFailures = 0;
     if (JSON.stringify(fresh) === JSON.stringify(data)) return;
     const note = whatChanged(data, fresh);
     data = fresh; render();
     if (note) say(note, true);
-  } catch (e) { /* try again next time */ }
-}, 10000);
+  } catch (e) { checkFailures = Math.min(checkFailures + 1, 3); }
+}
+// A local clock ticks every 5 seconds (no network) and asks the server only when the current gap has passed
+const CHECK_SPREAD = 0.8 + Math.random() * 0.4;
+let lastCheckAt = Date.now();
+setInterval(() => {
+  const waiting = data && (!data.crew || data.sent.length > 0 || data.invitations.length > 0);
+  const gap = Math.min(120000, (waiting ? 15000 : 60000) * Math.pow(2, checkFailures)) * CHECK_SPREAD;
+  if (Date.now() - lastCheckAt >= gap) checkCrew();
+}, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkCrew(); });
 </script>
 </body>
 </html>
