@@ -14,6 +14,9 @@ const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/content/m
   const T = await login('teacher', 'teacher@test.local'), C = await login('student', 'stuC@test.local'), D = await login('student', 'stuD@test.local');
   // Clean slate: the reset clears god powers and monsters; C needs an island map
   await call(T, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
+  // The built-in battles read the old crew pool for strength; give every crew a known amount
+  // so this test does not depend on which tests ran before it (the islands no longer feed that pool).
+  for (const al of [1, 2, 3, 4]) await call(T, 'POST', '/teacher/set-points', { alliance_id: al, new_total: 1000, reason: 'stage 4 ui test' });
   await call(C, 'POST', '/student/upload-map', { map_image: 'data:image/png;base64,' + fs.readFileSync(ENV.REPO + '/public/images/classical/Psyche/palace_bg.png').toString('base64') });
   const br = await chromium.launch();
   async function open(tok, url, who) {

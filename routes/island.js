@@ -14,6 +14,7 @@
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
+const { nextStep } = require('../lib/next_step');
 
 const TEST_PERIOD = 'Test';
 const PIN_TYPES = ['shrine', 'creature', 'landmark', 'poem', 'lair', 'guardian', 'monster'];
@@ -44,7 +45,7 @@ function cleanVideoUrl(v) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -271,9 +272,14 @@ module.exports = function registerIslandRoutes(app, deps) {
             pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
           };
         });
+      const hasMap = !!(mapRow && mapRow.map_image);
       res.json({
         student: { student_id: me.student_id, name: me.name, class_period: me.class_period },
-        map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        map_image: hasMap ? mapRow.map_image : null,
+        next_step: nextStep({ has_map: hasMap, quests, crew: crews ? crews.crewState(me.student_id) : null,
+          trouble: trouble ? trouble.troubleState(me.student_id) : null }),
+        trouble: trouble ? trouble.mine(me.student_id) : null,
+        points: points ? points.balance(me.student_id) : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
@@ -309,6 +315,9 @@ module.exports = function registerIslandRoutes(app, deps) {
       res.json({
         owner: { student_id: owner.student_id, name: owner.name, class_period: owner.class_period },
         map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        // Visitors see only approved wording; the teacher also sees what is waiting or in progress
+        founding_trouble: trouble ? trouble.approvedText(ownerId) : null,
+        trouble: trouble && isTeacher(req) ? trouble.mine(ownerId) : undefined,
         pins: out,
         monsters: regions,
         access,
@@ -552,7 +561,7 @@ module.exports = function registerIslandRoutes(app, deps) {
     } catch (e) { console.error('island queue:', e); res.status(500).json({ error: 'Could not load the queue.' }); }
   });
 
-  // approve → published (+ quest points to the alliance, once); return → back to the student with a note
+  // approve → published (+ quest points to the student, once); return → back to the student with a note
   app.post('/api/teacher/island/pins/:id/review', authenticateToken, (req, res) => {
     if (!teacherOnly(req, res)) return;
     try {
@@ -565,13 +574,10 @@ module.exports = function registerIslandRoutes(app, deps) {
         let award = 0;
         const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
         const owner = getStudent(pin.owner_student_id);
-        const allianceId = owner && owner.alliance_id;   // the alliance the student is in NOW
-        if (quest && quest.points > 0 && !pin.points_awarded && allianceId) {
-          award = quest.points;
-          run('UPDATE alliances SET total_points = total_points + ? WHERE alliance_id = ?', [award, allianceId]);
-          run(`INSERT INTO point_transactions (alliance_id, student_id, amount, category, reason, teacher_id)
-               VALUES (?,?,?,?,?,?)`,
-            [allianceId, pin.owner_student_id, award, 'island_quest', `Island quest approved: ${quest.title}`, req.user.id]);
+        const allianceId = owner && owner.alliance_id;   // the crew the student is in NOW (for voyage tokens)
+        // Points go to the student who made the piece, once (routes/points.js)
+        if (quest && quest.points > 0 && !pin.points_awarded && owner) {
+          award = points.award(owner.student_id, quest.points, 'island_quest', `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
         }
         // Voyage tokens for the alliance (Stage 2): once per published quest piece
         let tokens = 0;
@@ -649,6 +655,9 @@ module.exports = function registerIslandRoutes(app, deps) {
       del('challenge_assignments', 'class_period = ?', [TEST_PERIOD]);
       del('student_accommodations', `student_id IN ${STU}`, [TEST_PERIOD]);
       del('ai_helper_settings', 'class_period = ?', [TEST_PERIOD]);          // AI helper back to off
+      del('crew_settings', 'class_period = ?', [TEST_PERIOD]);               // crews unlocked again (crews themselves stay)
+      if (trouble) cleared.island_troubles = trouble.resetPeriod(TEST_PERIOD);
+      if (points) cleared.student_point_ledger = points.resetPeriod(TEST_PERIOD);
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });

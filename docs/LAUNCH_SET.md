@@ -23,8 +23,8 @@ planning documents live in the "Odyssey to Olympus" Claude project:
 
 ## Starting point
 
-- Tag `pre-launch-set-2026-12-18` marks `main` before any launch-set work
-  (commit `8f97e87`, November 29, 2026).
+- Branch `backup/pre-launch-set-2026-12-18` marks `main` before any launch-set
+  work (commit `8f97e87`, November 29, 2026).
 - Baseline on December 18, 2026, before any change: API tests 8 of 8 files
   passed; browser tests 11 of 11 files passed.
 
@@ -46,7 +46,18 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 |---|---|---|
 | P0 | Safety net: tag, branch, baseline | Done, except the Railway database backup (David) |
 | P1 | The island is home | Pull request open |
-| P2 | Crews | Not started |
-| P3 | Founding trouble | Not started |
-| P4 | Points belong to the student | Not started |
+| P2 | Crews | Pull request open |
+| P3 | Founding trouble | Pull request open |
+| P4 | Points belong to the student | Pull request open |
 | P5–P12 | See the plan | Not started |
+
+## Known gaps to pick up later
+
+- `POST /api/teacher/island/pins/:id/review` will approve a pin that was never
+  submitted (a draft). The approval screen only lists submitted pins, so it does
+  not happen in normal use. Found while writing the P4 tests; left as it was.
+- Built-in monster battles (`routes/monsters.js`) still read and change the old
+  alliance pool. They are parked and get switched off with the other section 5
+  items.
+- A student in no crew does not appear on the world map.
+- The full planning documents are in the Claude project, not yet copied here.

@@ -223,7 +223,7 @@ function resultCard() {
   const r = data.result;
   return el('div', { class: 'card' }, el('h2', { text: 'Your result' }),
     el('div', { class: 'result-big', text: `${r.score} / ${r.total} · ${r.percentage}%` }),
-    data.points_this_time ? el('div', { style: 'color:var(--green);margin:6px 0', text: `+${data.points_this_time} points for your alliance${data.points_this_time > 5 ? ' — including a bonus for beating your own average!' : ''}` }) : null,
+    data.points_this_time ? el('div', { style: 'color:var(--green);margin:6px 0', text: `+${data.points_this_time} points${data.points_this_time > 5 ? ' — including a bonus for beating your own average!' : ''}` }) : null,
     el('table', { style: 'margin-top:8px' }, el('tbody', {}, Object.entries(r.by_type).map(([k, v]) =>
       el('tr', {}, el('td', { text: TYPE_LABELS[k] || k }), el('td', { text: `${v.correct} of ${v.total}` }))))),
     el('p', { class: 'muted', style: 'margin-bottom:0', text: r.review_open ? 'Review: the right answers are marked below in green.'
@@ -232,5 +232,6 @@ function resultCard() {
 
 if (TRIAL_ID) openTrial(); else hub();
 </script>
+<script src="/js/home.js"></script>
 </body>
 </html>

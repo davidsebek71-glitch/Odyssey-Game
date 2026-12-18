@@ -502,14 +502,30 @@
                     localStorage.setItem('studentHasRegistered', 'true');
                 }
 
-                // Redirect to appropriate dashboard
-                window.location.href = userType === 'teacher' ? '/teacher.html' : '/hub.html';
+                // Redirect to the right home screen
+                await goHome(userType, data.token);
 
             } catch (err) {
                 showError(err.message);
                 container.classList.remove('loading');
             }
         });
+
+        // Teachers go to the teacher dashboard. Students go to their island or
+        // the old dashboard, whichever their period is set to (routes/home.js).
+        // If the answer can't be fetched, fall back to the old dashboard.
+        async function goHome(userType, token) {
+            if (userType === 'teacher') { window.location.href = '/teacher.html'; return; }
+            let home = '/hub.html';
+            try {
+                const r = await fetch('/api/home', { headers: { 'Authorization': 'Bearer ' + token } });
+                if (r.ok) {
+                    const d = await r.json();
+                    if (d.home === '/island.html' || d.home === '/hub.html') home = d.home;
+                }
+            } catch (e) { /* keep the fallback */ }
+            window.location.href = home;
+        }
 
         function showError(message) {
             const errorDiv = document.getElementById('error-message');
@@ -540,7 +556,7 @@
                 });
                 if (res.ok) {
                     // Token is valid and matches the saved user type — redirect
-                    window.location.href = savedUserType === 'teacher' ? '/teacher.html' : '/hub.html';
+                    await goHome(savedUserType, token);
                 } else {
                     // Token expired or invalid — clear and show login
                     localStorage.clear();
