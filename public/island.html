@@ -124,6 +124,7 @@
   <h1 id="page-title">My Island</h1>
   <a class="btn small" href="/walk.html" id="walk-link" style="text-decoration:none">🚶 Walk</a>
   <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none">⛰️ Terrain</a>
+  <a class="btn small" href="/crew.html" id="crew-link" style="text-decoration:none;display:none">👥 Crew</a>
   <a class="btn small" href="/world.html" style="text-decoration:none">🌍 World Map</a>
   <span id="topbar-status" class="muted" style="font-size:0.85rem;"></span>
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
@@ -285,6 +286,7 @@ function renderHome() {
   // On the student's own home screen there is nowhere "back" to go
   document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
   document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
   const box = document.getElementById('next-step');
   if (atHome && island.next_step && island.next_step.text) {
     box.style.display = '';
@@ -371,7 +373,7 @@ function renderMap() {
   if (current && editable(current)) {
     setHint(current.x_pct === null ? 'Tap your map where this belongs.' : 'Tap the map to move it, or select the pin and use the arrow keys.', true);
   } else if ((island.monsters || []).length) {
-    setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your alliance defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
+    setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your crew defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
   } else if (mode === 'own') {
     setHint('Published work clears the fog around it. Choose a quest to begin.');
   } else {
@@ -536,7 +538,7 @@ function renderPinPanel(panel) {
     if (p.status === 'draft') kids.push(el('div', { class: 'banner info', text: 'Draft — saves automatically. Submit it when it\'s ready for your teacher.' }));
     if (p.status === 'submitted') kids.push(el('div', { class: 'banner warn', text: 'Waiting for teacher approval. You can\'t change it until your teacher reviews it.' }));
     if (p.status === 'returned') kids.push(el('div', { class: 'banner bad' }, el('strong', { text: 'Returned with a note: ' }), p.teacher_note || '', el('br'), 'Make the changes, then submit again.'));
-    if (p.status === 'published') kids.push(el('div', { class: 'banner good' }, 'Published! Your alliance can read it on your island.',
+    if (p.status === 'published') kids.push(el('div', { class: 'banner good' }, 'Published! Your crew can read it on your island.',
       p.teacher_note ? el('div', { style: 'margin-top:6px' }, el('strong', { text: 'Teacher: ' }), p.teacher_note) : null));
   }
   if (q && editable(p)) {
@@ -809,7 +811,7 @@ function questionEditor(isGuardian) {
     el('label', { class: 'field', for: 'q-prompt' }, isGuardian ? 'The Guardian\'s Test' : 'Question for visitors'),
     el('div', { class: 'muted', style: 'font-size:0.85rem;margin-bottom:6px',
       text: isGuardian ? 'Every hero must answer this to get past your guardian (two tries). Ask about the myth. Fill in at least two choices and mark the right one.'
-        : 'Students from other alliances answer this after reading your piece. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
+        : 'Students from other crews answer this after reading your piece. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
     el('input', { type: 'text', id: 'q-prompt', maxlength: '300', value: q.prompt || '', placeholder: 'e.g. What still waits inside the jar?',
       oninput: e => { q.prompt = e.target.value; queueQuestionSave(); } }),
     ...q.options.map((o, i) => el('div', { class: 'q-row' },
@@ -840,7 +842,7 @@ function voyageBox() {
   const w = world;
   if (w.mode !== 'voyage') return el('div', { class: 'voyage-box', text: '🏗️ Build time. Voyages are closed — your teacher will open the next voyage.' });
   return el('div', { class: 'voyage-box' },
-    el('div', {}, el('strong', { text: `⛵ Voyage open · ` }), `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.`),
+    el('div', {}, el('strong', { text: `⛵ Voyage open · ` }), `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.`),
     w.open_visit ? el('div', { style: 'margin-top:4px;color:var(--amber)' }, `You have a visit in progress: "${w.open_visit.pin_title}". `,
       w.open_visit.owner_student_id !== island.owner.student_id ? el('a', { href: `/island.html?student=${w.open_visit.owner_student_id}` }, 'Go back to it') : null) : null);
 }
@@ -849,12 +851,12 @@ function visitBlockReason(p) {
   if (!world) return 'Voyages aren\'t open for you.';
   if (world.mode !== 'voyage') return 'Voyages are closed right now.';
   if (world.harbor_blocked_by) return `${world.harbor_blocked_by} is guarding your harbor. Defeat it before you can sail.`;
-  if (p.blocked) return 'A monster lurks near this piece. Its alliance must defeat it first.';
+  if (p.blocked) return 'A monster lurks near this piece. Its crew must defeat it first.';
   if (['guardian', 'lair', 'monster'].includes(p.pin_type)) return 'Faced in the encounter above, not visited.';
   if (!p.has_question) return 'Not ready for visitors yet.';
   if (world.open_visit && world.open_visit.pin_id !== p.pin_id) return 'Finish the visit you already started first.';
   if (world.visits_used >= world.visit_cap) return `You've made ${world.visits_used} of ${world.visit_cap} visits this voyage.`;
-  if (world.tokens < 1) return 'Your alliance has no voyage tokens. Publishing approved work earns more.';
+  if (world.tokens < 1) return 'Your crew has no voyage tokens. Publishing approved work earns more.';
   return null;
 }
 async function startVisit(p) {
@@ -880,7 +882,7 @@ function renderVisitPanel(panel, p) {
     panel.replaceChildren(...[back, world ? voyageBox() : null,
       el('h2', { style: 'margin-top:12px' }, `${ICONS[p.pin_type] || '📍'} ${p.title || 'Untitled'}`),
       p.quest_title ? el('div', { class: 'muted', text: p.quest_title }) : el('span'),
-      el('p', { style: 'line-height:1.5', text: `To read this piece, spend one of your alliance's voyage tokens. Then answer ${island.owner.name}'s question and write them a response.` }),
+      el('p', { style: 'line-height:1.5', text: `To read this piece, spend one of your crew's voyage tokens. Then answer ${island.owner.name}'s question and write them a response.` }),
       el('button', { class: 'btn primary', id: 'start-visit', disabled: !!why, onclick: () => startVisit(p) }, '⛵ Spend 1 token and visit'),
       el('div', { class: 'why-not', id: 'visit-msg', text: why || '' })].filter(Boolean));
     return;
@@ -953,11 +955,11 @@ async function finishVisit() {
     island.pins = island.pins.map(x => x.pin_id === p.pin_id ? p : x); current = p;
     if (world) world.open_visit = null;
     renderAll();
-    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for your alliance.` }));
+    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for your crew.` }));
   } catch (e) { msg.textContent = e.message; btn.disabled = false; btn.textContent = 'Finish visit'; }
 }
 async function leaveVisit() {
-  if (!confirm('Leave this visit? Your alliance gets its token back, and you can visit again later.')) return;
+  if (!confirm('Leave this visit? Your crew gets its token back, and you can visit again later.')) return;
   try {
     const r = await api('POST', `/voyage/visits/${visit.visit_id}/cancel`);
     const p = pinById(current.pin_id);
@@ -1129,7 +1131,7 @@ function renderEncounter(panel) {
       if (a.counter_type === 'god') {
         if (a.result === null) box.append(a.alliance_has_power
           ? el('button', { class: 'btn small primary', onclick: () => encAct('counter', { attribute: a.index }) }, `Use ${a.god_emoji} ${a.god_name}'s ${a.god_power}`)
-          : el('div', {}, el('div', { class: 'meta', text: `Only ${a.god_emoji} ${a.god_name}'s power counters this, and your alliance doesn't hold it.` }),
+          : el('div', {}, el('div', { class: 'meta', text: `Only ${a.god_emoji} ${a.god_name}'s power counters this, and your crew doesn't hold it.` }),
               el('button', { class: 'btn small', onclick: () => encAct('counter', { attribute: a.index }) }, 'Face it anyway')));
       } else {
         box.append(el('div', { style: 'margin:4px 0', text: a.question.prompt }));
@@ -1141,7 +1143,7 @@ function renderEncounter(panel) {
     });
     if (e.stage === 'done') {
       kids.push(e.outcome === 'defeated'
-        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for your alliance.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
+        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for your crew.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
         : el('div', { class: 'banner bad', text: `${m.title} escapes — you countered ${m.countered} of 4. Earn more god powers and try another monster.` }));
     }
   }

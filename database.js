@@ -1017,12 +1017,21 @@ function ensureStage3Tables() {
 // Tables added by the launch-set packages. Each package adds its own block.
 // island_home_settings (P1): per period, whether students land on their island
 //                            after login. No row means the default (see routes/home.js).
+// crew_settings (P2):        per period, whether crews are locked. No row means
+//                            unlocked (see routes/crews.js).
 function ensureLaunchSetTables() {
   try {
     db.run(`
       CREATE TABLE IF NOT EXISTS island_home_settings (
         class_period  TEXT PRIMARY KEY,
         island_home   INTEGER NOT NULL DEFAULT 0,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS crew_settings (
+        class_period  TEXT PRIMARY KEY,
+        locked        INTEGER NOT NULL DEFAULT 0,
         updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);

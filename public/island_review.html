@@ -70,6 +70,7 @@
   <button class="btn" id="tab-voyages" onclick="setTab('voyages')">Voyages</button>
   <button class="btn" id="tab-students" onclick="setTab('students')">All islands</button>
   <button class="btn" id="tab-games" onclick="setTab('games')">Mini games</button>
+  <button class="btn" id="tab-crews" onclick="setTab('crews')">Crews</button>
 </div>
 <main id="main"></main>
 
@@ -100,7 +101,7 @@ async function api(method, url, body) {
 }
 function setTab(t) {
   tab = t;
-  ['queue', 'responses', 'voyages', 'students', 'games'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
+  ['queue', 'responses', 'voyages', 'students', 'games', 'crews'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
   refresh();
 }
 const period = () => document.getElementById('period').value;
@@ -122,6 +123,10 @@ async function refresh() {
       const q = period() ? '?period=' + encodeURIComponent(period()) : '';
       const [g, ai] = await Promise.all([api('GET', '/teacher/games' + q), api('GET', '/teacher/ai-helper' + q)]);
       return renderGames(g.games, ai);
+    }
+    if (tab === 'crews') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its crews.' }));
+      return renderCrews(await api('GET', '/teacher/crews?period=' + encodeURIComponent(period())));
     }
     if (tab === 'responses') return renderResponses((await api('GET', '/teacher/voyage/responses' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).responses);
     if (tab === 'voyages') {
@@ -229,6 +234,46 @@ function resetTestCard() {
     el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, and AI helper settings. Students, alliances, points and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
     el('div', { class: 'actions', style: 'flex-wrap:wrap;align-items:center' }, box, btn, msg));
 }
+// Launch set P2: crews in a period. Move a student with the menu beside their name.
+function renderCrews(d) {
+  const main = document.getElementById('main');
+  const move = async body => {
+    try { await api('POST', '/teacher/crews/move', body); refresh(); }
+    catch (e) { alert(e.message); refresh(); }
+  };
+  // One menu per student: every crew with room, a new crew, or no crew
+  const mover = (s, currentId) => {
+    const sel = el('select', { class: 'crew-move', 'aria-label': `Move ${s.name}` }, el('option', { value: '', text: 'Move to…' }),
+      ...d.crews.filter(c => c.crew_id !== currentId).map(c => el('option', { value: 'c' + c.crew_id, disabled: !c.has_room, text: c.has_room ? c.name : `${c.name} (full)` })),
+      el('option', { value: 'new', text: 'A new crew…' }),
+      currentId ? el('option', { value: 'none', text: 'No crew' }) : null);
+    sel.addEventListener('change', () => {
+      const v = sel.value; sel.value = '';
+      if (v === 'new') { const name = prompt(`Name for ${s.name}'s new crew:`); if (name) move({ student_id: s.student_id, new_crew_name: name }); }
+      else if (v === 'none') move({ student_id: s.student_id, crew_id: null });
+      else if (v) move({ student_id: s.student_id, crew_id: parseInt(v.slice(1)) });
+    });
+    return sel;
+  };
+  const row = (s, currentId) => el('div', { class: 'crew-student', 'data-student': s.name, style: 'display:flex;gap:10px;align-items:center;padding:5px 0;flex-wrap:wrap' },
+    el('span', { style: 'flex:1;min-width:140px', text: s.name }), mover(s, currentId));
+  const lock = el('div', { class: 'card', id: 'crew-lock' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `Period ${d.period} crews: ${d.locked ? '🔒 locked' : 'open'}` }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: d.locked
+      ? 'Students cannot start, join or leave crews. You can still move students below.'
+      : `Students can start crews, invite classmates and leave. A crew holds up to ${d.max_size}; aim for ${d.min_size} or ${d.max_size}. Lock the crews once they are set.` }),
+    el('button', { class: 'btn', id: 'crew-lock-btn', onclick: async () => {
+      try { await api('POST', '/teacher/crews/lock', { class_period: d.period, locked: !d.locked }); refresh(); } catch (e) { alert(e.message); }
+    } }, d.locked ? 'Unlock crews' : 'Lock crews'));
+  const without = el('div', { class: 'card', id: 'crew-without' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `Not in a crew (${d.without_crew.length})` }),
+    d.without_crew.length ? d.without_crew.map(s => row(s, null)) : el('div', { class: 'muted', text: 'Every student is in a crew.' }));
+  const crews = d.crews.map(c => el('div', { class: 'card crew-card', 'data-crew': c.name },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `${c.name} · ${c.size} of ${d.max_size}${c.size < d.min_size ? ' · needs more' : ''}` }),
+    c.members.map(m => row(m, c.crew_id))));
+  main.replaceChildren(lock, without, ...(crews.length ? crews : [el('div', { class: 'empty', text: 'No crews in this period yet.' })]));
+}
+
 // Launch set P1: which screen each period's students land on after login
 function homeCard(periods) {
   const card = el('div', { class: 'card', id: 'home-card' },
