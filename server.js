@@ -491,6 +491,8 @@ app.use('/api', requireDbReady);
 // battles. See routes/monsters.js. Registered first: islands and voyages ask it
 // about blocks.
 const monsterRoutes = require('./routes/monsters')(app, { authenticateToken, query, run });
+// Home (launch set P1) — where a student lands after login, per period. See routes/home.js.
+require('./routes/home')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
 const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes });
