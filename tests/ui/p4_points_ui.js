@@ -46,7 +46,11 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   await t.waitForFunction(() => /Published/.test(document.getElementById('main').textContent));
   check(/\+25 points to Student A/.test(await t.textContent('#main')), 'the approval says "+25 points to Student A"');
 
-  await a.reload(); await a.waitForSelector('#my-points');
+  // No reload: the island checks for news by itself
+  await a.waitForFunction(() => /25 points/.test(document.getElementById('my-points').textContent), null, { timeout: 30000 });
+  check(/was approved and is now published/.test(await a.textContent('#island-news')) && /You earned 25 points/.test(await a.textContent('#island-news')),
+    `without a reload A is told: "${(await a.locator('#island-news li').allTextContents()).join(' / ')}"`);
+  check((await a.locator('.map-wrap .pin.published').count()) === 1, 'and the pin on the map turns to published');
   check(/⭐ 25 points/.test(await a.textContent('#my-points')), `A's island now shows: "${await a.textContent('#my-points')}"`);
   await a.screenshot({ path: `${SC}/1-my-points.png` });
 

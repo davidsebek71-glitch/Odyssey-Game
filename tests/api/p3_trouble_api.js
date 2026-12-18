@@ -76,6 +76,13 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   note(ok.status === 200 && ok.trouble.status === 'approved' && ok.trouble.approved_body === TEXT, 'teacher approves');
   note((await call(T, 'POST', `/teacher/island/troubles/${idA}/review`, { action: 'approve' })).already === true, 'approving twice is harmless');
 
+  console.log('== the island\'s news check');
+  const pulse = await call(A, 'GET', '/island/pulse');
+  note(pulse.status === 200 && pulse.trouble.status === 'approved' && pulse.next_step && Array.isArray(pulse.pins) && Number.isInteger(pulse.points) && pulse.crew && pulse.crew.has_crew === true,
+    'the pulse carries the trouble status, next step, pins, points and crew');
+  note(!('map_image' in pulse) && JSON.stringify(pulse).length < 5000, `it is small and carries no map image (${JSON.stringify(pulse).length} characters)`);
+  note((await call(T, 'GET', '/island/pulse')).status === 403 && (await call(null, 'GET', '/island/pulse')).status === 401, 'it is for a logged-in student');
+
   console.log('== who sees the approved trouble');
   note((await call(Bt, 'GET', `/island/view/${idA}`)).founding_trouble === TEXT, 'a crewmate sees it at the top of the island');
   const tView = await call(T, 'GET', `/island/view/${idA}`);

@@ -252,35 +252,61 @@ module.exports = function registerIslandRoutes(app, deps) {
   };
 
   // ── STUDENT: my island (map, quests with status, my pins) ─────────────────
+  // The student's quests with lock and pin status (shared by /me and /pulse)
+  function myQuests(me, pins) {
+    const pinByQuest = {};
+    pins.forEach(p => { if (p.quest_id) pinByQuest[p.quest_id] = p; });
+    return query('SELECT * FROM island_quests WHERE active = 1 ORDER BY sort_order, quest_id')
+      .filter(q => questVisibleTo(q, me))
+      .map(q => {
+        const unlocked = questUnlocked(q, me.student_id);
+        const pin = pinByQuest[q.quest_id];
+        return {
+          quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
+          images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
+          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth,
+          unlocked, lock_reason: unlocked ? null : `Pass the ${q.unlock_myth} quiz to unlock this quest.`,
+          pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
+        };
+      });
+  }
+  // The parts of the home screen that change while a student sits on it:
+  // the next step, the founding trouble, points and crew (shared by /me and /pulse)
+  function homeState(me, hasMap, quests) {
+    const crew = crews ? crews.crewState(me.student_id) : null;
+    return {
+      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: trouble ? trouble.troubleState(me.student_id) : null }),
+      trouble: trouble ? trouble.mine(me.student_id) : null,
+      points: points ? points.balance(me.student_id) : null,
+      crew
+    };
+  }
+  const hasMapNow = id => query(`SELECT 1 FROM students WHERE student_id = ? AND map_image IS NOT NULL AND map_image != ''`, [id]).length > 0;
+
+  // ── STUDENT: a small, frequent check for news (no map image, no pin bodies) ─
+  // The island page asks this every few seconds so an approval, a returned piece,
+  // new points or a crew invitation show up without a reload.
+  app.get('/api/island/pulse', authenticateToken, (req, res) => {
+    try {
+      const me = studentOnly(req, res); if (!me) return;
+      const pins = query('SELECT pin_id, quest_id, title, status FROM island_pins WHERE owner_student_id = ? ORDER BY pin_id', [me.student_id]);
+      const hasMap = hasMapNow(me.student_id);
+      res.json(Object.assign(homeState(me, hasMap, myQuests(me, pins)), {
+        has_map: hasMap, pins: pins.map(p => ({ pin_id: p.pin_id, status: p.status, title: p.title || 'Untitled' })) }));
+    } catch (e) { console.error('island/pulse:', e); res.status(500).json({ error: 'Could not check for news.' }); }
+  });
+
   app.get('/api/island/me', authenticateToken, (req, res) => {
     try {
       const me = studentOnly(req, res); if (!me) return;
       const mapRow = query('SELECT map_image FROM students WHERE student_id = ?', [me.student_id])[0];
       const pins = query('SELECT * FROM island_pins WHERE owner_student_id = ? ORDER BY pin_id', [me.student_id]);
-      const pinByQuest = {};
-      pins.forEach(p => { if (p.quest_id) pinByQuest[p.quest_id] = p; });
-      const quests = query('SELECT * FROM island_quests WHERE active = 1 ORDER BY sort_order, quest_id')
-        .filter(q => questVisibleTo(q, me))
-        .map(q => {
-          const unlocked = questUnlocked(q, me.student_id);
-          const pin = pinByQuest[q.quest_id];
-          return {
-            quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
-            images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
-            points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth,
-            unlocked, lock_reason: unlocked ? null : `Pass the ${q.unlock_myth} quiz to unlock this quest.`,
-            pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
-          };
-        });
+      const quests = myQuests(me, pins);
       const hasMap = !!(mapRow && mapRow.map_image);
       res.json({
         student: { student_id: me.student_id, name: me.name, class_period: me.class_period },
         map_image: hasMap ? mapRow.map_image : null,
-        next_step: nextStep({ has_map: hasMap, quests, crew: crews ? crews.crewState(me.student_id) : null,
-          trouble: trouble ? trouble.troubleState(me.student_id) : null }),
-        trouble: trouble ? trouble.mine(me.student_id) : null,
-        points: points ? points.balance(me.student_id) : null,
-        crew: crews ? crews.crewState(me.student_id) : null,
+        ...homeState(me, hasMap, quests),
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,

@@ -131,6 +131,7 @@
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
 
+<div class="next-step" id="island-news" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
 <div class="next-step" id="trouble" style="display:none;"></div>
@@ -254,7 +255,7 @@ async function load() {
 }
 
 // ── Crew invitations: a notice on the island and a count on the Crew button, whatever
-//    the "Next" line says. Checked again every 30 seconds while the island is open. ──
+//    the "Next" line says. Kept current by pulse() below. ──
 function renderCrewNotice() {
   const box = document.getElementById('crew-notice'), link = document.getElementById('crew-link');
   const c = (mode === 'own' && ISLAND_HOME) ? island.crew : null;
@@ -269,15 +270,40 @@ function renderCrewNotice() {
     el('span', { style: 'flex:1;min-width:200px' }, el('span', { class: 'label', text: 'Crew' }), text),
     el('a', { class: 'btn small primary', href: '/crew.html', style: 'text-decoration:none', text: 'Open Crew' })));
 }
-setInterval(async () => {
-  if (document.hidden || !island || mode !== 'own' || !ISLAND_HOME) return;
-  try {
-    const d = await api('GET', '/crew');
-    const from = (d.invitations || []).map(i => ({ crew_name: i.crew.name, invited_by: i.invited_by }));
-    island.crew = { has_crew: !!d.crew, crew_name: d.crew ? d.crew.name : null, locked: d.locked, invitations: from.length, invitation_from: from };
-    renderCrewNotice();
-  } catch (e) { /* try again next time */ }
-}, 30000);
+// ── News without a reload: every 15 seconds ask the server what changed while this
+//    page was open (a teacher's approval or note, new points, a crew invitation) and
+//    show it. Nothing a student is typing is ever redrawn. ──
+function showNews(lines) {
+  const box = document.getElementById('island-news');
+  const list = box.querySelector('ul') || el('ul', { style: 'margin:0;padding-left:18px;flex:1' });
+  lines.forEach(t => list.append(el('li', { text: t })));
+  box.style.display = '';
+  box.replaceChildren(el('div', { class: 'box', style: 'display:flex;gap:12px;align-items:flex-start;border-color:var(--green);background:rgba(110,231,160,0.1)' },
+    list, el('button', { class: 'btn small', 'aria-label': 'Dismiss', onclick: () => { box.style.display = 'none'; box.replaceChildren(); } }, 'OK')));
+}
+async function pulse() {
+  if (document.hidden || !island || mode !== 'own') return;
+  let p; try { p = await api('GET', '/island/pulse'); } catch (e) { return; }
+  const news = [];
+  // Founding trouble: only while it was waiting for the teacher (so there is no open text box to disturb)
+  if (p.trouble && island.trouble && island.trouble.status === 'submitted' && p.trouble.status !== 'submitted') {
+    island.trouble = p.trouble; renderTrouble();
+    news.push(p.trouble.status === 'approved' ? 'Your teacher approved your founding trouble.' : 'Your teacher returned your founding trouble with a note.');
+  }
+  // Pieces that were waiting and have now been approved or returned
+  // (also catches a piece this page has not seen, for example one submitted from another device)
+  const decided = (p.pins || []).filter(n => { const o = pinById(n.pin_id); return (n.status === 'published' || n.status === 'returned') && (!o || o.status !== n.status); });
+  for (const n of decided) {
+    try { replacePin((await api('GET', '/island/pins/' + n.pin_id)).pin); } catch (e) { continue; }
+    news.push(n.status === 'published' ? `"${n.title}" was approved and is now published.` : `Your teacher returned "${n.title}" with a note.`);
+  }
+  if (Number.isInteger(p.points) && Number.isInteger(island.points) && p.points > island.points) news.push(`You earned ${p.points - island.points} points.`);
+  island.points = p.points; island.next_step = p.next_step; island.crew = p.crew;
+  // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
+  if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
+  if (news.length) showNews(news);
+}
+setInterval(pulse, 15000);
 
 // ── Founding trouble (launch set P3): drawn once, and again only when its status changes,
 //    so typing in it is never interrupted. renderHome() just shows or hides it. ──
