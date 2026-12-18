@@ -24,7 +24,8 @@ const TEXT = 'The great bronze bell that kept the sea monsters asleep has been s
     const ctx = await br.newContext({ viewport }); const p = await ctx.newPage(); p.setDefaultTimeout(15000);
     p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); });
     p.on('dialog', d => d.accept());
-    await p.goto(B + '/index.html'); await p.evaluate(([t, ty]) => { localStorage.setItem('token', t); localStorage.setItem('userType', ty); }, [tok, type]);
+    await p.goto(B + '/index.html'); await p.evaluate(([t, ty]) => { localStorage.setItem('token', t); localStorage.setItem('userType', ty);
+      if (ty === 'teacher') localStorage.setItem('user', JSON.stringify({ name: 'Test Teacher', type: 'teacher' })); }, [tok, type]);   // teacher.html greets the teacher by name
     await p.goto(B + url); return p;
   }
   const queueCard = p => p.locator('.trouble-card[data-student="Student A"]');
@@ -52,8 +53,15 @@ const TEXT = 'The great bronze bell that kept the sea monsters asleep has been s
   await a.click('#back-btn'); await a.waitForSelector('#trouble-waiting');
   check(await a.isVisible('#trouble'), 'and back when the piece is closed');
 
+  // ── Teacher dashboard: the old Pending Approvals box points to Island Approvals
+  const t = await open(T, 'teacher', '/teacher.html');
+  await t.locator('#island-pending').waitFor({ state: 'visible' });
+  check(/1 founding trouble waiting in Island Approvals/.test(await t.textContent('#island-pending')), `teacher dashboard: "${(await t.textContent('#island-pending')).trim()}"`);
+  check(await t.isVisible('#island-pending-badge') && (await t.textContent('#island-pending-badge')) === '1', 'and the Island Approvals card shows a count of 1');
+  await t.screenshot({ path: `${SC}/2a-teacher-dashboard.png` });
+  await t.click('#island-pending'); await t.waitForURL('**/island_review.html');
+
   // ── Teacher: same queue; return with a note
-  const t = await open(T, 'teacher', '/island_review.html');
   await queueCard(t).waitFor();
   check((await queueCard(t).textContent()).includes(TEXT) && /Founding trouble · 17 words/.test(await queueCard(t).textContent()), 'the teacher sees it in the approval queue');
   await queueCard(t).getByRole('button', { name: /Return with note/ }).click();

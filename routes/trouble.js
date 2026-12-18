@@ -145,6 +145,11 @@ module.exports = function registerTroubleRoutes(app, deps) {
     } catch (e) { console.error('trouble review:', e); res.status(500).json({ error: 'Could not save the review.' }); }
   });
 
+  // How many are waiting for the teacher (for the count on the teacher dashboard)
+  function waitingCount() {
+    return query(`SELECT t.student_id FROM island_troubles t JOIN students s ON s.student_id = t.student_id
+                  WHERE t.status = 'submitted' AND (s.is_ghost = 0 OR s.is_ghost IS NULL)`).length;
+  }
   // For "what to do next" on the island
   function troubleState(studentId) {
     const r = getRow(studentId);
@@ -157,7 +162,7 @@ module.exports = function registerTroubleRoutes(app, deps) {
     return n;
   }
 
-  return { mine, approvedText, troubleState, resetPeriod, troubleProblem, MIN_WORDS, MAX_WORDS };
+  return { mine, approvedText, troubleState, waitingCount, resetPeriod, troubleProblem, MIN_WORDS, MAX_WORDS };
 };
 module.exports.troubleProblem = troubleProblem;
 module.exports.countWords = countWords;

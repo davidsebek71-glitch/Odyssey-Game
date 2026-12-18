@@ -588,6 +588,16 @@ module.exports = function registerIslandRoutes(app, deps) {
     } catch (e) { console.error('island queue:', e); res.status(500).json({ error: 'Could not load the queue.' }); }
   });
 
+  // How much is waiting in Island Approvals: a count only, for the teacher dashboard
+  app.get('/api/teacher/island/waiting', authenticateToken, (req, res) => {
+    if (!teacherOnly(req, res)) return;
+    try {
+      const pins = query(`SELECT pin_id FROM island_pins WHERE status = 'submitted'`).length;
+      const troubles = trouble ? trouble.waitingCount() : 0;
+      res.json({ pins, troubles, total: pins + troubles });
+    } catch (e) { console.error('island waiting:', e); res.status(500).json({ error: 'Could not count what is waiting.' }); }
+  });
+
   // approve → published (+ quest points to the student, once); return → back to the student with a note
   app.post('/api/teacher/island/pins/:id/review', authenticateToken, (req, res) => {
     if (!teacherOnly(req, res)) return;

@@ -56,6 +56,8 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
 
   console.log('== teacher queue: return, then approve');
   note((await call(A, 'GET', '/teacher/island/troubles')).status === 403 && (await call(A, 'POST', `/teacher/island/troubles/${idA}/review`, { action: 'approve' })).status === 403, 'students cannot open or use the teacher queue');
+  const w = await call(T, 'GET', '/teacher/island/waiting');
+  note(w.status === 200 && w.troubles === 1 && w.total === w.pins + w.troubles && (await call(A, 'GET', '/teacher/island/waiting')).status === 403, `the teacher dashboard count: ${w.troubles} founding trouble, ${w.pins} pieces (teacher only)`);
   const q = await call(T, 'GET', '/teacher/island/troubles?period=Test');
   const mineQ = q.troubles.find(t => t.student_id === idA);
   note(mineQ && mineQ.body === TEXT && mineQ.student_name === 'Student A' && mineQ.crew_name === 'Test Argonauts' && mineQ.word_count === 17, 'teacher sees it with the student, crew and word count');
