@@ -20070,3 +20070,18 @@ registerHeroicResetEndpoints('voyage-log',    'voyage_log_progress',    'voyage_
 registerHeroicResetEndpoints('hercules-log',  'hercules_log_progress',  'hercules_log_completions',  8,  ['hercules_log_completed','hercules_hero_code','hercules_rank_tier']);
 registerHeroicResetEndpoints('theseus-log',   'theseus_log_progress',   'theseus_log_completions',   8,  ['theseus_log_completed','theseus_hero_code','theseus_rank_tier']);
 registerHeroicResetEndpoints('perseus-log',   'perseus_log_progress',   'perseus_log_completions',   8,  ['perseus_log_completed','perseus_hero_code','perseus_rank_tier']);
+
+// ── Shutting down (launch set, December 2026) ───────────────────────────────
+// Railway stops the old server with SIGTERM when a new version deploys or the
+// service restarts. Saves are paced (see database.js), so write anything still
+// waiting before leaving. Ctrl+C in local development does the same.
+let shuttingDown = false;
+function shutDown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const saved = require('./database').flushDatabase();
+  console.log(`🛑 ${signal} received — ${saved ? 'database saved' : 'DATABASE SAVE FAILED'}, shutting down`);
+  process.exit(saved ? 0 : 1);
+}
+process.on('SIGTERM', () => shutDown('SIGTERM'));
+process.on('SIGINT', () => shutDown('SIGINT'));

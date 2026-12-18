@@ -4244,37 +4244,60 @@ function seedClassicalData() {
   console.log('🏛️ Classical Age data check complete');
 }
 
-// Debounced save to prevent EBUSY errors from rapid writes
+// ── Saving the database to disk ──────────────────────────────────────────────
+// sql.js keeps the whole database in memory. A save writes ALL of it to one file,
+// and nothing else can be answered while that happens. The file holds the map
+// photos, so with a full roster one save is tens of megabytes.
+//
+// Pacing (launch set, December 2026): a save happens at most once every
+// SAVE_INTERVAL_MS. When the game has been quiet, a change is on disk about a
+// tenth of a second later, as before. When a class is typing and submitting,
+// their changes are gathered into one save every couple of seconds instead of
+// up to ten a second. flushDatabase() writes anything still waiting; server.js
+// calls it when Railway stops the server, so a deploy or restart loses nothing.
+const SAVE_INTERVAL_MS = Math.max(100, parseInt(process.env.SAVE_INTERVAL_MS, 10) || 2000);
+const QUIET_SAVE_DELAY_MS = 100;
 let saveTimeout = null;
 let pendingSave = false;
+let lastSaveAt = 0;
+
+// One write of the whole database to its file
+function writeDatabaseFile() {
+  const data = db.export();
+  const buffer = Buffer.from(data);
+  fs.writeFileSync(DB_PATH, buffer);
+  pendingSave = false;
+  lastSaveAt = Date.now();
+}
 
 function saveDatabase() {
   // Mark that we need to save
   pendingSave = true;
-  
-  // If there's already a pending save, don't create another timeout
+
+  // A save is already scheduled; it will include this change
   if (saveTimeout) return;
-  
-  // Debounce: save after 100ms of no new save requests
+
+  // Soon if it has been quiet; otherwise when the interval since the last save is up
+  const sinceLast = Date.now() - lastSaveAt;
+  const delay = Math.max(QUIET_SAVE_DELAY_MS, SAVE_INTERVAL_MS - sinceLast);
   saveTimeout = setTimeout(() => {
-    if (pendingSave) {
-      try {
-        const data = db.export();
-        const buffer = Buffer.from(data);
-        fs.writeFileSync(DB_PATH, buffer);
-        pendingSave = false;
-      } catch (err) {
-        if (err.code === 'EBUSY') {
-          // File is busy, retry after a short delay
-          console.log('Database busy, retrying save in 200ms...');
-          setTimeout(saveDatabase, 200);
-        } else {
-          console.error('Save database error:', err);
-        }
+    saveTimeout = null;
+    if (!pendingSave) return;
+    try {
+      writeDatabaseFile();
+    } catch (err) {
+      if (err.code === 'EBUSY') {
+        // File is busy, retry after a short delay
+        console.log('Database busy, retrying save in 200ms...');
+        setTimeout(saveDatabase, 200);
+      } else {
+        console.error('Save database error:', err);
+        // Still unsaved: try again at the next interval rather than waiting for the next change
+        lastSaveAt = Date.now();
+        saveDatabase();
       }
     }
-    saveTimeout = null;
-  }, 100);
+  }, delay);
 }
 
 // Force immediate save (use sparingly)
@@ -4284,10 +4307,7 @@ function saveDatabaseNow() {
     saveTimeout = null;
   }
   try {
-    const data = db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(DB_PATH, buffer);
-    pendingSave = false;
+    writeDatabaseFile();
   } catch (err) {
     if (err.code === 'EBUSY') {
       console.log('Database busy on immediate save, will retry...');
@@ -4298,6 +4318,15 @@ function saveDatabaseNow() {
       throw err;
     }
   }
+}
+
+// Write anything still waiting, right now. Returns true if the file is up to date.
+// Used at shutdown; never throws, because the server is on its way out.
+function flushDatabase() {
+  if (!db || !pendingSave) return true;
+  if (saveTimeout) { clearTimeout(saveTimeout); saveTimeout = null; }
+  try { writeDatabaseFile(); return true; }
+  catch (err) { console.error('Final database save failed:', err); return false; }
 }
 
 function getDatabase() {
@@ -4341,6 +4370,7 @@ module.exports = {
   getDatabase,
   saveDatabase,
   saveDatabaseNow,
+  flushDatabase,
   query,
   run
 };

@@ -62,7 +62,7 @@ stop_server
 start_server
 
 # ── Which tests ──────────────────────────────────────────────────────────────
-API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api)
+API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api save_pacing_api)
 UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui p1_home_ui p2_crews_ui p3_trouble_ui p4_points_ui)
 FILES=()
 case "${1:-api}" in
