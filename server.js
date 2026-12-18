@@ -491,9 +491,13 @@ app.use('/api', requireDbReady);
 // battles. See routes/monsters.js. Registered first: islands and voyages ask it
 // about blocks.
 const monsterRoutes = require('./routes/monsters')(app, { authenticateToken, query, run });
+// Home (launch set P1) — where a student lands after login, per period. See routes/home.js.
+require('./routes/home')(app, { authenticateToken, query, run });
+// Crews (launch set P2) — start, invite, join, leave; teacher moves and locks. See routes/crews.js.
+const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes });
+const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
 require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.

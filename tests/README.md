@@ -1,6 +1,6 @@
 # Tests
 
-Scripts that check the islands build (Stages 1–8) and Revenge of the Gods end to end.
+Scripts that check the islands build (Stages 1–8), the launch-set packages (P1 onward) and Revenge of the Gods end to end.
 They never touch the real database: `run.sh` copies the app into a temporary
 folder, starts it on a fresh database with test accounts, runs the tests, and
 deletes the folder.
@@ -52,6 +52,8 @@ calling the Test Period reset, so they can run in any order and more than once.
 | `ui/stage6_ui.js` | Stage 6: walking the island |
 | `api/stage7_api.js`, `ui/stage7_ui.js` | Stage 7: mini game builder, checks, approval, teammate play-test |
 | `api/stage8_api.js`, `ui/stage8_ui.js` | Stage 8: AI helper, against `lib/mock-claude.js`, a stand-in for the Claude API that records each request (no real API calls, no key needed) |
+| `api/p1_home_api.js`, `ui/p1_home_ui.js` | Launch set P1: login lands on the island (per period), map upload from the island, the "next" line, the teacher's home-screen switch |
+| `api/p2_crews_api.js`, `ui/p2_crews_ui.js` | Launch set P2: crews. Start, invite, accept, decline, leave; the limit of four; the teacher's Crews tab (move, new crew, lock) |
 | `api/rotg_paths_api.js` | Revenge of the Gods: two alliances choosing the same path |
 | `ui/rotg_ui.js`, `ui/rotg_notimer_ui.js` | Revenge of the Gods: two students play through the page; trivia has no timer |
 
