@@ -50,7 +50,19 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 | P3 | Founding trouble | Pull request open |
 | P4 | Points belong to the student | Pull request open |
 | Save pacing | Database saves at most once every 2 seconds; final save on shutdown | Pull request open |
-| P5–P12 | See the plan | Not started |
+| P5 | Quizzes for every reading | Pull request open |
+| P6–P12 | See the plan | Not started |
+
+## P5: how the quizzes work
+
+- Questions are in `content/quizzes.json` (11 quizzes offered, 65 questions, copied from David's Google Forms). The rules are pure functions in `lib/quiz_rules.js`; `routes/quizzes.js` stores attempts and applies them; the student page is `public/quiz.html`; the teacher's controls are the Quizzes tab of Island Approvals.
+- A quiz is closed for a period until the teacher opens it (one quiz, or a whole week at once).
+- Every quiz is worth 10 points. One attempt at 80% or better passes. The grade is the average of every attempt. Points are paid once, at the pass, through `routes/points.js`, rounded to the nearest point with halves up. A passed quiz cannot be retaken.
+- A first failed attempt in a school day starts a cool-down (15 minutes; the teacher can change it per period, 0 to 240). A second locks the quiz until the next day. The day is counted in `SCHOOL_TZ` (default `America/Chicago`), not the server's clock. The teacher's clear button removes either and starts the count again.
+- A retake asks the same questions in a new order, with the choices in a new order. To vary the questions, add more to a quiz and set `"draw": N`.
+- The answer key never leaves the server. After an attempt a student sees the score and which questions were missed.
+- Reading clusters (`week1`, `week2`, `week3`) are in the same file. A quest with `"unlock_cluster": "week1"` in `content/island_quests.json` opens when every quiz in that cluster is passed. `sample_week1_site` (Test Period only) is there to check this until P8 adds the real quests.
+- Hades is in the file with `"active": false`: Hades is read with Demeter and the Demeter quiz covers both.
 
 ## Known gaps to pick up later
 

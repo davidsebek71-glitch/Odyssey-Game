@@ -2,6 +2,7 @@
   "_readme": [
     "Island quest sites. Loaded into the island_quests table every time the server starts.",
     "Each quest is matched by quest_key: edit a quest here and redeploy to change it. Removing a quest from this file does NOT delete it; set \"active\": false instead so students' existing pins keep their quest.",
+    "unlock_cluster: the key of a reading cluster in content/quizzes.json (week1, week2, week3). The quest opens when every quiz in that cluster is passed.",
     "unlock_myth: the myth_name of the myth portal whose quiz unlocks this quest (Pandora, Phaethon, Orpheus & Eurydice, Echo & Narcissus, Icarus & Daedalus, Eros & Psyche, Constellations). Leave it out to have the quest open from the start.",
     "tier: core (required) or optional. pin_type: shrine, creature, landmark, poem, lair, guardian, monster.",
     "min_words / min_lines: the editor shows a live count and blocks Submit until both are met (0 = no minimum).",
@@ -101,6 +102,21 @@
       "pin_type": "monster",
       "test_only": true,
       "sort_order": 60
+    },
+    {
+      "quest_key": "sample_week1_site",
+      "title": "SAMPLE: A Site for the Week 1 Readings",
+      "age": "Archaic",
+      "tier": "core",
+      "unlock_cluster": "week1",
+      "directions": "This sample quest opens when you have passed every Week 1 quiz (Zeus, Hera, Athena, Prometheus). Place a site on your island and describe which of those stories left its mark there.",
+      "images": [],
+      "min_words": 40,
+      "min_lines": 0,
+      "points": 20,
+      "pin_type": "landmark",
+      "test_only": true,
+      "sort_order": 70
     }
   ]
 }

@@ -71,6 +71,7 @@
   <button class="btn" id="tab-students" onclick="setTab('students')">All islands</button>
   <button class="btn" id="tab-games" onclick="setTab('games')">Mini games</button>
   <button class="btn" id="tab-crews" onclick="setTab('crews')">Crews</button>
+  <button class="btn" id="tab-quizzes" onclick="setTab('quizzes')">Quizzes</button>
 </div>
 <main id="main"></main>
 
@@ -101,7 +102,7 @@ async function api(method, url, body) {
 }
 function setTab(t) {
   tab = t;
-  ['queue', 'responses', 'voyages', 'students', 'games', 'crews'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
+  ['queue', 'responses', 'voyages', 'students', 'games', 'crews', 'quizzes'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
   refresh();
 }
 const period = () => document.getElementById('period').value;
@@ -131,6 +132,10 @@ async function refresh() {
     if (tab === 'crews') {
       if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its crews.' }));
       return renderCrews(await api('GET', '/teacher/crews?period=' + encodeURIComponent(period())));
+    }
+    if (tab === 'quizzes') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its quizzes.' }));
+      return renderQuizzes(await api('GET', '/teacher/quizzes?period=' + encodeURIComponent(period())));
     }
     if (tab === 'responses') return renderResponses((await api('GET', '/teacher/voyage/responses' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).responses);
     if (tab === 'voyages') {
@@ -267,7 +272,7 @@ function resetTestCard() {
     btn.disabled = false;
   } }, 'Reset Test Period');
   return el('div', { class: 'card', style: 'border-color:var(--red)' }, el('h3', { style: 'margin-top:0', text: 'Reset Test Period' }),
-    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, and AI helper settings. Students, alliances, points and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, AI helper settings, founding troubles, island points, and quiz attempts and settings. Students, crews and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
     el('div', { class: 'actions', style: 'flex-wrap:wrap;align-items:center' }, box, btn, msg));
 }
 // Launch set P2: crews in a period. Move a student with the menu beside their name.
@@ -308,6 +313,91 @@ function renderCrews(d) {
     el('h2', { class: 'sec', style: 'margin-top:0', text: `${c.name} · ${c.size} of ${d.max_size}${c.size < d.min_size ? ' · needs more' : ''}` }),
     c.members.map(m => row(m, c.crew_id))));
   main.replaceChildren(lock, without, ...(crews.length ? crews : [el('div', { class: 'empty', text: 'No crews in this period yet.' })]));
+}
+
+// Launch set P5: reading quizzes for a period. Open or close each quiz, set the cool-down,
+// see every student's grade, and clear a cool-down or lock.
+function renderQuizzes(d) {
+  const main = document.getElementById('main');
+  const pct = n => (Number.isInteger(n) ? n : n.toFixed(1)) + '%';
+  const clock = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const post = async (url, body) => { try { await api('POST', url, body); refresh(); } catch (e) { alert(e.message); refresh(); } };
+  const setOpen = (body, open) => post('/teacher/quizzes/open', Object.assign({ class_period: d.period, open }, body));
+
+  // ── Which quizzes are open ──
+  const weeks = [...new Set(d.quizzes.map(q => q.week))];
+  const openCard = el('div', { class: 'card', id: 'quiz-open' },
+    el('h2', { class: 'sec', text: `Period ${d.period} quizzes` }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: `A quiz is closed until you open it for this period. Every quiz is worth ${d.quiz_points} points. A student passes with ${d.pass_percent}% or better on one attempt; the grade is the average of all attempts, and the points are paid once, when the student passes.` }),
+    weeks.map(w => {
+      const quizzes = d.quizzes.filter(q => q.week === w), allOpen = quizzes.every(q => q.open);
+      return el('div', { class: 'quiz-week', 'data-week': w === null ? '' : w, style: 'margin-bottom:10px' },
+        el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
+          el('strong', { text: w === null ? 'Other' : `Week ${w}` }),
+          w === null ? null : el('button', { class: 'btn week-toggle', style: 'padding:3px 10px', onclick: () => setOpen({ week: w }, !allOpen) }, allOpen ? `Close all of week ${w}` : `Open all of week ${w}`)),
+        quizzes.map(q => el('div', { class: 'quiz-toggle', 'data-quiz': q.key, style: 'display:flex;gap:10px;align-items:center;padding:4px 0;flex-wrap:wrap' },
+          el('span', { style: 'min-width:170px', text: q.title }),
+          el('span', { class: 'muted', style: 'min-width:95px;font-size:0.88rem', text: `${q.question_count} questions` }),
+          el('span', { class: 'quiz-state', style: `min-width:70px;font-weight:700;color:${q.open ? 'var(--green)' : 'var(--muted)'}`, text: q.open ? 'Open' : 'Closed' }),
+          el('button', { class: 'btn', style: 'padding:3px 10px', onclick: () => setOpen({ quiz_key: q.key }, !q.open) }, q.open ? 'Close' : 'Open'))));
+    }));
+
+  // ── The cool-down ──
+  const minutes = el('input', { type: 'number', id: 'quiz-cooldown', min: '0', max: String(d.max_cooldown_minutes), value: String(d.cooldown_minutes), 'aria-label': 'Cool-down in minutes',
+    style: 'width:80px;background:rgba(10,6,22,0.9);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit' });
+  const coolMsg = el('span', { class: 'msg' });
+  const coolCard = el('div', { class: 'card', id: 'quiz-cooldown-card' },
+    el('h2', { class: 'sec', text: 'After a failed attempt' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'First failed attempt in a day: the student is told to go back and reread, and waits out the cool-down. Second failed attempt: locked until the next school day. You can clear either one in the table below at any time.' }),
+    el('div', { class: 'actions', style: 'margin-top:0' }, el('label', { for: 'quiz-cooldown', text: 'Cool-down (minutes)' }), minutes,
+      el('button', { class: 'btn', id: 'quiz-cooldown-save', onclick: async () => {
+        try { await api('POST', '/teacher/quizzes/settings', { class_period: d.period, cooldown_minutes: Number(minutes.value) }); coolMsg.textContent = '✓ Saved'; coolMsg.style.color = 'var(--green)'; }
+        catch (e) { coolMsg.textContent = e.message; coolMsg.style.color = 'var(--red)'; }
+      } }, 'Save'), coolMsg));
+
+  // ── Grades: one column for each quiz that is open or has been attempted ──
+  const cols = d.quizzes.filter(q => q.open || d.students.some(s => s.results[q.key]));
+  const detail = el('div', { id: 'quiz-detail' });
+  async function showAttempts(s, q) {
+    try {
+      const a = await api('GET', `/teacher/quizzes/attempts?student_id=${s.student_id}&quiz_key=${encodeURIComponent(q.key)}`);
+      detail.replaceChildren(el('div', { class: 'card' }, el('h2', { class: 'sec', text: `${s.name} · ${q.title} quiz` }),
+        a.attempts.length ? a.attempts.map((t, i) => el('div', { class: 'q' },
+          el('strong', { text: `Attempt ${i + 1}: ${t.correct} of ${t.total} (${pct(t.percent)})${t.passed ? ' · passed' : ''}` }),
+          el('span', { class: 'muted', text: ' · ' + new Date(t.finished_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }),
+          t.missed.length ? el('ol', {}, t.missed.map(m => el('li', {}, m.text, el('span', { class: 'muted', text: ' — chose: ' + (m.chose.join('; ') || 'nothing') })))) : el('div', { class: 'muted', text: 'Nothing missed.' })))
+          : el('div', { class: 'muted', text: 'No finished attempts yet.' })));
+      detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) { alert(e.message); }
+  }
+  function cell(s, q) {
+    const r = s.results[q.key];
+    if (!r) return el('td', { class: 'n muted quiz-cell', 'data-quiz': q.key, text: '—' });
+    const parts = [];
+    if (r.attempts) {
+      const text = r.state === 'passed' ? `${r.points_earned} pts · ${pct(r.average_percent)}` : `${pct(r.average_percent)} so far`;
+      parts.push(el('button', { class: 'btn quiz-grade', style: `padding:2px 8px;${r.state === 'passed' ? 'border-color:var(--green);color:var(--green)' : ''}`,
+        title: `Attempts: ${r.scores.map(pct).join(', ')}. Click for the questions missed.`, onclick: () => showAttempts(s, q) }, text));
+    }
+    if (r.state === 'in_progress') parts.push(el('div', { class: 'muted', style: 'font-size:0.82rem', text: 'taking it now' }));
+    if (r.state === 'locked' || r.state === 'cooldown') {
+      parts.push(el('div', { class: 'quiz-lock', style: 'font-size:0.82rem;color:var(--red);margin-top:3px', text: r.state === 'locked' ? '🔒 Locked until the next school day' : `⏳ Rereading until ${clock(r.retry_at)}` }),
+        el('button', { class: 'btn quiz-clear', style: 'padding:2px 8px;margin-top:3px', onclick: () => post('/teacher/quizzes/clear', { student_id: s.student_id, quiz_key: q.key }) }, r.state === 'locked' ? 'Unlock' : 'Let them retry now'));
+    }
+    return el('td', { class: 'quiz-cell', 'data-quiz': q.key, 'data-state': r.state }, parts);
+  }
+  const waiting = d.students.reduce((n, s) => n + Object.values(s.results).filter(r => r.state === 'locked').length, 0);
+  const grades = el('div', { class: 'card', id: 'quiz-grades', style: 'overflow-x:auto' },
+    el('h2', { class: 'sec', text: 'Grades' }),
+    waiting ? el('p', { id: 'quiz-locked-count', style: 'margin:0 0 10px;color:var(--red)', text: `${waiting} locked: ${waiting === 1 ? 'a student is' : 'students are'} waiting on you or the next school day.` }) : null,
+    !d.students.length ? el('div', { class: 'muted', text: 'No students in this period.' })
+      : !cols.length ? el('div', { class: 'muted', text: 'Open a quiz above and its column appears here.' })
+      : el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Student' }), cols.map(q => el('th', { text: q.title })), el('th', { text: 'Quiz points' }))),
+        el('tbody', {}, d.students.map(s => el('tr', { class: 'quiz-student', 'data-student': s.name },
+          el('td', {}, s.name, s.crew_name ? el('div', { class: 'muted', style: 'font-size:0.8rem', text: s.crew_name }) : null),
+          cols.map(q => cell(s, q)), el('td', { class: 'n quiz-total', text: String(s.quiz_points) }))))),
+    cols.length && d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: 'A green grade is final: the student passed, and the points shown were paid. Any other grade is the running average. Click a grade to see the questions missed.' }) : null);
+  main.replaceChildren(openCard, coolCard, grades, detail);
 }
 
 // Launch set P1: which screen each period's students land on after login

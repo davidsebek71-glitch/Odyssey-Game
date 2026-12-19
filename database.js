@@ -1026,6 +1026,14 @@ function ensureStage3Tables() {
 // island_troubles (P3):      each student's founding trouble. body is what the
 //                            student last typed; approved_body is what visitors
 //                            see (see routes/trouble.js).
+// quiz_attempts (P5):        one row per attempt at a reading quiz. layout is the
+//                            order the questions and choices were shown in.
+// quiz_passes (P5):          one row when a student passes a quiz, with the points
+//                            paid. Its primary key is what makes the payment once-only.
+// quiz_clears (P5):          when the teacher last cleared a student's lock on a quiz.
+// quiz_open (P5):            which quizzes the teacher has opened for each period.
+// quiz_settings (P5):        per period, the cool-down after a first failed attempt.
+//                            (All in routes/quizzes.js.)
 function ensureLaunchSetTables() {
   try {
     db.run(`
@@ -1072,6 +1080,66 @@ function ensureLaunchSetTables() {
       )
     `);
     db.run('CREATE INDEX IF NOT EXISTS idx_point_ledger_student ON student_point_ledger (student_id)');
+    // ── P5: quizzes (see routes/quizzes.js). Times are ISO strings written by the server.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_attempts (
+        attempt_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id   INTEGER NOT NULL,
+        class_period TEXT,
+        quiz_key     TEXT NOT NULL,
+        status       TEXT NOT NULL DEFAULT 'open',
+        layout       TEXT NOT NULL DEFAULT '[]',
+        answers      TEXT,
+        correct      INTEGER,
+        total        INTEGER,
+        passed       INTEGER NOT NULL DEFAULT 0,
+        started_at   TEXT,
+        finished_at  TEXT,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_student ON quiz_attempts (student_id, quiz_key)');
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_passes (
+        student_id      INTEGER NOT NULL,
+        quiz_key        TEXT NOT NULL,
+        class_period    TEXT,
+        points          INTEGER NOT NULL DEFAULT 0,
+        average_percent REAL,
+        attempts        INTEGER,
+        passed_at       TEXT,
+        PRIMARY KEY (student_id, quiz_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_clears (
+        student_id  INTEGER NOT NULL,
+        quiz_key    TEXT NOT NULL,
+        cleared_at  TEXT NOT NULL,
+        teacher_id  INTEGER,
+        PRIMARY KEY (student_id, quiz_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_open (
+        class_period TEXT NOT NULL,
+        quiz_key     TEXT NOT NULL,
+        is_open      INTEGER NOT NULL DEFAULT 0,
+        updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (class_period, quiz_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_settings (
+        class_period     TEXT PRIMARY KEY,
+        cooldown_minutes INTEGER NOT NULL DEFAULT 15,
+        updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    // P5: an island quest can wait on a reading cluster (content/quizzes.json) instead of a myth portal
+    const questCols = (db.exec("PRAGMA table_info(island_quests)")[0] || { values: [] }).values.map(c => c[1]);
+    if (questCols.length && !questCols.includes('unlock_cluster')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_cluster TEXT');
     console.log('✅ Launch-set tables ready');
   } catch (err) {
     console.error('❌ Launch-set tables failed:', err.message);

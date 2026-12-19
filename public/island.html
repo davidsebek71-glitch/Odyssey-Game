@@ -125,6 +125,7 @@
   <a class="btn small" href="/walk.html" id="walk-link" style="text-decoration:none">🚶 Walk</a>
   <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none">⛰️ Terrain</a>
   <a class="btn small" href="/crew.html" id="crew-link" style="text-decoration:none;display:none">👥 Crew</a>
+  <a class="btn small" href="/quiz.html" id="quiz-link" style="text-decoration:none;display:none">📜 Quizzes</a>
   <a class="btn small" href="/world.html" style="text-decoration:none">🌍 World Map</a>
   <span id="my-points" style="display:none;font-weight:700;color:var(--gold)" title="Points you have earned. They are yours to spend on your settlement."></span>
   <span id="topbar-status" class="muted" style="font-size:0.85rem;"></span>
@@ -324,7 +325,11 @@ async function pulse() {
     news.push(n.status === 'published' ? `"${n.title}" was approved and is now published.` : `Your teacher returned "${n.title}" with a note.`);
   }
   if (Number.isInteger(p.points) && Number.isInteger(island.points) && p.points > island.points) news.push(`You earned ${p.points - island.points} points.`);
-  island.points = p.points; island.next_step = p.next_step; island.crew = p.crew;
+  // A quiz the teacher opened while this page was up
+  if (p.quiz && island.quiz && p.quiz.ready_count > island.quiz.ready_count) {
+    news.push(island.quiz.ready_count === 0 && p.quiz.ready_count === 1 ? `The ${p.quiz.ready_title} quiz is open. Open Quizzes to take it.` : 'There are new quizzes to take. Open Quizzes.');
+  }
+  island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
   // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
   if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
   if (news.length) showNews(news);
@@ -383,6 +388,11 @@ function renderHome() {
   document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
   document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
   document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  // Quizzes (launch set P5): the button says how many the student can take right now
+  const quizLink = document.getElementById('quiz-link'), quizReady = (mode === 'own' && island.quiz) ? island.quiz.ready_count : 0;
+  quizLink.style.display = (ISLAND_HOME && mode === 'own' && island.quiz) ? '' : 'none';
+  quizLink.textContent = quizReady ? `📜 Quizzes · ${quizReady} to take` : '📜 Quizzes';
+  quizLink.classList.toggle('primary', quizReady > 0);
   renderCrewNotice();
   const pts = document.getElementById('my-points');
   if (mode === 'own' && Number.isInteger(island.points)) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }

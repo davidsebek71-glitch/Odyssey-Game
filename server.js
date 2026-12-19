@@ -499,9 +499,11 @@ require('./routes/home')(app, { authenticateToken, query, run });
 const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, run });
 // Founding trouble (launch set P3) — what is wrong on each island; teacher-approved. See routes/trouble.js.
 const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, query, run });
+// Quizzes (launch set P5) — a quiz for every reading; reading clusters unlock quests. See routes/quizzes.js.
+const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes });
+const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
 require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.

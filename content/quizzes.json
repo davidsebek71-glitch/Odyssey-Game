@@ -1,0 +1,1176 @@
+{
+ "_readme": [
+  "Reading quizzes (launch set P5). Read by routes/quizzes.js when the server starts; edit here and redeploy to change a quiz.",
+  "Questions were copied from David's Google Forms on 2026-12-18 (see QUIZ_BANK_ARCHAIC in the Claude project). The wording is David's.",
+  "settings: every quiz is worth `points`, whatever its length. A single attempt at `pass_percent` or better passes. `cooldown_minutes` is the wait after a first failed attempt (the teacher can change it per period).",
+  "quiz: key (never change it once students have taken the quiz), title, week, questions. \"active\": false hides a quiz from students and from clusters.",
+  "question: id (never change or reuse one), text, kind ('one' = one correct answer; 'many' = several, and the point needs every correct choice and no wrong one), options, correct (copied exactly from options).",
+  "To make retakes vary, add more questions to a quiz and set \"draw\": N on that quiz to ask N of them per attempt. Without \"draw\" every question is asked every time.",
+  "clusters: a quest in island_quests.json with \"unlock_cluster\": \"<key>\" opens when every active quiz in that cluster is passed."
+ ],
+ "settings": {
+  "points": 10,
+  "pass_percent": 80,
+  "cooldown_minutes": 15
+ },
+ "clusters": [
+  {
+   "key": "week1",
+   "title": "Week 1 readings",
+   "quizzes": [
+    "zeus",
+    "hera",
+    "athena",
+    "prometheus"
+   ]
+  },
+  {
+   "key": "week2",
+   "title": "Week 2 readings",
+   "quizzes": [
+    "nine_muses",
+    "apollo_and_artemis",
+    "aphrodite",
+    "hermes"
+   ]
+  },
+  {
+   "key": "week3",
+   "title": "Week 3 readings",
+   "quizzes": [
+    "poseidon",
+    "demeter",
+    "hephaestus"
+   ]
+  }
+ ],
+ "quizzes": [
+  {
+   "key": "zeus",
+   "title": "Zeus",
+   "week": 1,
+   "source_form": "Zeus Quick Quiz",
+   "source_modified": "Jan 13, 2026",
+   "questions": [
+    {
+     "id": "zeus-1",
+     "text": "What did the people on earth see and hear as the Titans were fighting their war in the heavens? (Choose four (4) answers)",
+     "kind": "many",
+     "options": [
+      "Hurricanes",
+      "Tidal Waves",
+      "Earthquakes",
+      "Blizzards",
+      "Monsoons",
+      "Thunder",
+      "Drought",
+      "Mountains Shatter"
+     ],
+     "correct": [
+      "Tidal Waves",
+      "Earthquakes",
+      "Thunder",
+      "Mountains Shatter"
+     ]
+    },
+    {
+     "id": "zeus-2",
+     "text": "What did Zeus give Cronus to make Cronus throw up Zeus's brothers and sisters?",
+     "kind": "one",
+     "options": [
+      "Wine",
+      "Pepto Bismol",
+      "Mustard and Salt with Nectar",
+      "Sea Salt and Vinegar"
+     ],
+     "correct": [
+      "Mustard and Salt with Nectar"
+     ]
+    },
+    {
+     "id": "zeus-3",
+     "text": "How did Rhea trick Cronus into thinking he was swallowing Zeus?",
+     "kind": "one",
+     "options": [
+      "Wrapped a stone in a blanket",
+      "Hid a hotdog in Zeus's cradle",
+      "Wrapped a baby doll in a blanket"
+     ],
+     "correct": [
+      "Wrapped a stone in a blanket"
+     ]
+    },
+    {
+     "id": "zeus-4",
+     "text": "Who did Zeus get to help him battle the Titans in the Titan War? (Choose two (2) answers)",
+     "kind": "many",
+     "options": [
+      "Medusa",
+      "Hundred Handed Men",
+      "Cyclops",
+      "Humans",
+      "Uranus"
+     ],
+     "correct": [
+      "Hundred Handed Men",
+      "Cyclops"
+     ]
+    },
+    {
+     "id": "zeus-5",
+     "text": "How does Zeus finally defeat The Titans?",
+     "kind": "one",
+     "options": [
+      "He drives them all into the ocean with the help of Poseidon",
+      "He drops a mountain on top of them",
+      "He ambushes The Titans with the help of The Hundred Handed Men",
+      "Zeus traps the Titans in a labyrinth they can never escape"
+     ],
+     "correct": [
+      "He ambushes The Titans with the help of The Hundred Handed Men"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hera",
+   "title": "Hera",
+   "week": 1,
+   "source_form": "Hera Quick Quiz",
+   "source_modified": "Jan 21, 2026",
+   "questions": [
+    {
+     "id": "hera-1",
+     "text": "How long did the gods reign on Mount Olympus?",
+     "kind": "one",
+     "options": [
+      "100 years",
+      "300 years",
+      "10,000 years",
+      "3,000 years"
+     ],
+     "correct": [
+      "3,000 years"
+     ]
+    },
+    {
+     "id": "hera-2",
+     "text": "Zeus was tied down. How come he could not break free?",
+     "kind": "one",
+     "options": [
+      "Zeus was upside down and all of his power rushed to his head.",
+      "He could not untie the knots that Hephaestus had tied.",
+      "He was trapped in the Underworld",
+      "The other gods had stolen his thunderbolt"
+     ],
+     "correct": [
+      "The other gods had stolen his thunderbolt"
+     ]
+    },
+    {
+     "id": "hera-3",
+     "text": "Who set Zeus free?",
+     "kind": "one",
+     "options": [
+      "The cyclops",
+      "Hermes",
+      "Briareus, a hundred handed man",
+      "Uranus",
+      "Aphrodite"
+     ],
+     "correct": [
+      "Briareus, a hundred handed man"
+     ]
+    },
+    {
+     "id": "hera-4",
+     "text": "Why did Zeus finally set Hera free after hanging her in the sky?",
+     "kind": "one",
+     "options": [
+      "The other gods rescued her. Zeus would have left her there for eternity.",
+      "She cried so much that Zeus could not sleep.",
+      "Ares talked him into letting her down if she promised not to rebel again.",
+      "He realized how much he loved her and needed her."
+     ],
+     "correct": [
+      "She cried so much that Zeus could not sleep."
+     ]
+    },
+    {
+     "id": "hera-5",
+     "text": "Why were Zeus and Hera always quarreling? Check two answers",
+     "kind": "many",
+     "options": [
+      "Zeus refused to get a job.",
+      "Hera spent too much money.",
+      "Zeus had many infidelities",
+      "They disagreed on how to run Mount Olympus",
+      "Hera was always suspicious"
+     ],
+     "correct": [
+      "Zeus had many infidelities",
+      "Hera was always suspicious"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "athena",
+   "title": "Athena",
+   "week": 1,
+   "source_form": "Athena Quick Quiz",
+   "source_modified": "Jan 22, 2026",
+   "questions": [
+    {
+     "id": "athena-1",
+     "text": "Who is Athena's mother?",
+     "kind": "one",
+     "options": [
+      "The goddess Hera",
+      "The Titaness Leto",
+      "The Titaness Metis",
+      "The goddess Aphrodite"
+     ],
+     "correct": [
+      "The Titaness Metis"
+     ]
+    },
+    {
+     "id": "athena-2",
+     "text": "Why did Zeus swallow Athena's mother?",
+     "kind": "one",
+     "options": [
+      "She was plotting to help Hera overthrow Zeus.",
+      "Animals had prophesized that she would have a son that would overthrow Zeus.",
+      "She turned into a bird and Zeus became a snake and captured her.",
+      "She disguised herself as an apple and Zeus ate her by mistake."
+     ],
+     "correct": [
+      "Animals had prophesized that she would have a son that would overthrow Zeus."
+     ]
+    },
+    {
+     "id": "athena-3",
+     "text": "What was Athena's worst character trait?",
+     "kind": "one",
+     "options": [
+      "Greed",
+      "Anger",
+      "Jealousy",
+      "Selfishness"
+     ],
+     "correct": [
+      "Jealousy"
+     ]
+    },
+    {
+     "id": "athena-4",
+     "text": "Which god did Athena hate the most and enjoyed beating in battles?",
+     "kind": "one",
+     "options": [
+      "Apollo",
+      "Zeus",
+      "Ares",
+      "Hades",
+      "Poseidon"
+     ],
+     "correct": [
+      "Ares"
+     ]
+    },
+    {
+     "id": "athena-5",
+     "text": "Why did Athena feel the need to visit Arachne?",
+     "kind": "one",
+     "options": [
+      "Zeus was their father",
+      "Arachne was bragging she was better than Athena at weaving",
+      "Ares kidnapped Arachne and Arachne prayed for Athena to save her",
+      "Arachne was inventing spiders"
+     ],
+     "correct": [
+      "Arachne was bragging she was better than Athena at weaving"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "prometheus",
+   "title": "Prometheus",
+   "week": 1,
+   "source_form": "Prometheus Quick Quiz",
+   "source_modified": "Jan 13, 2026",
+   "questions": [
+    {
+     "id": "prometheus-1",
+     "text": "What does Prometheus do to annoy Zeus at the beginning of the myth?",
+     "kind": "one",
+     "options": [
+      "Make clay figures of men",
+      "Ask questions",
+      "Slurp his soup",
+      "Teach man to melt metal"
+     ],
+     "correct": [
+      "Ask questions"
+     ]
+    },
+    {
+     "id": "prometheus-2",
+     "text": "What was Zeus's reason for keeping man hidden in \"ignorance and darkness?\"",
+     "kind": "one",
+     "options": [
+      "Man was not mature enough to handle the responsibility",
+      "Man was innocent and happy",
+      "Man needed darkness to rest",
+      "Man ate only vegetables and did not need fire to cook"
+     ],
+     "correct": [
+      "Man was innocent and happy"
+     ]
+    },
+    {
+     "id": "prometheus-3",
+     "text": "Why was man made?",
+     "kind": "one",
+     "options": [
+      "To build ships and cities",
+      "To occupy the empty lands",
+      "To worship the Gods",
+      "To hunt the animals that overpopulated the earth"
+     ],
+     "correct": [
+      "To worship the Gods"
+     ]
+    },
+    {
+     "id": "prometheus-4",
+     "text": "In what mountain range was Prometheus drug off to?",
+     "kind": "one",
+     "options": [
+      "Appalaichan",
+      "Himalayan",
+      "Caucasus",
+      "Rocky"
+     ],
+     "correct": [
+      "Caucasus"
+     ]
+    },
+    {
+     "id": "prometheus-5",
+     "text": "At the beginning of the myth, Prometheus was",
+     "kind": "one",
+     "options": [
+      "an old Titan, tired of Hera",
+      "a young Titan, no great admirer of Zeus.",
+      "a human child freezing the cold night air.",
+      "a planet outside of our solar system."
+     ],
+     "correct": [
+      "a young Titan, no great admirer of Zeus."
+     ]
+    },
+    {
+     "id": "prometheus-6",
+     "text": "What was man's initial reaction to the gift of fire?",
+     "kind": "one",
+     "options": [
+      "The animals tried to steal fire and man tried to hide it in a cave",
+      "Man hid the fire because they knew the gods would be angry",
+      "They danced and created many stories about fires magic properties",
+      "They were frightened of the fire and asked for Prometheus to take it away"
+     ],
+     "correct": [
+      "They were frightened of the fire and asked for Prometheus to take it away"
+     ]
+    },
+    {
+     "id": "prometheus-7",
+     "text": "Who made the chains that bound Prometheus to the mountain?",
+     "kind": "one",
+     "options": [
+      "Hercules",
+      "Apollo",
+      "Hephaestus",
+      "Zeus"
+     ],
+     "correct": [
+      "Hephaestus"
+     ]
+    },
+    {
+     "id": "prometheus-8",
+     "text": "How does Prometheus describe fire to man?",
+     "kind": "one",
+     "options": [
+      "It is a friend of your home.",
+      "It is a demon from the center of the earth.",
+      "It is an ill-natured spirit, a little brother of the sun",
+      "It is the center of your universe."
+     ],
+     "correct": [
+      "It is an ill-natured spirit, a little brother of the sun"
+     ]
+    },
+    {
+     "id": "prometheus-9",
+     "text": "Who finally freed Prometheus from his imprisonment and torture?",
+     "kind": "one",
+     "options": [
+      "Hercules",
+      "Aphrodite",
+      "Hermes",
+      "Hera"
+     ],
+     "correct": [
+      "Hercules"
+     ]
+    },
+    {
+     "id": "prometheus-10",
+     "text": "Prometheus is a symbol of",
+     "kind": "one",
+     "options": [
+      "selfishness",
+      "arrogance",
+      "sacrifice",
+      "envy",
+      "anger"
+     ],
+     "correct": [
+      "sacrifice"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "nine_muses",
+   "title": "Nine Muses",
+   "week": 2,
+   "source_form": "Nine Muses Quiz",
+   "source_modified": "Jan 14, 2026",
+   "questions": [
+    {
+     "id": "nine_muses-1",
+     "text": "Which Muse is often depicted with a writing tablet and stylus, known as the Muse of history?",
+     "kind": "one",
+     "options": [
+      "Calliope",
+      "Clio",
+      "Erato",
+      "Thalia"
+     ],
+     "correct": [
+      "Clio"
+     ]
+    },
+    {
+     "id": "nine_muses-2",
+     "text": "This Muse carries a lyre and is associated with love poetry. Who is she?",
+     "kind": "one",
+     "options": [
+      "Terpsichore",
+      "Polyhymnia",
+      "Erato",
+      "Melpomene"
+     ],
+     "correct": [
+      "Erato"
+     ]
+    },
+    {
+     "id": "nine_muses-3",
+     "text": "Which Muse is shown holding a tragic mask and represents tragedy?",
+     "kind": "one",
+     "options": [
+      "Euterpe",
+      "Urania",
+      "Thalia",
+      "Melpomene"
+     ],
+     "correct": [
+      "Melpomene"
+     ]
+    },
+    {
+     "id": "nine_muses-4",
+     "text": "The Muse pictured with a celestial globe and compass is associated with astronomy. Who is she?",
+     "kind": "one",
+     "options": [
+      "Polyhymnia",
+      "Urania",
+      "Calliope",
+      "Clio"
+     ],
+     "correct": [
+      "Urania"
+     ]
+    },
+    {
+     "id": "nine_muses-5",
+     "text": "Which Muse is depicted with a comic mask and represents comedy?",
+     "kind": "one",
+     "options": [
+      "Thalia",
+      "Melpomene",
+      "Euterpe",
+      "Terpsichore"
+     ],
+     "correct": [
+      "Thalia"
+     ]
+    },
+    {
+     "id": "nine_muses-6",
+     "text": "This Muse is shown with a flute and represents music. Who is she?",
+     "kind": "one",
+     "options": [
+      "Polyhymnia",
+      "Calliope",
+      "Euterpe",
+      "Erato"
+     ],
+     "correct": [
+      "Euterpe"
+     ]
+    },
+    {
+     "id": "nine_muses-7",
+     "text": "Which Muse is often pictured in a dancing pose?",
+     "kind": "one",
+     "options": [
+      "Erato",
+      "Terpsichore",
+      "Urania",
+      "Clio"
+     ],
+     "correct": [
+      "Terpsichore"
+     ]
+    },
+    {
+     "id": "nine_muses-8",
+     "text": "The Muse is known for inspiring storytellers. Who is she?",
+     "kind": "one",
+     "options": [
+      "Melpomene",
+      "Thalia",
+      "Polyhymnia",
+      "Calliope"
+     ],
+     "correct": [
+      "Polyhymnia"
+     ]
+    },
+    {
+     "id": "nine_muses-9",
+     "text": "Which Muse carries a scroll or books and is known for eloquence?",
+     "kind": "one",
+     "options": [
+      "Calliope",
+      "Euterpe",
+      "Clio",
+      "Urania"
+     ],
+     "correct": [
+      "Calliope"
+     ]
+    },
+    {
+     "id": "nine_muses-10",
+     "text": "This god is the father of the muses.",
+     "kind": "one",
+     "options": [
+      "Hermes",
+      "Zeus",
+      "Dionysus",
+      "Apollo"
+     ],
+     "correct": [
+      "Zeus"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "apollo_and_artemis",
+   "title": "Apollo and Artemis",
+   "week": 2,
+   "source_form": "Apollo and Artemis Quick Quiz",
+   "source_modified": "Jan 27, 2026",
+   "questions": [
+    {
+     "id": "apollo_and_artemis-1",
+     "text": "Who are the parents of these twin gods?",
+     "kind": "one",
+     "options": [
+      "Hera and Zeus",
+      "Demeter and Hades",
+      "Leto and Zeus",
+      "Aphrodite and Ares"
+     ],
+     "correct": [
+      "Leto and Zeus"
+     ]
+    },
+    {
+     "id": "apollo_and_artemis-2",
+     "text": "Artemis is famous for shooting her silver bow four times. What can we tell from the text about the bow?",
+     "kind": "one",
+     "options": [
+      "She used it to destroy the mortal Actaeon.",
+      "It was powerful.",
+      "The bow was so beautiful that her foes would fall in awe of its great beauty.",
+      "The golden bow and arrows were a special gift from Zeus and Hephaestus."
+     ],
+     "correct": [
+      "It was powerful."
+     ]
+    },
+    {
+     "id": "apollo_and_artemis-3",
+     "text": "What events marked Apollo's brutality? Choose two.",
+     "kind": "many",
+     "options": [
+      "The hunting of the mortal Actaeon",
+      "The killing of Python",
+      "Almost getting kicked out of Mt. Olympus for bad behavior",
+      "The killing of Marsyas"
+     ],
+     "correct": [
+      "The killing of Python",
+      "The killing of Marsyas"
+     ]
+    },
+    {
+     "id": "apollo_and_artemis-4",
+     "text": "What did Pan give Artemis?",
+     "kind": "one",
+     "options": [
+      "White stags",
+      "Silver bow and arrows",
+      "Golden chariot drawn by golden ponies",
+      "Hunting dogs"
+     ],
+     "correct": [
+      "Hunting dogs"
+     ]
+    },
+    {
+     "id": "apollo_and_artemis-5",
+     "text": "Artemis tells Zeus, \"I wish to be your maiden always, never a woman.\" This shows Artemis's refusal to...",
+     "kind": "one",
+     "options": [
+      "Give up her divinity and become a mortal",
+      "Stop hunting and learn to cook",
+      "Grow up and become an adult",
+      "Give her toys away"
+     ],
+     "correct": [
+      "Grow up and become an adult"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "aphrodite",
+   "title": "Aphrodite",
+   "week": 2,
+   "source_form": "Aphrodite Quick Quiz",
+   "source_modified": "Feb 2, 2026",
+   "questions": [
+    {
+     "id": "aphrodite-1",
+     "text": "Aphrodite thinks of nothing but",
+     "kind": "one",
+     "options": [
+      "work",
+      "beauty",
+      "love",
+      "war",
+      "sport"
+     ],
+     "correct": [
+      "love"
+     ]
+    },
+    {
+     "id": "aphrodite-2",
+     "text": "What two things mixed together to form Aphrodite?",
+     "kind": "one",
+     "options": [
+      "Zeus's blood and sea water",
+      "Hera's anger and clouds",
+      "Cronus's blood and sea water",
+      "Athena's wisdom and an olive tree",
+      "Uranus's blood and sea water"
+     ],
+     "correct": [
+      "Uranus's blood and sea water"
+     ]
+    },
+    {
+     "id": "aphrodite-3",
+     "text": "Who forced Hephaestus to step up and try and woo Aphrodite?",
+     "kind": "one",
+     "options": [
+      "Zeus",
+      "Athena",
+      "Artemis",
+      "Hera",
+      "Poseidon"
+     ],
+     "correct": [
+      "Hera"
+     ]
+    },
+    {
+     "id": "aphrodite-4",
+     "text": "What was Aphrodite's reaction when Poseidon \"claimed\" her?",
+     "kind": "one",
+     "options": [
+      "She was so happy she cried.",
+      "She yelled and begged Zeus not to let Poseidon take her away.",
+      "She smiled and said nothing.",
+      "She fell into a deep sleep."
+     ],
+     "correct": [
+      "She smiled and said nothing."
+     ]
+    },
+    {
+     "id": "aphrodite-5",
+     "text": "How did Aphrodite show she would marry Hephaestus?",
+     "kind": "one",
+     "options": [
+      "She kissed him",
+      "She said yes",
+      "She walked away",
+      "She told the other gods she would marry him"
+     ],
+     "correct": [
+      "She kissed him"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hermes",
+   "title": "Hermes",
+   "week": 2,
+   "source_form": "Hermes Quick Quiz",
+   "source_modified": "Jan 28, 2026",
+   "questions": [
+    {
+     "id": "hermes-1",
+     "text": "Who tried to tell Apollo that his cows had been stolen?",
+     "kind": "one",
+     "options": [
+      "An old farmer",
+      "The whispering grass",
+      "Crows",
+      "Nobody, Apollo found them in a cave"
+     ],
+     "correct": [
+      "Crows"
+     ]
+    },
+    {
+     "id": "hermes-2",
+     "text": "What character archetype does Hermes represent?",
+     "kind": "one",
+     "options": [
+      "Hero",
+      "Threshold Guardian",
+      "Herald",
+      "Shadow",
+      "Ally"
+     ],
+     "correct": [
+      "Herald"
+     ]
+    },
+    {
+     "id": "hermes-3",
+     "text": "What is the best trait to describe Hermes behavior throughout the myth?",
+     "kind": "one",
+     "options": [
+      "Jealous",
+      "Dimwitted",
+      "Shy",
+      "Witty"
+     ],
+     "correct": [
+      "Witty"
+     ]
+    },
+    {
+     "id": "hermes-4",
+     "text": "What devious idea did Hermes give Zeus?",
+     "kind": "one",
+     "options": [
+      "Hide Apollo's cows",
+      "Disguise himself and mingle with the mortals",
+      "Create a box and hide the worlds problems in it",
+      "Severely punish mortals who disobey"
+     ],
+     "correct": [
+      "Disguise himself and mingle with the mortals"
+     ]
+    },
+    {
+     "id": "hermes-5",
+     "text": "What did Hermes trade Apollo for his golden staff?",
+     "kind": "one",
+     "options": [
+      "Cows",
+      "Horses",
+      "Lyre",
+      "Pipes"
+     ],
+     "correct": [
+      "Pipes"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "poseidon",
+   "title": "Poseidon",
+   "week": 3,
+   "source_form": "Poseidon Quick Quiz",
+   "source_modified": "Feb 3, 2026",
+   "questions": [
+    {
+     "id": "poseidon-1",
+     "text": "How was the newly won empire split between the three sons of Cronus?",
+     "kind": "one",
+     "options": [
+      "Zeus was the youngest so he was able to choose first",
+      "They played dice",
+      "They threw darts",
+      "The guessed a number between one and ten"
+     ],
+     "correct": [
+      "They played dice"
+     ]
+    },
+    {
+     "id": "poseidon-2",
+     "text": "How do we know that Poseidon was a difficult god to deal with?",
+     "kind": "one",
+     "options": [
+      "He was a world traveler and had many children",
+      "He was changeful and quarrelsome and did bear grudges",
+      "He liked to startle nymphs with monsters",
+      "He would not leave Demeter alone"
+     ],
+     "correct": [
+      "He was changeful and quarrelsome and did bear grudges"
+     ]
+    },
+    {
+     "id": "poseidon-3",
+     "text": "According to the myth, what animals were rough drafts of Poseidon's attempts to create the horse? Check all that apply!",
+     "kind": "many",
+     "options": [
+      "Lion",
+      "Camel",
+      "Monkey",
+      "Hippopotamus",
+      "Dragon",
+      "Giraffe",
+      "Donkey",
+      "Eel",
+      "Zebra"
+     ],
+     "correct": [
+      "Camel",
+      "Hippopotamus",
+      "Giraffe",
+      "Donkey",
+      "Zebra"
+     ]
+    },
+    {
+     "id": "poseidon-4",
+     "text": "What line from the text suggests that Hades may not have been happy with his winning the Underworld?",
+     "kind": "one",
+     "options": [
+      "Hades, who was unlucky, had to take the underworld",
+      "The earth was held as a commonwealth and left to the goddesses to manage",
+      "Zeus, who was the youngest, won and chose the sky.",
+      "Poseidon chose the sea."
+     ],
+     "correct": [
+      "Hades, who was unlucky, had to take the underworld"
+     ]
+    },
+    {
+     "id": "poseidon-5",
+     "text": "The main idea of this myth is to show...",
+     "kind": "one",
+     "options": [
+      "how horses were created",
+      "how the gods divided up their responsibilities",
+      "examples of Poseidon's behavior",
+      "the relationship of the gods with man"
+     ],
+     "correct": [
+      "examples of Poseidon's behavior"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "demeter",
+   "title": "Demeter",
+   "week": 3,
+   "source_form": "Demeter Quiz Quiz",
+   "source_modified": "Jan 30, 2026",
+   "questions": [
+    {
+     "id": "demeter-1",
+     "text": "The main purpose of this myth is to...",
+     "kind": "one",
+     "options": [
+      "show how important Demeter was to growing things",
+      "show how much Zeus loved her",
+      "tell the story of why we have the seasons",
+      "show how much Persephone loved Pomegranates",
+      "tell the story of fruit in the Underworld"
+     ],
+     "correct": [
+      "tell the story of why we have the seasons"
+     ]
+    },
+    {
+     "id": "demeter-2",
+     "text": "Who stole Persephone from Demeter?",
+     "kind": "one",
+     "options": [
+      "Poseidon",
+      "Zeus",
+      "Apollo",
+      "Hades"
+     ],
+     "correct": [
+      "Hades"
+     ]
+    },
+    {
+     "id": "demeter-3",
+     "text": "What is the Law of the Abode?",
+     "kind": "one",
+     "options": [
+      "If you take your shoes off in the Underworld you have to stay in the Underworld",
+      "If you pick flowers in the Underworld you have to stay in the Underworld",
+      "If you eat food in the Underworld you have to stay in the Underworld",
+      "If you sleep in the Underworld you have to stay in the Underworld"
+     ],
+     "correct": [
+      "If you eat food in the Underworld you have to stay in the Underworld"
+     ]
+    },
+    {
+     "id": "demeter-4",
+     "text": "What did Zeus see and hear that made him realize that he needed to settle the dispute over Persephone?",
+     "kind": "one",
+     "options": [
+      "He looked down upon the earth. Nothing grew.",
+      "Hera would not stop crying.",
+      "Demeter was running away from Poseidon.",
+      "Hephaestus was making noise making lightning bolts."
+     ],
+     "correct": [
+      "He looked down upon the earth. Nothing grew."
+     ]
+    },
+    {
+     "id": "demeter-5",
+     "text": "Persephone and Demeter view the outcome of this myth in different ways. How did they differ in their views?",
+     "kind": "one",
+     "options": [
+      "Persephone was sad. Demeter was happy to be rid of Persephone.",
+      "Demeter rejoiced that Persephone found a husband while Persephone was sad to be married to Hades.",
+      "Persephone told Demeter be happy for the time we have together while Demeter cried, \"I suffer!\"",
+      "Demeter organized a revolt against Hades while Persephone begged her mother not to hurt Hades."
+     ],
+     "correct": [
+      "Persephone told Demeter be happy for the time we have together while Demeter cried, \"I suffer!\""
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hades",
+   "title": "Hades",
+   "week": 3,
+   "active": false,
+   "note": "Not offered: Hades is read with Demeter and the Demeter quiz is the reading check for both (David, December 18, 2026). Kept here in case that changes.",
+   "source_form": "Hades Quick Quiz",
+   "source_modified": "Jan 31, 2026",
+   "questions": [
+    {
+     "id": "hades-1",
+     "text": "The main ideas of this myth is...",
+     "kind": "one",
+     "options": [
+      "to share stories about Hades",
+      "to describe Greek's ideas of the afterlife",
+      "to teach others how to prepare the dead for their trip to the Underworld",
+      "to help you understand why Hades hates his brothers"
+     ],
+     "correct": [
+      "to describe Greek's ideas of the afterlife"
+     ]
+    },
+    {
+     "id": "hades-2",
+     "text": "Why did you have to leave a coin under the tongue of the deceased?",
+     "kind": "one",
+     "options": [
+      "To pay for the burial",
+      "To pay Charon to carry the dead across the River Styx",
+      "To buy a bone for the three-headed dog Cerberus",
+      "To pay Hades for keeping the dead"
+     ],
+     "correct": [
+      "To pay Charon to carry the dead across the River Styx"
+     ]
+    },
+    {
+     "id": "hades-3",
+     "text": "Where did those judged to be of \"unusual virtue\" spend their time in the Underworld?",
+     "kind": "one",
+     "options": [
+      "Erebus",
+      "Field of Asphodel",
+      "Tartartus",
+      "Elysian Fields"
+     ],
+     "correct": [
+      "Elysian Fields"
+     ]
+    },
+    {
+     "id": "hades-4",
+     "text": "What features made the Furies so scary to the Greeks? Check all that apply!",
+     "kind": "many",
+     "options": [
+      "Snaky hair",
+      "Clawed feet",
+      "Red eyes",
+      "Yellow teeth",
+      "Metal studded whips",
+      "Long, dagger like teeth",
+      "Screaming instead of singing"
+     ],
+     "correct": [
+      "Snaky hair",
+      "Red eyes",
+      "Yellow teeth",
+      "Metal studded whips"
+     ]
+    },
+    {
+     "id": "hades-5",
+     "text": "How is Tantalus' punishment tied to Sisyphus' punishment?",
+     "kind": "one",
+     "options": [
+      "Sisyphus is pushing the rock away from Tantalus",
+      "Tantalus has to drink away the river blocking Sisyphus",
+      "Tantalus is stuck for as long as Sisyphus has to roll his stone",
+      "They are not tied together, this is a trick question."
+     ],
+     "correct": [
+      "Tantalus is stuck for as long as Sisyphus has to roll his stone"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hephaestus",
+   "title": "Hephaestus",
+   "week": 3,
+   "source_form": "Hephaestus Quick Quiz",
+   "source_modified": "Feb 2, 2026",
+   "questions": [
+    {
+     "id": "hephaestus-1",
+     "text": "What did Hera hope for with the birth of Hephaestus?",
+     "kind": "one",
+     "options": [
+      "A wise scholar to outwit all of Zeus's enemies",
+      "A great warrior to destroy the Titans",
+      "A child, so beautiful and gifted, Zeus would forget about other women",
+      "A master craftsmen who would amaze the gods with his creations"
+     ],
+     "correct": [
+      "A child, so beautiful and gifted, Zeus would forget about other women"
+     ]
+    },
+    {
+     "id": "hephaestus-2",
+     "text": "What did Hera do to Hephaestus when he was born?",
+     "kind": "one",
+     "options": [
+      "Tossed him into the Underworld with Hades",
+      "Tossed him down Mt. Olympus, where he fell for a night and a day",
+      "Tossed him into the sea where Poseidon found him and cared for him",
+      "Had Hermes fly him to the other side of the world where he was raised by druids"
+     ],
+     "correct": [
+      "Tossed him down Mt. Olympus, where he fell for a night and a day"
+     ]
+    },
+    {
+     "id": "hephaestus-3",
+     "text": "How did Hephaestus's handiwork become known to the gods?",
+     "kind": "one",
+     "options": [
+      "Apollo found a lyre Hephaestus made on the beach",
+      "Hephaestus found Zeus's thunderbolt after Hera had hidden it.",
+      "He made a necklace for Thetis, which was notice by Hera.",
+      "He made Poseidon a new trident for a battle with The Titans"
+     ],
+     "correct": [
+      "He made a necklace for Thetis, which was notice by Hera."
+     ]
+    },
+    {
+     "id": "hephaestus-4",
+     "text": "What natural phenomena is a result of Hephaestus's work?",
+     "kind": "one",
+     "options": [
+      "Droughts",
+      "Volcanoes",
+      "Asteroids impacting earth",
+      "Tsunami's"
+     ],
+     "correct": [
+      "Volcanoes"
+     ]
+    },
+    {
+     "id": "hephaestus-5",
+     "text": "What did Hera give and prepare for Hephaestus when he returned to Olympus? (3 answers please)",
+     "kind": "many",
+     "options": [
+      "Broken mountain",
+      "New hammer",
+      "Brawny cyclops",
+      "A new throne on Olympus",
+      "Aphrodite as a wife"
+     ],
+     "correct": [
+      "Broken mountain",
+      "Brawny cyclops",
+      "Aphrodite as a wife"
+     ]
+    }
+   ]
+  }
+ ]
+}

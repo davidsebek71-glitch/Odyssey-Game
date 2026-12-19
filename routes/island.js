@@ -45,7 +45,7 @@ function cleanVideoUrl(v) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -67,12 +67,12 @@ module.exports = function registerIslandRoutes(app, deps) {
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, q.quest_key]);
       }
       n++;
     }
@@ -91,12 +91,26 @@ module.exports = function registerIslandRoutes(app, deps) {
     if (quest.test_only && (!student || student.class_period !== TEST_PERIOD)) return false;
     return true;
   }
-  function questUnlocked(quest, studentId) {
-    if (!quest.unlock_myth) return true;
-    return query(
-      `SELECT 1 FROM myth_quiz_attempts a JOIN myth_portals p ON p.portal_id = a.portal_id
-       WHERE a.student_id = ? AND a.passed = 1 AND p.myth_name = ? LIMIT 1`,
-      [studentId, quest.unlock_myth]).length > 0;
+  // Why this quest is still locked for this student (null when it is open).
+  // A quest can wait on a reading cluster (launch set P5: every quiz in the
+  // cluster passed), on a myth portal's quiz (the older nature-myth quizzes), or both.
+  function questLockReason(quest, studentId) {
+    if (quest.unlock_cluster) {
+      const c = quizzes ? quizzes.clusterStatus(studentId, quest.unlock_cluster) : { known: false, passed: false, remaining: [] };
+      if (!c.passed) {
+        if (!c.known) return 'This quest is not open yet.';
+        return c.remaining.length === 1 ? `Pass the ${c.remaining[0]} quiz to unlock this quest.`
+          : `Pass these quizzes to unlock this quest: ${c.remaining.join(', ')}.`;
+      }
+    }
+    if (quest.unlock_myth) {
+      const passed = query(
+        `SELECT 1 FROM myth_quiz_attempts a JOIN myth_portals p ON p.portal_id = a.portal_id
+         WHERE a.student_id = ? AND a.passed = 1 AND p.myth_name = ? LIMIT 1`,
+        [studentId, quest.unlock_myth]).length > 0;
+      if (!passed) return `Pass the ${quest.unlock_myth} quiz to unlock this quest.`;
+    }
+    return null;
   }
   // A visit (open or completed) this student made to this pin
   function myVisit(req, pinId) {
@@ -259,13 +273,13 @@ module.exports = function registerIslandRoutes(app, deps) {
     return query('SELECT * FROM island_quests WHERE active = 1 ORDER BY sort_order, quest_id')
       .filter(q => questVisibleTo(q, me))
       .map(q => {
-        const unlocked = questUnlocked(q, me.student_id);
+        const lockReason = questLockReason(q, me.student_id), unlocked = !lockReason;
         const pin = pinByQuest[q.quest_id];
         return {
           quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
           images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
-          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth,
-          unlocked, lock_reason: unlocked ? null : `Pass the ${q.unlock_myth} quiz to unlock this quest.`,
+          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null,
+          unlocked, lock_reason: lockReason,
           pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
         };
       });
@@ -274,11 +288,12 @@ module.exports = function registerIslandRoutes(app, deps) {
   // the next step, the founding trouble, points and crew (shared by /me and /pulse)
   function homeState(me, hasMap, quests) {
     const crew = crews ? crews.crewState(me.student_id) : null;
+    const quiz = quizzes ? quizzes.quizState(me) : null;
     return {
-      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: trouble ? trouble.troubleState(me.student_id) : null }),
+      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: trouble ? trouble.troubleState(me.student_id) : null, quiz }),
       trouble: trouble ? trouble.mine(me.student_id) : null,
       points: points ? points.balance(me.student_id) : null,
-      crew
+      crew, quiz
     };
   }
   const hasMapNow = id => query(`SELECT 1 FROM students WHERE student_id = ? AND map_image IS NOT NULL AND map_image != ''`, [id]).length > 0;
@@ -387,7 +402,8 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (quest_id) {
         const quest = getQuest(parseInt(quest_id));
         if (!questVisibleTo(quest, me)) return res.status(404).json({ error: 'Quest not found.' });
-        if (!questUnlocked(quest, me.student_id)) return res.status(403).json({ error: `Pass the ${quest.unlock_myth} quiz to unlock this quest.` });
+        const lockReason = questLockReason(quest, me.student_id);
+        if (lockReason) return res.status(403).json({ error: lockReason });
         const existing = query('SELECT pin_id FROM island_pins WHERE owner_student_id = ? AND quest_id = ?', [me.student_id, quest.quest_id])[0];
         if (existing) return res.json({ pin: pinOut(getPin(existing.pin_id), true), existing: true });
         pinType = quest.pin_type; qid = quest.quest_id;
@@ -695,6 +711,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       del('crew_settings', 'class_period = ?', [TEST_PERIOD]);               // crews unlocked again (crews themselves stay)
       if (trouble) cleared.island_troubles = trouble.resetPeriod(TEST_PERIOD);
       if (points) cleared.student_point_ledger = points.resetPeriod(TEST_PERIOD);
+      if (quizzes) cleared.quiz_attempts = quizzes.resetPeriod(TEST_PERIOD);
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
