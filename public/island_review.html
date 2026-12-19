@@ -70,6 +70,9 @@
   <button class="btn" id="tab-voyages" onclick="setTab('voyages')">Voyages</button>
   <button class="btn" id="tab-students" onclick="setTab('students')">All islands</button>
   <button class="btn" id="tab-games" onclick="setTab('games')">Mini games</button>
+  <button class="btn" id="tab-crews" onclick="setTab('crews')">Crews</button>
+  <button class="btn" id="tab-quizzes" onclick="setTab('quizzes')">Quizzes</button>
+  <button class="btn" id="tab-gods" onclick="setTab('gods')">Gods</button>
 </div>
 <main id="main"></main>
 
@@ -79,6 +82,9 @@ if (!token) location.href = '/index.html';
 const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
 const ICONS = { shrine:'🏛️', creature:'🐉', landmark:'🗿', poem:'📜', lair:'🕳️', guardian:'🛡️', monster:'👹', river:'🌊', mountain:'⛰️', city:'🏘️' };
 let tab = 'queue';
+let GOD_LIST = [];        // the gods, for the tick boxes on a piece waiting for approval
+let godsFrame = null;     // Gods tab: the frame being marked
+let godsStudent = null;   // Gods tab: the student whose pieces are open
 const mapCache = {};
 
 function el(tag, attrs = {}, ...kids) {
@@ -100,7 +106,7 @@ async function api(method, url, body) {
 }
 function setTab(t) {
   tab = t;
-  ['queue', 'responses', 'voyages', 'students', 'games'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
+  ['queue', 'responses', 'voyages', 'students', 'games', 'crews', 'quizzes', 'gods'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
   refresh();
 }
 const period = () => document.getElementById('period').value;
@@ -117,18 +123,38 @@ async function refresh() {
   const main = document.getElementById('main');
   main.replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
   try {
-    if (tab === 'queue') return renderQueue((await api('GET', '/teacher/island/queue' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).pins);
+    if (tab === 'queue') {
+      const q = period() ? '?period=' + encodeURIComponent(period()) : '';
+      const [pins, troubles] = await Promise.all([api('GET', '/teacher/island/queue' + q), api('GET', '/teacher/island/troubles' + q)]);
+      GOD_LIST = pins.god_list || [];
+      return renderQueue(pins.pins, troubles.troubles || []);
+    }
     if (tab === 'games') {
       const q = period() ? '?period=' + encodeURIComponent(period()) : '';
       const [g, ai] = await Promise.all([api('GET', '/teacher/games' + q), api('GET', '/teacher/ai-helper' + q)]);
       return renderGames(g.games, ai);
+    }
+    if (tab === 'crews') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its crews.' }));
+      return renderCrews(await api('GET', '/teacher/crews?period=' + encodeURIComponent(period())));
+    }
+    if (tab === 'quizzes') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its quizzes.' }));
+      return renderQuizzes(await api('GET', '/teacher/quizzes?period=' + encodeURIComponent(period())));
+    }
+    if (tab === 'gods') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its gods.' }));
+      return renderGods(await api('GET', '/teacher/gods?period=' + encodeURIComponent(period())));
     }
     if (tab === 'responses') return renderResponses((await api('GET', '/teacher/voyage/responses' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).responses);
     if (tab === 'voyages') {
       if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to manage its voyages.' }));
       return renderVoyages(await api('GET', '/teacher/voyage/overview?period=' + encodeURIComponent(period())));
     }
-    return renderStudents((await api('GET', '/teacher/island/students' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).students);
+    const pq = period() ? '?period=' + encodeURIComponent(period()) : '';
+    const [st, home, pts] = await Promise.all([api('GET', '/teacher/island/students' + pq), api('GET', '/teacher/home'), api('GET', '/teacher/points' + pq)]);
+    const balance = {}; (pts.students || []).forEach(s => { balance[s.student_id] = s.balance; });
+    return renderStudents(st.students.map(s => Object.assign(s, { points: balance[s.student_id] || 0 })), home.periods || []);
   } catch (e) { main.replaceChildren(el('div', { class: 'empty', text: e.message })); }
 }
 
@@ -146,10 +172,42 @@ async function photo(pinId, box) {
   } catch (e) { box.replaceChildren(el('span', { class: 'muted', text: 'Photo could not be loaded.' })); }
 }
 
-function renderQueue(pins) {
+function renderQueue(pins, troubles) {
   const main = document.getElementById('main');
-  if (!pins.length) return main.replaceChildren(el('div', { class: 'empty', text: 'Nothing is waiting for approval. 🎉' }));
-  main.replaceChildren(el('p', { class: 'muted', text: `${pins.length} waiting · oldest first` }), ...pins.map(renderSubmission));
+  const total = pins.length + troubles.length;
+  if (!total) return main.replaceChildren(el('div', { class: 'empty', text: 'Nothing is waiting for approval. 🎉' }));
+  main.replaceChildren(el('p', { class: 'muted', text: `${total} waiting · founding troubles first, then oldest first` }),
+    ...troubles.map(renderTrouble), ...pins.map(renderSubmission));
+}
+
+// Launch set P3: a founding trouble waiting for approval (one or two sentences)
+function renderTrouble(t) {
+  const card = el('div', { class: 'card trouble-card', 'data-student': t.student_name });
+  const note = el('textarea', { placeholder: 'Note to the student (required to return it; optional when approving)', 'aria-label': `Note for ${t.student_name}` });
+  const msg = el('span', { class: 'msg' });
+  async function review(action) {
+    msg.textContent = ''; card.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      await api('POST', `/teacher/island/troubles/${t.student_id}/review`, { action, note: note.value });
+      card.replaceChildren(el('div', { class: 'sub-head' }, el('span', { class: 'who', text: t.student_name }), el('span', { text: 'Founding trouble' }),
+        el('span', { style: `color:${action === 'approve' ? 'var(--green)' : 'var(--red)'}`, text: action === 'approve' ? '✓ Approved' : '↩ Returned to the student' })));
+    } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--red)'; card.querySelectorAll('button').forEach(b => b.disabled = false); }
+  }
+  card.append(...[
+    el('div', { class: 'sub-head' }, el('span', { text: '⚡' }), el('span', { class: 'who', text: t.student_name }),
+      el('span', { class: 'muted', text: `${t.crew_name || 'No crew'} · Period ${t.class_period}` }),
+      el('span', { class: 'muted', text: `Founding trouble · ${t.word_count} words` })),
+    el('div', { class: 'body', text: t.body }),
+    t.approved_body ? el('div', { class: 'muted', style: 'font-size:0.85rem;margin-top:6px', text: `Replaces the approved wording: ${t.approved_body}` }) : null,
+    note,
+    el('div', { class: 'actions' },
+      el('button', { class: 'btn approve', onclick: () => review('approve') }, '✓ Approve'),
+      el('button', { class: 'btn return', onclick: () => {
+        if (!note.value.trim()) { msg.textContent = 'Write a note telling the student what to change.'; msg.style.color = 'var(--amber)'; note.focus(); return; }
+        review('return'); } }, '↩ Return with note'),
+      el('a', { href: `/island.html?student=${t.student_id}`, target: '_blank' }, 'Open the whole island'),
+      msg)].filter(Boolean));
+  return card;
 }
 
 function renderSubmission(p) {
@@ -165,13 +223,26 @@ function renderSubmission(p) {
   });
   const photoBox = p.has_photo ? el('div', { class: 'photo' }, el('span', { class: 'muted', text: 'Loading photo…' })) : null;
   if (photoBox) photo(p.pin_id, photoBox);
+  // Launch set P6: tick the gods written into this piece. A ticked god counts toward winning it.
+  const godBoxes = p.quest_id && GOD_LIST.length ? GOD_LIST.map(g => {
+    const box = el('input', { type: 'checkbox', value: g.key, checked: (p.gods || []).includes(g.key) });
+    return el('label', { style: 'display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;white-space:nowrap' }, box, `${g.emoji} ${g.name}`);
+  }) : null;
+  const sideOf = p.side_quest_of ? GOD_LIST.find(g => g.key === p.side_quest_of) : null;
+  const godTicks = godBoxes ? el('div', { class: 'q god-ticks' },
+    el('strong', { text: 'Gods written into this piece' }),
+    el('span', { class: 'muted', text: ' · tick any that appear; it counts toward winning them' }),
+    sideOf ? el('div', { class: 'muted', style: 'font-size:0.85rem', text: `This is ${sideOf.name}'s side quest. It counts for ${sideOf.name} without a tick.` }) : null,
+    el('div', { style: 'margin-top:6px' }, godBoxes)) : null;
   async function review(action) {
     msg.textContent = ''; card.querySelectorAll('button').forEach(b => b.disabled = true);
     try {
-      const r = await api('POST', `/teacher/island/pins/${p.pin_id}/review`, { action, note: note.value });
+      const body = { action, note: note.value };
+      if (action === 'approve' && godTicks) body.gods = [...godTicks.querySelectorAll('input:checked')].map(b => b.value);
+      const r = await api('POST', `/teacher/island/pins/${p.pin_id}/review`, body);
       card.replaceChildren(el('div', { class: 'sub-head' }, el('span', { class: 'who', text: p.student_name }), el('span', { text: p.title }),
         el('span', { style: `color:${action === 'approve' ? 'var(--green)' : 'var(--red)'}`,
-          text: action === 'approve' ? `✓ Published${r.points_awarded ? ` · +${r.points_awarded} points to ${p.alliance_name || 'the alliance'}` : ''}` : '↩ Returned to the student' })));
+          text: action === 'approve' ? `✓ Published${r.points_awarded ? ` · +${r.points_awarded} points to ${p.student_name}` : ''}` : '↩ Returned to the student' })));
     } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--red)'; card.querySelectorAll('button').forEach(b => b.disabled = false); }
   }
   card.append(...[
@@ -197,6 +268,7 @@ function renderSubmission(p) {
           el('ol', {}, p.question.options.map((o, i) => el('li', { class: i === p.question.correct_index ? 'right' : '' }, o + (i === p.question.correct_index ? ' ✓' : ''))))) : null),
       el('div', {}, el('div', { class: 'muted', style: 'font-size:0.85rem;margin-bottom:6px', text: 'Where it sits on the island' }), mapBox)),
     p.submit_problem ? el('div', { class: 'warn', text: `Note: ${p.submit_problem}` }) : null,
+    godTicks,
     note,
     el('div', { class: 'actions' },
       el('button', { class: 'btn approve', onclick: () => review('approve') }, '✓ Approve and publish'),
@@ -223,17 +295,251 @@ function resetTestCard() {
     btn.disabled = false;
   } }, 'Reset Test Period');
   return el('div', { class: 'card', style: 'border-color:var(--red)' }, el('h3', { style: 'margin-top:0', text: 'Reset Test Period' }),
-    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, and AI helper settings. Students, alliances, points and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, AI helper settings, founding troubles, island points, quiz attempts and settings, and the frames and gods marked for students. Students, crews and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
     el('div', { class: 'actions', style: 'flex-wrap:wrap;align-items:center' }, box, btn, msg));
 }
-function renderStudents(rows) {
+// Launch set P2: crews in a period. Move a student with the menu beside their name.
+function renderCrews(d) {
   const main = document.getElementById('main');
-  const top = period() === 'Test' ? resetTestCard() : '';
-  if (!rows.length) return main.replaceChildren(top, el('div', { class: 'empty', text: 'No students in this period.' }));
-  main.replaceChildren(top, el('div', { class: 'card' }, el('table', {},
-    el('thead', {}, el('tr', {}, ['Student', 'Alliance', 'Period', 'Map', 'Terrain checked', 'Published', 'Waiting', 'Returned', 'Drafts', ''].map(h => el('th', { text: h })))),
+  const move = async body => {
+    try { await api('POST', '/teacher/crews/move', body); refresh(); }
+    catch (e) { alert(e.message); refresh(); }
+  };
+  // One menu per student: every crew with room, a new crew, or no crew
+  const mover = (s, currentId) => {
+    const sel = el('select', { class: 'crew-move', 'aria-label': `Move ${s.name}` }, el('option', { value: '', text: 'Move to…' }),
+      ...d.crews.filter(c => c.crew_id !== currentId).map(c => el('option', { value: 'c' + c.crew_id, disabled: !c.has_room, text: c.has_room ? c.name : `${c.name} (full)` })),
+      el('option', { value: 'new', text: 'A new crew…' }),
+      currentId ? el('option', { value: 'none', text: 'No crew' }) : null);
+    sel.addEventListener('change', () => {
+      const v = sel.value; sel.value = '';
+      if (v === 'new') { const name = prompt(`Name for ${s.name}'s new crew:`); if (name) move({ student_id: s.student_id, new_crew_name: name }); }
+      else if (v === 'none') move({ student_id: s.student_id, crew_id: null });
+      else if (v) move({ student_id: s.student_id, crew_id: parseInt(v.slice(1)) });
+    });
+    return sel;
+  };
+  const row = (s, currentId) => el('div', { class: 'crew-student', 'data-student': s.name, style: 'display:flex;gap:10px;align-items:center;padding:5px 0;flex-wrap:wrap' },
+    el('span', { style: 'flex:1;min-width:140px', text: s.name }), mover(s, currentId));
+  const lock = el('div', { class: 'card', id: 'crew-lock' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `Period ${d.period} crews: ${d.locked ? '🔒 locked' : 'open'}` }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: d.locked
+      ? 'Students cannot start, join or leave crews. You can still move students below.'
+      : `Students can start crews, invite classmates and leave. A crew holds up to ${d.max_size}; aim for ${d.min_size} or ${d.max_size}. Lock the crews once they are set.` }),
+    el('button', { class: 'btn', id: 'crew-lock-btn', onclick: async () => {
+      try { await api('POST', '/teacher/crews/lock', { class_period: d.period, locked: !d.locked }); refresh(); } catch (e) { alert(e.message); }
+    } }, d.locked ? 'Unlock crews' : 'Lock crews'));
+  const without = el('div', { class: 'card', id: 'crew-without' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `Not in a crew (${d.without_crew.length})` }),
+    d.without_crew.length ? d.without_crew.map(s => row(s, null)) : el('div', { class: 'muted', text: 'Every student is in a crew.' }));
+  const crews = d.crews.map(c => el('div', { class: 'card crew-card', 'data-crew': c.name },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: `${c.name} · ${c.size} of ${d.max_size}${c.size < d.min_size ? ' · needs more' : ''}` }),
+    c.members.map(m => row(m, c.crew_id))));
+  main.replaceChildren(lock, without, ...(crews.length ? crews : [el('div', { class: 'empty', text: 'No crews in this period yet.' })]));
+}
+
+// Launch set P5: reading quizzes for a period. Open or close each quiz, set the cool-down,
+// see every student's grade, and clear a cool-down or lock.
+function renderQuizzes(d) {
+  const main = document.getElementById('main');
+  const pct = n => (Number.isInteger(n) ? n : n.toFixed(1)) + '%';
+  const clock = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const post = async (url, body) => { try { await api('POST', url, body); refresh(); } catch (e) { alert(e.message); refresh(); } };
+  const setOpen = (body, open) => post('/teacher/quizzes/open', Object.assign({ class_period: d.period, open }, body));
+
+  // ── Which quizzes are open ──
+  const weeks = [...new Set(d.quizzes.map(q => q.week))];
+  const openCard = el('div', { class: 'card', id: 'quiz-open' },
+    el('h2', { class: 'sec', text: `Period ${d.period} quizzes` }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: `A quiz is closed until you open it for this period. Every quiz is worth ${d.quiz_points} points. A student passes with ${d.pass_percent}% or better on one attempt; the grade is the average of all attempts, and the points are paid once, when the student passes.` }),
+    weeks.map(w => {
+      const quizzes = d.quizzes.filter(q => q.week === w), allOpen = quizzes.every(q => q.open);
+      return el('div', { class: 'quiz-week', 'data-week': w === null ? '' : w, style: 'margin-bottom:10px' },
+        el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
+          el('strong', { text: w !== null ? `Week ${w}` : quizzes.every(q => q.extra) ? 'Extra reading (optional; in no reading cluster)' : 'Other' }),
+          w === null ? null : el('button', { class: 'btn week-toggle', style: 'padding:3px 10px', onclick: () => setOpen({ week: w }, !allOpen) }, allOpen ? `Close all of week ${w}` : `Open all of week ${w}`)),
+        quizzes.map(q => el('div', { class: 'quiz-toggle', 'data-quiz': q.key, style: 'display:flex;gap:10px;align-items:center;padding:4px 0;flex-wrap:wrap' },
+          el('span', { style: 'min-width:170px', text: q.title }),
+          el('span', { class: 'muted', style: 'min-width:95px;font-size:0.88rem', text: `${q.question_count} questions` }),
+          el('span', { class: 'quiz-state', style: `min-width:70px;font-weight:700;color:${q.open ? 'var(--green)' : 'var(--muted)'}`, text: q.open ? 'Open' : 'Closed' }),
+          el('button', { class: 'btn', style: 'padding:3px 10px', onclick: () => setOpen({ quiz_key: q.key }, !q.open) }, q.open ? 'Close' : 'Open'))));
+    }));
+
+  // ── The cool-down ──
+  const minutes = el('input', { type: 'number', id: 'quiz-cooldown', min: '0', max: String(d.max_cooldown_minutes), value: String(d.cooldown_minutes), 'aria-label': 'Cool-down in minutes',
+    style: 'width:80px;background:rgba(10,6,22,0.9);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit' });
+  const coolMsg = el('span', { class: 'msg' });
+  const coolCard = el('div', { class: 'card', id: 'quiz-cooldown-card' },
+    el('h2', { class: 'sec', text: 'After a failed attempt' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'First failed attempt in a day: the student is told to go back and reread, and waits out the cool-down. Second failed attempt: locked until the next school day. You can clear either one in the table below at any time.' }),
+    el('div', { class: 'actions', style: 'margin-top:0' }, el('label', { for: 'quiz-cooldown', text: 'Cool-down (minutes)' }), minutes,
+      el('button', { class: 'btn', id: 'quiz-cooldown-save', onclick: async () => {
+        try { await api('POST', '/teacher/quizzes/settings', { class_period: d.period, cooldown_minutes: Number(minutes.value) }); coolMsg.textContent = '✓ Saved'; coolMsg.style.color = 'var(--green)'; }
+        catch (e) { coolMsg.textContent = e.message; coolMsg.style.color = 'var(--red)'; }
+      } }, 'Save'), coolMsg));
+
+  // ── Grades: one column for each quiz that is open or has been attempted ──
+  const cols = d.quizzes.filter(q => q.open || d.students.some(s => s.results[q.key]));
+  const detail = el('div', { id: 'quiz-detail' });
+  async function showAttempts(s, q) {
+    try {
+      const a = await api('GET', `/teacher/quizzes/attempts?student_id=${s.student_id}&quiz_key=${encodeURIComponent(q.key)}`);
+      detail.replaceChildren(el('div', { class: 'card' }, el('h2', { class: 'sec', text: `${s.name} · ${q.title} quiz` }),
+        a.attempts.length ? a.attempts.map((t, i) => el('div', { class: 'q' },
+          el('strong', { text: `Attempt ${i + 1}: ${t.correct} of ${t.total} (${pct(t.percent)})${t.passed ? ' · passed' : ''}` }),
+          el('span', { class: 'muted', text: ' · ' + new Date(t.finished_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }),
+          t.missed.length ? el('ol', {}, t.missed.map(m => el('li', {}, m.text, el('span', { class: 'muted', text: ' — chose: ' + (m.chose.join('; ') || 'nothing') })))) : el('div', { class: 'muted', text: 'Nothing missed.' })))
+          : el('div', { class: 'muted', text: 'No finished attempts yet.' })));
+      detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) { alert(e.message); }
+  }
+  function cell(s, q) {
+    const r = s.results[q.key];
+    if (!r) return el('td', { class: 'n muted quiz-cell', 'data-quiz': q.key, text: '—' });
+    const parts = [];
+    if (r.attempts) {
+      const text = r.state === 'passed' ? `${r.points_earned} pts · ${pct(r.average_percent)}` : `${pct(r.average_percent)} so far`;
+      parts.push(el('button', { class: 'btn quiz-grade', style: `padding:2px 8px;${r.state === 'passed' ? 'border-color:var(--green);color:var(--green)' : ''}`,
+        title: `Attempts: ${r.scores.map(pct).join(', ')}. Click for the questions missed.`, onclick: () => showAttempts(s, q) }, text));
+    }
+    if (r.state === 'in_progress') parts.push(el('div', { class: 'muted', style: 'font-size:0.82rem', text: 'taking it now' }));
+    if (r.state === 'locked' || r.state === 'cooldown') {
+      parts.push(el('div', { class: 'quiz-lock', style: 'font-size:0.82rem;color:var(--red);margin-top:3px', text: r.state === 'locked' ? '🔒 Locked until the next school day' : `⏳ Rereading until ${clock(r.retry_at)}` }),
+        el('button', { class: 'btn quiz-clear', style: 'padding:2px 8px;margin-top:3px', onclick: () => post('/teacher/quizzes/clear', { student_id: s.student_id, quiz_key: q.key }) }, r.state === 'locked' ? 'Unlock' : 'Let them retry now'));
+    }
+    return el('td', { class: 'quiz-cell', 'data-quiz': q.key, 'data-state': r.state }, parts);
+  }
+  const waiting = d.students.reduce((n, s) => n + Object.values(s.results).filter(r => r.state === 'locked').length, 0);
+  const grades = el('div', { class: 'card', id: 'quiz-grades', style: 'overflow-x:auto' },
+    el('h2', { class: 'sec', text: 'Grades' }),
+    waiting ? el('p', { id: 'quiz-locked-count', style: 'margin:0 0 10px;color:var(--red)', text: `${waiting} locked: ${waiting === 1 ? 'a student is' : 'students are'} waiting on you or the next school day.` }) : null,
+    !d.students.length ? el('div', { class: 'muted', text: 'No students in this period.' })
+      : !cols.length ? el('div', { class: 'muted', text: 'Open a quiz above and its column appears here.' })
+      : el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Student' }), cols.map(q => el('th', { text: q.title })), el('th', { text: 'Quiz points' }))),
+        el('tbody', {}, d.students.map(s => el('tr', { class: 'quiz-student', 'data-student': s.name },
+          el('td', {}, s.name, s.crew_name ? el('div', { class: 'muted', style: 'font-size:0.8rem', text: s.crew_name }) : null),
+          cols.map(q => cell(s, q)), el('td', { class: 'n quiz-total', text: String(s.quiz_points) }))))),
+    cols.length && d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: 'A green grade is final: the student passed, and the points shown were paid. Any other grade is the running average. Click a grade to see the questions missed.' }) : null);
+  main.replaceChildren(openCard, coolCard, grades, detail);
+}
+
+// Launch set P6: the gods of a period. Who has won which god and why, the frames you have
+// marked done, the setting that loosens the rule, and a student's pieces to fix a tick.
+const WAY_LABEL = { quiz: 'quiz', frame: 'frame', work: 'side quest or a piece', side_quest: 'side quest', site: 'another piece' };
+function renderGods(d) {
+  const main = document.getElementById('main');
+  const post = async (url, body) => { try { await api('POST', url, body); refresh(); } catch (e) { alert(e.message); refresh(); } };
+  const usual = ['quiz', 'frame', 'work'];
+  const other = d.gods.filter(g => g.ways.join() !== usual.join());
+
+  // ── The rule and the setting ──
+  const rule = el('div', { class: 'card', id: 'gods-rule' },
+    el('h2', { class: 'sec', text: `Period ${d.period} gods` }),
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: `A student wins a god by doing ${d.need} of three for that god: passing its quiz; completing its Comprehension Connection frame (you mark that below); and its side quest, or the god written into a piece you approve (you tick the god when approving). Each student wins gods on their own; nothing is shared with a crew.` }),
+    other.length ? el('p', { class: 'muted', style: 'margin:0 0 8px', text: other.map(g => `${g.name}: ${g.need} of ${g.ways.map(w => WAY_LABEL[w]).join(', ')}.`).join(' ') }) : null,
+    el('div', { class: 'actions', style: 'margin-top:0' },
+      el('strong', { id: 'gods-setting', text: `The weekly frame counts toward every god read that week: ${d.frame_counts_for_week ? 'ON' : 'OFF'}` }),
+      el('button', { class: 'btn', id: 'gods-setting-btn', onclick: () => {
+        if (d.frame_counts_for_week && !confirm('Turn this off? Gods that were lit only because of it will go dim.')) return;
+        post('/teacher/gods/settings', { class_period: d.period, frame_counts_for_week: !d.frame_counts_for_week });
+      } }, d.frame_counts_for_week ? 'Turn off' : 'Turn on')),
+    el('p', { class: 'muted', style: 'margin:8px 0 0;font-size:0.85rem', text: d.frame_counts_for_week
+      ? 'On: one frame from a week counts toward every god read that week.'
+      : 'Off: a frame counts only toward its own god. Turn this on if two of three proves too hard; nothing else has to change.' }));
+
+  // ── Frames: who has done which ──
+  if (!godsFrame || !d.frames.some(f => f.key === godsFrame)) godsFrame = d.frames.length ? d.frames[0].key : null;
+  const frame = d.frames.find(f => f.key === godsFrame);
+  const frameSel = el('select', { id: 'gods-frame', 'aria-label': 'Frame' }, d.frames.map(f => el('option', { value: f.key, text: `${f.title}${f.week ? ` (week ${f.week})` : ''}` })));
+  if (godsFrame) frameSel.value = godsFrame;
+  frameSel.addEventListener('change', () => { godsFrame = frameSel.value; renderGods(d); });
+  const doneCount = frame ? d.students.filter(s => s.frames.includes(frame.key)).length : 0;
+  const frames = el('div', { class: 'card', id: 'gods-frames' },
+    el('h2', { class: 'sec', text: 'Comprehension Connection frames' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'Choose the frame you assigned, then tick each student who completed it. Frames stay outside the game; this only records who has done one.' }),
+    !frame ? el('div', { class: 'muted', text: 'No frames are set up.' }) : [
+      el('div', { class: 'actions', style: 'margin-top:0' }, frameSel,
+        el('span', { class: 'muted', id: 'gods-frame-count', text: `${doneCount} of ${d.students.length} done` }),
+        el('button', { class: 'btn', id: 'gods-frame-all', onclick: () => post('/teacher/gods/frames', { frame_key: frame.key, done: true, class_period: d.period }) }, 'Tick everyone'),
+        el('button', { class: 'btn', id: 'gods-frame-none', onclick: () => { if (confirm(`Clear the ${frame.title} frame for everyone in Period ${d.period}?`)) post('/teacher/gods/frames', { frame_key: frame.key, done: false, class_period: d.period }); } }, 'Clear everyone')),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 14px;margin-top:10px' }, d.students.map(s => {
+        const box = el('input', { type: 'checkbox', checked: s.frames.includes(frame.key) });
+        box.addEventListener('change', () => post('/teacher/gods/frames', { frame_key: frame.key, done: box.checked, student_id: s.student_id }));
+        return el('label', { class: 'frame-student', 'data-student': s.name, style: 'display:flex;gap:8px;align-items:center;padding:4px 0' }, box, s.name);
+      }))]);
+
+  // ── Every student's gods ──
+  const detail = el('div', { id: 'gods-detail' });
+  async function showPieces(s) {
+    godsStudent = s.student_id;
+    try {
+      const r = await api('GET', '/teacher/gods/pins?student_id=' + s.student_id);
+      detail.replaceChildren(el('div', { class: 'card', id: 'gods-pieces' },
+        el('h2', { class: 'sec', text: `${s.name}'s approved pieces` }),
+        !r.pins.length ? el('div', { class: 'muted', text: 'No approved pieces yet.' }) : r.pins.map(pn => {
+          const boxes = r.gods.map(g => {
+            const box = el('input', { type: 'checkbox', value: g.key, checked: pn.gods.includes(g.key) });
+            return el('label', { style: 'display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;white-space:nowrap' }, box, `${g.emoji} ${g.name}`);
+          });
+          const row = el('div', { class: 'q piece', 'data-pin': pn.pin_id });
+          const side = pn.side_quest_of ? r.gods.find(g => g.key === pn.side_quest_of) : null;
+          row.append(el('strong', { text: pn.title }), el('span', { class: 'muted', text: ` · ${pn.quest_title}` }),
+            side ? el('div', { class: 'muted', style: 'font-size:0.85rem', text: `${side.name}'s side quest: it counts for ${side.name} without a tick.` }) : '',
+            el('div', { style: 'margin-top:6px' }, boxes),
+            el('button', { class: 'btn', style: 'padding:3px 10px;margin-top:6px', onclick: () => post(`/teacher/gods/pins/${pn.pin_id}`, { gods: [...row.querySelectorAll('input:checked')].map(b => b.value) }) }, 'Save gods for this piece'));
+          return row;
+        })));
+    } catch (e) { alert(e.message); }
+  }
+  function cell(s, g) {
+    const x = s.gods[g.key];
+    const tip = `${g.name}: ` + x.ways.map(w => `${WAY_LABEL[w.way]} ${w.done ? '✓' : '○'}`).join(' · ');
+    return el('td', { class: 'n god-cell', 'data-god': g.key, 'data-won': x.won ? '1' : '0', title: tip,
+      style: x.won ? 'color:var(--gold);font-weight:700' : x.done ? '' : 'color:var(--muted)' }, x.won ? '★' : x.done ? `${x.done}/${x.need}` : '·');
+  }
+  const table = el('div', { class: 'card', id: 'gods-table', style: 'overflow-x:auto' },
+    el('h2', { class: 'sec', text: 'Who has won which god' }),
+    !d.students.length ? el('div', { class: 'muted', text: 'No students in this period.' })
+      : el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Student' }), d.gods.map(g => el('th', { title: g.name, style: 'text-align:center', text: g.emoji })), el('th', { text: 'Won' }))),
+        el('tbody', {}, d.students.map(s => el('tr', { class: 'gods-student', 'data-student': s.name },
+          el('td', {}, el('button', { class: 'btn', style: 'padding:2px 8px', title: 'See the approved pieces and the gods ticked on them', onclick: () => showPieces(s) }, s.name),
+            s.crew_name ? el('div', { class: 'muted', style: 'font-size:0.8rem', text: s.crew_name }) : null),
+          d.gods.map(g => cell(s, g)), el('td', { class: 'n gods-won', text: `${s.won_count} of ${d.gods.length}` }))))),
+    d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: '★ won · 1/2 one way done · hover over a cell to see which. Click a name to see that student\'s approved pieces and change the gods ticked on them. Students see their own row on their island and everyone\'s on the world map, with no ranking.' }) : null);
+  main.replaceChildren(rule, frames, table, detail);
+  const open = godsStudent && d.students.find(s => s.student_id === godsStudent);
+  if (open) showPieces(open);
+}
+
+// Launch set P1: which screen each period's students land on after login
+function homeCard(periods) {
+  const card = el('div', { class: 'card', id: 'home-card' },
+    el('h2', { class: 'sec', style: 'margin-top:0', text: 'Home screen after login' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'When a period is set to Island, its students land on their own island and the old dashboard is no longer linked for them. Nothing is deleted, and you can switch back at any time.' }));
+  const shown = periods.filter(p => !period() || p.class_period === period());
+  if (!shown.length) card.append(el('div', { class: 'muted', text: 'No periods with students yet.' }));
+  shown.forEach(p => {
+    const set = async island_home => {
+      if (p.class_period !== 'Test' && island_home && !confirm(`Send Period ${p.class_period} students to their island when they log in? Check it in Test Period first.`)) return;
+      try { await api('POST', '/teacher/home', { class_period: p.class_period, island_home }); refresh(); }
+      catch (e) { alert(e.message); }
+    };
+    card.append(el('div', { class: 'home-row', 'data-period': p.class_period, style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0' },
+      el('strong', { style: 'min-width:110px', text: `Period ${p.class_period}` }),
+      el('span', { class: 'home-state', text: p.island_home ? '🏝️ Island' : 'Old dashboard' }),
+      el('button', { class: 'btn', onclick: () => set(!p.island_home) }, p.island_home ? 'Switch to old dashboard' : 'Switch to island')));
+  });
+  return card;
+}
+function renderStudents(rows, homePeriods) {
+  const main = document.getElementById('main');
+  const top = [homeCard(homePeriods || []), period() === 'Test' ? resetTestCard() : ''];
+  if (!rows.length) return main.replaceChildren(...top, el('div', { class: 'empty', text: 'No students in this period.' }));
+  main.replaceChildren(...top, el('div', { class: 'card' }, el('table', {},
+    el('thead', {}, el('tr', {}, ['Student', 'Crew', 'Period', 'Points', 'Map', 'Terrain checked', 'Published', 'Waiting', 'Returned', 'Drafts', ''].map(h => el('th', { text: h })))),
     el('tbody', {}, rows.map(s => el('tr', {},
       el('td', { text: s.name }), el('td', { text: s.alliance_name || '—' }), el('td', { text: s.class_period || '—' }),
+      el('td', { class: 'n points', text: String(s.points) }),
       el('td', { class: 'n', text: s.has_map ? '✓' : '—' }),
       el('td', { class: 'n', text: s.terrain_ok ? '✓' : '—' }),
       ...['published', 'submitted', 'returned', 'drafts'].map(k => el('td', { class: 'n', text: String(s[k] || 0) })),

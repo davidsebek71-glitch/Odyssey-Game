@@ -2,13 +2,18 @@
   "_readme": [
     "Island quest sites. Loaded into the island_quests table every time the server starts.",
     "Each quest is matched by quest_key: edit a quest here and redeploy to change it. Removing a quest from this file does NOT delete it; set \"active\": false instead so students' existing pins keep their quest.",
+    "unlock_cluster: the key of a reading cluster in content/quizzes.json (week1, week2, week3). The quest opens when every quiz in that cluster is passed.",
     "unlock_myth: the myth_name of the myth portal whose quiz unlocks this quest (Pandora, Phaethon, Orpheus & Eurydice, Echo & Narcissus, Icarus & Daedalus, Eros & Psyche, Constellations). Leave it out to have the quest open from the start.",
+    "unlock_quiz: the key of one quiz in content/quizzes.json. The quest opens when that quiz is passed. A god's side quest waits on that god's quiz.",
+    "links: [{ \"label\", \"url\" }] shown under the directions. To change a reading or a source, edit the directions and links here and redeploy.",
+    "god: the key of a god in content/gods.json. The quest is that god's side quest: once the teacher approves a student's piece for it, it counts toward winning that god (launch set P6).",
     "tier: core (required) or optional. pin_type: shrine, creature, landmark, poem, lair, guardian, monster.",
     "min_words / min_lines: the editor shows a live count and blocks Submit until both are met (0 = no minimum).",
-    "points: alliance points awarded once, when the teacher approves the pin.",
+    "points: awarded once to the student who made the piece, when the teacher approves it.",
     "images: picture URLs shown with the directions, e.g. \"/images/classical/myths/Pandora.png\".",
     "test_only: true = only students in the Test period see it. The quests below are SAMPLES until the real SIDE_QUEST_CATALOG and MONSTER_LAIR_GUARDIAN_QUEST content is added.",
-    "Heroic quest pieces: pin_type guardian (its visitor question is the Guardian's Test), lair (photo + four labeled dangers), monster (four attributes with counters + what the hero gains). A student's published guardian + lair + monster are faced together by visitors in an encounter."
+    "Heroic quest pieces: pin_type guardian (its visitor question is the Guardian's Test), lair (photo + four labeled dangers), monster (four attributes with counters + what the hero gains). A student's published guardian + lair + monster are faced together by visitors in an encounter.",
+    "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false)."
   ],
   "quests": [
     {
@@ -101,6 +106,305 @@
       "pin_type": "monster",
       "test_only": true,
       "sort_order": 60
+    },
+    {
+      "quest_key": "sample_week1_site",
+      "title": "SAMPLE: A Site for the Week 1 Readings",
+      "age": "Archaic",
+      "tier": "core",
+      "unlock_cluster": "week1",
+      "directions": "This sample quest opens when you have passed every Week 1 quiz (Zeus, Hera, Athena, Prometheus). Place a site on your island and describe which of those stories left its mark there.",
+      "images": [],
+      "min_words": 40,
+      "min_lines": 0,
+      "points": 20,
+      "pin_type": "landmark",
+      "test_only": true,
+      "sort_order": 70
+    },
+    {
+      "quest_key": "sample_hades_underworld_map",
+      "title": "SAMPLE: A Map of the Underworld",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hades",
+      "directions": "Hades's side quest. Draw your own map of the Underworld from the descriptions in the extra reading. Photograph it, place it on your island where the way down begins, and write a short guide to what a visitor would find there.",
+      "images": [],
+      "min_words": 20,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "landmark",
+      "test_only": true,
+      "sort_order": 80,
+      "active": false
+    },
+    {
+      "quest_key": "sample_ares_children",
+      "title": "SAMPLE: The Children of Ares",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "ares",
+      "directions": "Ares's side quest. Describe the four children of Aphrodite and Ares (Deimos, Phobos, Harmonia and Eros), then argue which of them is the strongest. Place it where Ares would be honored on your island.",
+      "images": [],
+      "min_words": 20,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": true,
+      "sort_order": 90,
+      "active": false
+    },
+    {
+      "quest_key": "god_zeus_bonus",
+      "title": "Zeus: Three More Stories",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "zeus",
+      "unlock_quiz": "zeus",
+      "directions": "Zeus has many stories about his actions towards mortals. Using the Rick Riordan novel \"Percy Jackson's Greek Gods\" page 216 (audio version start with video 69), find three other stories about Zeus. Create a three column chart. In each column explain, using pictures and words, if you feel Zeus's actions in those stories were justified or not. Summarize the story in two or three sentences and then add your explanation.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Percy Jackson's Greek Gods (Book)",
+          "url": "https://anyflip.com/sbybe/wnap/basic"
+        },
+        {
+          "label": "Audio Version - Video 69",
+          "url": "https://youtu.be/U6-Nw8_zEmk?si=ayhuLeweNXdSG-dq"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 100
+    },
+    {
+      "quest_key": "god_hera_bonus",
+      "title": "Hera: Queen of Intriguers",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hera",
+      "unlock_quiz": "hera",
+      "directions": "Hera is called \"the queen of intriguers.\" Define the word intrigue (as a noun not a verb) and then find three more examples of Hera being an intriguer. Create an organizer that has Hera's name at the top with the definition of intrigue (noun). Then create three columns that use words and pictures to describe why Hera is the Queen of Intriguers.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Examples of Hera as Intriguer",
+          "url": "https://www.ancient.eu/Hera/"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 110
+    },
+    {
+      "quest_key": "god_athena_bonus",
+      "title": "Athena: An Ideal in Evidence",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "athena",
+      "unlock_quiz": "athena",
+      "directions": "Athena was a symbol of many ideals. Choose one of the four ideals and create a three column chart with Athena's name at the top. Use pictures and words to find three pieces of evidence to illustrate one of these ideals. Use Rick Riordan's \"Percy Jackson's Greek Gods\" page 245 as your source material (audio version start with video 78). The ideals to choose from are: Be skillful and wise, Speak up and be bold, Let failure be your teacher, or Expand your mind.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Percy Jackson's Greek Gods (Book)",
+          "url": "https://anyflip.com/sbybe/wnap/basic"
+        },
+        {
+          "label": "Audio Version - Video 78",
+          "url": "https://youtu.be/HbkoiiWXnww?si=GCW_RUB8jn8vVuVv"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 120
+    },
+    {
+      "quest_key": "god_prometheus_bonus",
+      "title": "Prometheus: Bio Poem",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "prometheus",
+      "unlock_quiz": "prometheus",
+      "directions": "Prometheus lives on in the history of man. Celebrate him by creating a bio poem that celebrates his story. Use the provided link to find the format and example of what is expected from your bio poem about Prometheus.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Bio Poem Format & Example",
+          "url": "https://www.readwritethink.org/sites/default/files/resources/lesson_images/lesson398/biopoem.pdf"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 10,
+      "pin_type": "poem",
+      "test_only": false,
+      "sort_order": 130
+    },
+    {
+      "quest_key": "god_aphrodite_bonus",
+      "title": "Aphrodite: Not So Beautiful Inside",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "aphrodite",
+      "unlock_quiz": "aphrodite",
+      "directions": "Aphrodite was beloved by the Greeks. But not everything was great about the goddess of love and beauty. Nothing is perfect. Use \"Rick Riordan's Greek Gods\" page 271 (audio version start with video 87) to use words and pictures to illustrate two ways that Aphrodite may not have been beautiful on the inside. Make sure to make a two column chart and place Aphrodite's name at the top.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Percy Jackson's Greek Gods (Book)",
+          "url": "https://anyflip.com/sbybe/wnap/basic"
+        },
+        {
+          "label": "Audio Version - Video 87",
+          "url": "https://youtu.be/KS86wCZ99Go?si=4-nuFnmqE8cMigQd"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 10,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 140
+    },
+    {
+      "quest_key": "god_hermes_bonus",
+      "title": "Hermes: Conductors of Souls",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hermes",
+      "unlock_quiz": "hermes",
+      "directions": "The role of the conductor of souls to the underworld is very important. Research Egyptian mythology. Who is the conductor of souls in Egyptian mythology and how is it the same/different from Hermes? Make a two column chart and use words and pictures to compare the two.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Anubis - Conductor of Souls",
+          "url": "https://www.ancient.eu/Anubis/"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 150
+    },
+    {
+      "quest_key": "god_ares_bonus",
+      "title": "Ares: The Children of Aphrodite and Ares",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "ares",
+      "unlock_quiz": "aphrodite",
+      "directions": "Aphrodite and Ares had many children, for this assignment focus on these four: Deimos, Phobos, Harmonia and Eros. Make a four column chart, with the title being Children of Aphrodite and Ares. Make sure to leave room at the bottom of the page to answer the last comprehension question. In each column use pictures and words to describe the important attributes of each of the four children. In the space you left on the bottom, tell the reader who is the strongest of the four gods and why you believe that to be true from your life experience.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Deimos (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Deimos_(deity)"
+        },
+        {
+          "label": "Phobos (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Phobos_(mythology)"
+        },
+        {
+          "label": "Harmonia (Theoi)",
+          "url": "https://www.theoi.com/Ouranios/Harmonia.html"
+        },
+        {
+          "label": "Eros (Mr. Donn)",
+          "url": "https://greece.mrdonn.org/greekgods/eros.html"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 160
+    },
+    {
+      "quest_key": "god_demeter_bonus",
+      "title": "Demeter: The Pomegranate Poster",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "demeter",
+      "unlock_quiz": "demeter",
+      "directions": "Do some research on pomegranates. Why is the pomegranate such an important fruit to Greek mythology and this myth in particular? Create an advertising poster that would be used by ancient Greeks to persuade citizens to eat pomegranates. Use information from the website as well as color and persuasive writing to convince the ancients to eat more pomegranates.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Pomegranate in Ancient Greece",
+          "url": "https://greekreporter.com/2023/04/07/pomegranate-ancient-greece/"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 170
+    },
+    {
+      "quest_key": "god_hephaestus_bonus",
+      "title": "Hephaestus: Forgiving Hera",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hephaestus",
+      "unlock_quiz": "hephaestus",
+      "directions": "Using \"Percy Jackson's Greek Gods\" (audio version start with video 102) by Rick Riordan, explain the events in comic or poetic form that led to Hephaestus eventually forgiving Hera for throwing him down the mountain as a baby (pages 313-322). You may use Pixton or create your own panels. Make sure to include how Hephaestus chose to punish Hera, Zeus's reaction and the two gods it took to convince Hephaestus to forgive Hera. Also, include how this part of Hephaestus's story ended on page 322.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Percy Jackson's Greek Gods (Book)",
+          "url": "https://anyflip.com/sbybe/wnap/basic"
+        },
+        {
+          "label": "Audio Version - Video 102",
+          "url": "https://youtu.be/t2MZ6dQZeaA?si=jnSf_3BX1LqwFb5H"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": false,
+      "sort_order": 180
+    },
+    {
+      "quest_key": "god_hades_bonus",
+      "title": "Hades: A Map of the Underworld",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hades",
+      "unlock_quiz": "hades",
+      "directions": "Create a map of the Underworld based on the descriptions provided by Rick Riordan's book \"Percy Jackson's Greek Gods\" page 163 (audio version start with video 52) or use the excerpt from Edith Hamilton's \"Mythology\" pages 42-44. There are images on the internet, but Mr. Sebek has seen them all and they are not original, use your own imagination. Use the directions for making a map from Social Studies. Paper and pencil will work, however if you have another idea for creating the Underworld let Mr. Sebek know.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [
+        {
+          "label": "Percy Jackson's Greek Gods (Book)",
+          "url": "https://anyflip.com/sbybe/wnap/basic"
+        },
+        {
+          "label": "Audio Version - Video 52",
+          "url": "https://youtu.be/nu61_IT__SU?si=OmHpz4wRurcHGIg8"
+        }
+      ],
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "landmark",
+      "test_only": false,
+      "sort_order": 190
     }
   ]
 }

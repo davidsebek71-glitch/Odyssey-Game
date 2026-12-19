@@ -23,8 +23,8 @@ planning documents live in the "Odyssey to Olympus" Claude project:
 
 ## Starting point
 
-- Tag `pre-launch-set-2026-12-18` marks `main` before any launch-set work
-  (commit `8f97e87`, November 29, 2026).
+- Branch `backup/pre-launch-set-2026-12-18` marks `main` before any launch-set
+  work (commit `8f97e87`, November 29, 2026).
 - Baseline on December 18, 2026, before any change: API tests 8 of 8 files
   passed; browser tests 11 of 11 files passed.
 
@@ -46,7 +46,56 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 |---|---|---|
 | P0 | Safety net: tag, branch, baseline | Done, except the Railway database backup (David) |
 | P1 | The island is home | Pull request open |
-| P2 | Crews | Not started |
-| P3 | Founding trouble | Not started |
-| P4 | Points belong to the student | Not started |
-| P5–P12 | See the plan | Not started |
+| P2 | Crews | Pull request open |
+| P3 | Founding trouble | Pull request open |
+| P4 | Points belong to the student | Pull request open |
+| Save pacing | Database saves at most once every 2 seconds; final save on shutdown | Pull request open |
+| P5 | Quizzes for every reading | Pull request open |
+| P6 | Gods on display | Pull request open |
+| P7–P12 | See the plan | Not started |
+
+## P5: how the quizzes work
+
+- Questions are in `content/quizzes.json` (12 quizzes offered, 70 questions, copied from David's Google Forms). The rules are pure functions in `lib/quiz_rules.js`; `routes/quizzes.js` stores attempts and applies them; the student page is `public/quiz.html`; the teacher's controls are the Quizzes tab of Island Approvals.
+- A quiz is closed for a period until the teacher opens it (one quiz, or a whole week at once).
+- Every quiz is worth 10 points. One attempt at 80% or better passes. The grade is the average of every attempt. Points are paid once, at the pass, through `routes/points.js`, rounded to the nearest point with halves up. A passed quiz cannot be retaken.
+- A first failed attempt in a school day starts a cool-down (15 minutes; the teacher can change it per period, 0 to 240). A second locks the quiz until the next day. The day is counted in `SCHOOL_TZ` (default `America/Chicago`), not the server's clock. The teacher's clear button removes either and starts the count again.
+- A retake asks the same questions in a new order, with the choices in a new order. To vary the questions, add more to a quiz and set `"draw": N`.
+- The answer key never leaves the server. After an attempt a student sees the score and which questions were missed.
+- Reading clusters (`week1`, `week2`, `week3`) are in the same file. A quest with `"unlock_cluster": "week1"` in `content/island_quests.json` opens when every quiz in that cluster is passed. `sample_week1_site` (Test Period only) is there to check this until P8 adds the real quests.
+- Hades is offered as **extra reading** (`"extra": true`, `"week": null`; David, December 19): an optional quiz on the Underworld text. It pays its 10 points and counts toward winning Hades. It is in no reading cluster, is listed under "Extra reading", is not opened by "open all of week 3", and is never the student's Next step. The Persephone story is the Demeter reading and quiz.
+
+## P6: how the gods work
+
+- Thirteen gods (Prometheus added). The rule is configuration in `content/gods.json`, read by the pure functions in `lib/god_rules.js`; `routes/gods.js` gathers what each student has done and applies it; the row is drawn by `public/js/gods.js` on `island.html` and `world.html`; the teacher's controls are the Gods tab of Island Approvals.
+- A student wins a god by doing two of that god's ways (David, December 18): **quiz** (the god's quiz passed), **frame** (the god's Comprehension Connection frame, which the teacher marks done), **work** (the god's side quest approved, or the god ticked by the teacher on an approved piece). Apollo and Artemis share a quiz and a frame. The Nine Muses quiz counts toward no god.
+- Hades: his optional quiz and his side quest (the Underworld map). Ares: his side quest and an appearance in another approved piece. Both are just different `ways` lists in the file.
+- Gods are personal. Nothing is shared with the crew. Who has won a god is never stored: it is worked out each time from `quiz_passes`, `frame_marks`, approved side-quest pieces (`island_quests.god`) and `pin_gods`. So changing the rule in the file, or the setting below, takes effect at once with nothing to repair.
+- A piece counts from the first time it is approved (`published_at`), so reopening a piece to revise it later will not dim a god.
+- Per-period setting, off by default: "the weekly frame counts toward every god read that week" (`god_settings`). It is the first step back if two of three proves too hard.
+- Display: the owner's island shows the row with what each god still needs; a visitor sees lit or dim only; the world map lists every student of the period by crew, names in ABC order, with no counts and no ranking. Students in no crew are listed too.
+- The island's frequent check (`/api/island/pulse`) carries only the keys of the gods won; the page fetches the full row only when that changes.
+- A quest with `"god": "<key>"` in `content/island_quests.json` is that god's side quest. The ten `god_*_bonus` quests are David's Archaic bonus assignments from the old game (his wording, links and points: 15 each, 10 for Prometheus and Aphrodite), for every period. Each opens when its god's quiz is passed (`"unlock_quiz"`); Ares's opens on the Aphrodite quiz. Poseidon's old bonus is not there, because it is the week 3 required piece. Apollo's is the inkblot poem: give that quest `"god": "apollo"` when P8 adds it. Artemis has none. The two sample god quests are switched off.
+- Quests can list source links (`"links": [{ "label", "url" }]`), shown under the directions. Several point at the Rick Riordan book and audio; David is replacing those readings with shorter summaries, so expect the directions and links of those quests to change.
+- The "Next" line treats optional quests as side quests: a locked one is never mentioned, and an open one is offered only when nothing required is left.
+- For P11: `routes/gods.js` returns `setFrame(studentId, frameKey, done, teacherId)`. When a frame's score is entered, call it so the teacher does not mark the frame twice.
+- Switched off for a period whose home is the island: the student Gods & Monsters page (`monsters.html` sends the student to the island) and, on the teacher's `monsters_admin.html`, the Evidence cards and Monsters tabs (so no "awaken a monster"). The student-made encounters tab stays. Periods still on the old dashboard are unchanged. The server routes behind those screens are still there, parked.
+
+## Known gaps to pick up later
+
+- Map photos are stored inside the database, so every save rewrites them all
+  (about 20 MB with 52 maps). Moving them to files, as pin photos already are,
+  would make a save about a millisecond. It touches about twenty places in
+  `server.js`.
+- A save writes straight over the database file. Writing to a temporary file
+  and renaming it would protect the file if the server died mid-write.
+
+- `POST /api/teacher/island/pins/:id/review` will approve a pin that was never
+  submitted (a draft). The approval screen only lists submitted pins, so it does
+  not happen in normal use. Found while writing the P4 tests; left as it was.
+- Built-in monster battles (`routes/monsters.js`) still read and change the old
+  alliance pool. They are parked and get switched off with the other section 5
+  items.
+- A student in no crew is not one of the crew islands on the world map. Since P6 they are listed in the gods display there, under "Not in a crew yet".
+- The old shared god powers (`alliancePowers` in `routes/monsters.js`) are still read by the parked built-in battles and by the god-power counter on student-made monsters (`routes/encounters.js`). The change list (C6) replaces that counter with relics for the finale in week 7.
+- The full planning documents are in the Claude project, not yet copied here.
