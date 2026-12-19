@@ -1034,6 +1034,14 @@ function ensureStage3Tables() {
 // quiz_open (P5):            which quizzes the teacher has opened for each period.
 // quiz_settings (P5):        per period, the cool-down after a first failed attempt.
 //                            (All in routes/quizzes.js.)
+// frame_marks (P6):          a Comprehension Connection frame the teacher has marked
+//                            done for a student. One of the ways to win a god.
+// pin_gods (P6):             the gods the teacher ticked as written into a piece
+//                            when approving it.
+// god_settings (P6):         per period, whether the weekly frame counts toward every
+//                            god read that week. No row means no.
+//                            (All in routes/gods.js. Who has won a god is worked out
+//                            from these and quiz_passes each time; it is not stored.)
 function ensureLaunchSetTables() {
   try {
     db.run(`
@@ -1140,6 +1148,33 @@ function ensureLaunchSetTables() {
     // P5: an island quest can wait on a reading cluster (content/quizzes.json) instead of a myth portal
     const questCols = (db.exec("PRAGMA table_info(island_quests)")[0] || { values: [] }).values.map(c => c[1]);
     if (questCols.length && !questCols.includes('unlock_cluster')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_cluster TEXT');
+    // ── P6: gods (see routes/gods.js)
+    // A quest can be a god's side quest (content/island_quests.json: "god": "<god key>")
+    if (questCols.length && !questCols.includes('god')) db.run('ALTER TABLE island_quests ADD COLUMN god TEXT');
+    db.run(`
+      CREATE TABLE IF NOT EXISTS frame_marks (
+        student_id  INTEGER NOT NULL,
+        frame_key   TEXT NOT NULL,
+        teacher_id  INTEGER,
+        marked_at   TEXT,
+        PRIMARY KEY (student_id, frame_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS pin_gods (
+        pin_id    INTEGER NOT NULL,
+        god_key   TEXT NOT NULL,
+        PRIMARY KEY (pin_id, god_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS god_settings (
+        class_period          TEXT PRIMARY KEY,
+        frame_counts_for_week INTEGER NOT NULL DEFAULT 0,
+        updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
     console.log('✅ Launch-set tables ready');
   } catch (err) {
     console.error('❌ Launch-set tables failed:', err.message);

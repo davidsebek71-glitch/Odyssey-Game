@@ -27,7 +27,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
     await call(null, 'POST', '/auth/student/register', { name, email, password: 'pw-test-1', class_period: 'Test' }); return { name, tok: await login('student', email) }; };
   const U = await fresh('U'), V = await fresh('V');
   let me = await call(A, 'GET', '/island/me');
-  note(me.map_image && me.quests.length === 7, `A sees the 7 sample quests; map present`);
+  note(me.map_image && me.quests.length === 9, `A sees the 9 sample quests; map present`);
   let ume = await call(U.tok, 'GET', '/island/me');
   const shrine = ume.quests.find(q => q.title.includes('Pandora'));
   const lockedNow = ume.quests.filter(q => !q.unlocked).length;

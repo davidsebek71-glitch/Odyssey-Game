@@ -62,8 +62,8 @@ stop_server
 start_server
 
 # ── Which tests ──────────────────────────────────────────────────────────────
-API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api save_pacing_api p5_quizzes_api)
-UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui p1_home_ui p2_crews_ui p3_trouble_ui p4_points_ui p5_quizzes_ui)
+API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api save_pacing_api p5_quizzes_api p6_gods_api)
+UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui p1_home_ui p2_crews_ui p3_trouble_ui p4_points_ui p5_quizzes_ui p6_gods_ui)
 FILES=()
 case "${1:-api}" in
   api) for t in "${API_TESTS[@]}"; do FILES+=("$REPO/tests/api/$t.js"); done ;;

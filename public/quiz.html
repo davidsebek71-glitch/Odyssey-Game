@@ -122,9 +122,13 @@ function renderList() {
   weeks.forEach(w => {
     const quizzes = data.quizzes.filter(q => q.week === w);
     const done = quizzes.filter(q => q.state === 'passed').length;
-    kids.push(el('div', { class: 'card week', 'data-week': w === null ? '' : w },
-      el('h2', { text: w === null ? 'Quizzes' : `Week ${w}` }),
-      el('div', { class: 'muted week-count', style: 'font-size:0.9rem;margin-bottom:4px', text: done === quizzes.length ? `All ${quizzes.length} passed ✓` : `${done} of ${quizzes.length} passed` }),
+    // Optional quizzes on extra reading get their own heading and no "x of y passed" count
+    const extra = w === null && quizzes.every(q => q.extra);
+    kids.push(el('div', { class: 'card week' + (extra ? ' extra' : ''), 'data-week': w === null ? '' : w },
+      el('h2', { text: extra ? 'Extra reading' : w === null ? 'Quizzes' : `Week ${w}` }),
+      el('div', { class: 'muted week-count', style: 'font-size:0.9rem;margin-bottom:4px', text: extra
+        ? 'Optional. These are on extra reading: they earn points like any quiz, and nothing on your island waits on them.'
+        : done === quizzes.length ? `All ${quizzes.length} passed ✓` : `${done} of ${quizzes.length} passed` }),
       ...quizzes.map(quizRow)));
   });
   if (!data.quizzes.length) kids.push(el('div', { class: 'empty', text: 'No quizzes yet.' }));

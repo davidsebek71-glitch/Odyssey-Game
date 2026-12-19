@@ -228,7 +228,13 @@ function renderBattle() {
   main().replaceChildren(el('div', { class: 'card' }, ...kids));
 }
 
-if (BATTLE_ID) loadBattle(); else hub();
+// Launch set (January 2027): evidence cards and the built-in monster battles are switched off
+// for a period whose home is the island. Its students win gods from the row on their island,
+// so this page sends them there. Periods still on the old dashboard see it as before.
+fetch('/api/home', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.ok ? r.json() : null).catch(() => null).then(h => {
+  if (h && h.type === 'student' && h.island_home) { location.replace('/island.html'); return; }
+  if (BATTLE_ID) loadBattle(); else hub();
+});
 </script>
 <script src="/js/home.js"></script>
 </body>

@@ -4,6 +4,7 @@
     "Each quest is matched by quest_key: edit a quest here and redeploy to change it. Removing a quest from this file does NOT delete it; set \"active\": false instead so students' existing pins keep their quest.",
     "unlock_cluster: the key of a reading cluster in content/quizzes.json (week1, week2, week3). The quest opens when every quiz in that cluster is passed.",
     "unlock_myth: the myth_name of the myth portal whose quiz unlocks this quest (Pandora, Phaethon, Orpheus & Eurydice, Echo & Narcissus, Icarus & Daedalus, Eros & Psyche, Constellations). Leave it out to have the quest open from the start.",
+    "god: the key of a god in content/gods.json. The quest is that god's side quest: once the teacher approves a student's piece for it, it counts toward winning that god (launch set P6).",
     "tier: core (required) or optional. pin_type: shrine, creature, landmark, poem, lair, guardian, monster.",
     "min_words / min_lines: the editor shows a live count and blocks Submit until both are met (0 = no minimum).",
     "points: alliance points awarded once, when the teacher approves the pin.",
@@ -117,6 +118,36 @@
       "pin_type": "landmark",
       "test_only": true,
       "sort_order": 70
+    },
+    {
+      "quest_key": "sample_hades_underworld_map",
+      "title": "SAMPLE: A Map of the Underworld",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "hades",
+      "directions": "Hades's side quest. Draw your own map of the Underworld from the descriptions in the extra reading. Photograph it, place it on your island where the way down begins, and write a short guide to what a visitor would find there.",
+      "images": [],
+      "min_words": 20,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "landmark",
+      "test_only": true,
+      "sort_order": 80
+    },
+    {
+      "quest_key": "sample_ares_children",
+      "title": "SAMPLE: The Children of Ares",
+      "age": "Archaic",
+      "tier": "optional",
+      "god": "ares",
+      "directions": "Ares's side quest. Describe the four children of Aphrodite and Ares (Deimos, Phobos, Harmonia and Eros), then argue which of them is the strongest. Place it where Ares would be honored on your island.",
+      "images": [],
+      "min_words": 20,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "shrine",
+      "test_only": true,
+      "sort_order": 90
     }
   ]
 }

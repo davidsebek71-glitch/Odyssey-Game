@@ -56,6 +56,8 @@ calling the Test Period reset, so they can run in any order and more than once.
 | `api/p2_crews_api.js`, `ui/p2_crews_ui.js` | Launch set P2: crews. Start, invite, accept, decline, leave; the limit of four; the teacher's Crews tab (move, new crew, lock) |
 | `api/p3_trouble_api.js`, `ui/p3_trouble_ui.js` | Launch set P3: the founding trouble. Write, submit, return with a note, approve, revise; only approved wording is shown to others |
 | `api/p4_points_api.js`, `ui/p4_points_ui.js` | Launch set P4: points belong to the student. The points helper on an empty database (award, spend, take back, never negative, ledger equals balance), crewmates earning separately, the teacher's points views |
+| `api/p5_quizzes_api.js`, `ui/p5_quizzes_ui.js` | Launch set P5: reading quizzes. Opening a quiz, passing at 80% on one attempt, the grade as the average, the cool-down and the lock, the teacher's clear, reading clusters unlocking a quest, and Hades as optional extra reading |
+| `api/p6_gods_api.js`, `ui/p6_gods_ui.js` | Launch set P6: gods on display. The rule as pure functions (two of a god's ways; Hades and Ares; the loosening setting), frames marked by the teacher, gods ticked on an approved piece, side quests, the row on the island and on the world map, and that gods are personal |
 | `api/save_pacing_api.js` | Database saves: at most one every two seconds under load, quick when quiet, nothing lost, and a final save when the server is stopped (starts and stops a second copy of the server) |
 | `api/rotg_paths_api.js` | Revenge of the Gods: two alliances choosing the same path |
 | `ui/rotg_ui.js`, `ui/rotg_notimer_ui.js` | Revenge of the Gods: two students play through the page; trivia has no timer |

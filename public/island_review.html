@@ -72,6 +72,7 @@
   <button class="btn" id="tab-games" onclick="setTab('games')">Mini games</button>
   <button class="btn" id="tab-crews" onclick="setTab('crews')">Crews</button>
   <button class="btn" id="tab-quizzes" onclick="setTab('quizzes')">Quizzes</button>
+  <button class="btn" id="tab-gods" onclick="setTab('gods')">Gods</button>
 </div>
 <main id="main"></main>
 
@@ -81,6 +82,9 @@ if (!token) location.href = '/index.html';
 const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
 const ICONS = { shrine:'🏛️', creature:'🐉', landmark:'🗿', poem:'📜', lair:'🕳️', guardian:'🛡️', monster:'👹', river:'🌊', mountain:'⛰️', city:'🏘️' };
 let tab = 'queue';
+let GOD_LIST = [];        // the gods, for the tick boxes on a piece waiting for approval
+let godsFrame = null;     // Gods tab: the frame being marked
+let godsStudent = null;   // Gods tab: the student whose pieces are open
 const mapCache = {};
 
 function el(tag, attrs = {}, ...kids) {
@@ -102,7 +106,7 @@ async function api(method, url, body) {
 }
 function setTab(t) {
   tab = t;
-  ['queue', 'responses', 'voyages', 'students', 'games', 'crews', 'quizzes'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
+  ['queue', 'responses', 'voyages', 'students', 'games', 'crews', 'quizzes', 'gods'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', t === x));
   refresh();
 }
 const period = () => document.getElementById('period').value;
@@ -122,6 +126,7 @@ async function refresh() {
     if (tab === 'queue') {
       const q = period() ? '?period=' + encodeURIComponent(period()) : '';
       const [pins, troubles] = await Promise.all([api('GET', '/teacher/island/queue' + q), api('GET', '/teacher/island/troubles' + q)]);
+      GOD_LIST = pins.god_list || [];
       return renderQueue(pins.pins, troubles.troubles || []);
     }
     if (tab === 'games') {
@@ -136,6 +141,10 @@ async function refresh() {
     if (tab === 'quizzes') {
       if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its quizzes.' }));
       return renderQuizzes(await api('GET', '/teacher/quizzes?period=' + encodeURIComponent(period())));
+    }
+    if (tab === 'gods') {
+      if (!period()) return main.replaceChildren(el('div', { class: 'empty', text: 'Choose a period above to see its gods.' }));
+      return renderGods(await api('GET', '/teacher/gods?period=' + encodeURIComponent(period())));
     }
     if (tab === 'responses') return renderResponses((await api('GET', '/teacher/voyage/responses' + (period() ? '?period=' + encodeURIComponent(period()) : ''))).responses);
     if (tab === 'voyages') {
@@ -214,10 +223,23 @@ function renderSubmission(p) {
   });
   const photoBox = p.has_photo ? el('div', { class: 'photo' }, el('span', { class: 'muted', text: 'Loading photo…' })) : null;
   if (photoBox) photo(p.pin_id, photoBox);
+  // Launch set P6: tick the gods written into this piece. A ticked god counts toward winning it.
+  const godBoxes = p.quest_id && GOD_LIST.length ? GOD_LIST.map(g => {
+    const box = el('input', { type: 'checkbox', value: g.key, checked: (p.gods || []).includes(g.key) });
+    return el('label', { style: 'display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;white-space:nowrap' }, box, `${g.emoji} ${g.name}`);
+  }) : null;
+  const sideOf = p.side_quest_of ? GOD_LIST.find(g => g.key === p.side_quest_of) : null;
+  const godTicks = godBoxes ? el('div', { class: 'q god-ticks' },
+    el('strong', { text: 'Gods written into this piece' }),
+    el('span', { class: 'muted', text: ' · tick any that appear; it counts toward winning them' }),
+    sideOf ? el('div', { class: 'muted', style: 'font-size:0.85rem', text: `This is ${sideOf.name}'s side quest. It counts for ${sideOf.name} without a tick.` }) : null,
+    el('div', { style: 'margin-top:6px' }, godBoxes)) : null;
   async function review(action) {
     msg.textContent = ''; card.querySelectorAll('button').forEach(b => b.disabled = true);
     try {
-      const r = await api('POST', `/teacher/island/pins/${p.pin_id}/review`, { action, note: note.value });
+      const body = { action, note: note.value };
+      if (action === 'approve' && godTicks) body.gods = [...godTicks.querySelectorAll('input:checked')].map(b => b.value);
+      const r = await api('POST', `/teacher/island/pins/${p.pin_id}/review`, body);
       card.replaceChildren(el('div', { class: 'sub-head' }, el('span', { class: 'who', text: p.student_name }), el('span', { text: p.title }),
         el('span', { style: `color:${action === 'approve' ? 'var(--green)' : 'var(--red)'}`,
           text: action === 'approve' ? `✓ Published${r.points_awarded ? ` · +${r.points_awarded} points to ${p.student_name}` : ''}` : '↩ Returned to the student' })));
@@ -246,6 +268,7 @@ function renderSubmission(p) {
           el('ol', {}, p.question.options.map((o, i) => el('li', { class: i === p.question.correct_index ? 'right' : '' }, o + (i === p.question.correct_index ? ' ✓' : ''))))) : null),
       el('div', {}, el('div', { class: 'muted', style: 'font-size:0.85rem;margin-bottom:6px', text: 'Where it sits on the island' }), mapBox)),
     p.submit_problem ? el('div', { class: 'warn', text: `Note: ${p.submit_problem}` }) : null,
+    godTicks,
     note,
     el('div', { class: 'actions' },
       el('button', { class: 'btn approve', onclick: () => review('approve') }, '✓ Approve and publish'),
@@ -272,7 +295,7 @@ function resetTestCard() {
     btn.disabled = false;
   } }, 'Reset Test Period');
   return el('div', { class: 'card', style: 'border-color:var(--red)' }, el('h3', { style: 'margin-top:0', text: 'Reset Test Period' }),
-    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, AI helper settings, founding troubles, island points, and quiz attempts and settings. Students, crews and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: 'Removes everything the island features stored for Test Period: pins and photos, visits and responses, voyage tokens and settings, god powers, monsters and battles, terrain, Oracle and Labyrinth attempts and assignments, accommodations, mini games, AI helper settings, founding troubles, island points, quiz attempts and settings, and the frames and gods marked for students. Students, crews and the shared quests, trials and puzzles stay. Other periods are never touched.' }),
     el('div', { class: 'actions', style: 'flex-wrap:wrap;align-items:center' }, box, btn, msg));
 }
 // Launch set P2: crews in a period. Move a student with the menu beside their name.
@@ -333,7 +356,7 @@ function renderQuizzes(d) {
       const quizzes = d.quizzes.filter(q => q.week === w), allOpen = quizzes.every(q => q.open);
       return el('div', { class: 'quiz-week', 'data-week': w === null ? '' : w, style: 'margin-bottom:10px' },
         el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
-          el('strong', { text: w === null ? 'Other' : `Week ${w}` }),
+          el('strong', { text: w !== null ? `Week ${w}` : quizzes.every(q => q.extra) ? 'Extra reading (optional; in no reading cluster)' : 'Other' }),
           w === null ? null : el('button', { class: 'btn week-toggle', style: 'padding:3px 10px', onclick: () => setOpen({ week: w }, !allOpen) }, allOpen ? `Close all of week ${w}` : `Open all of week ${w}`)),
         quizzes.map(q => el('div', { class: 'quiz-toggle', 'data-quiz': q.key, style: 'display:flex;gap:10px;align-items:center;padding:4px 0;flex-wrap:wrap' },
           el('span', { style: 'min-width:170px', text: q.title }),
@@ -398,6 +421,94 @@ function renderQuizzes(d) {
           cols.map(q => cell(s, q)), el('td', { class: 'n quiz-total', text: String(s.quiz_points) }))))),
     cols.length && d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: 'A green grade is final: the student passed, and the points shown were paid. Any other grade is the running average. Click a grade to see the questions missed.' }) : null);
   main.replaceChildren(openCard, coolCard, grades, detail);
+}
+
+// Launch set P6: the gods of a period. Who has won which god and why, the frames you have
+// marked done, the setting that loosens the rule, and a student's pieces to fix a tick.
+const WAY_LABEL = { quiz: 'quiz', frame: 'frame', work: 'side quest or a piece', side_quest: 'side quest', site: 'another piece' };
+function renderGods(d) {
+  const main = document.getElementById('main');
+  const post = async (url, body) => { try { await api('POST', url, body); refresh(); } catch (e) { alert(e.message); refresh(); } };
+  const usual = ['quiz', 'frame', 'work'];
+  const other = d.gods.filter(g => g.ways.join() !== usual.join());
+
+  // ── The rule and the setting ──
+  const rule = el('div', { class: 'card', id: 'gods-rule' },
+    el('h2', { class: 'sec', text: `Period ${d.period} gods` }),
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: `A student wins a god by doing ${d.need} of three for that god: passing its quiz; completing its Comprehension Connection frame (you mark that below); and its side quest, or the god written into a piece you approve (you tick the god when approving). Each student wins gods on their own; nothing is shared with a crew.` }),
+    other.length ? el('p', { class: 'muted', style: 'margin:0 0 8px', text: other.map(g => `${g.name}: ${g.need} of ${g.ways.map(w => WAY_LABEL[w]).join(', ')}.`).join(' ') }) : null,
+    el('div', { class: 'actions', style: 'margin-top:0' },
+      el('strong', { id: 'gods-setting', text: `The weekly frame counts toward every god read that week: ${d.frame_counts_for_week ? 'ON' : 'OFF'}` }),
+      el('button', { class: 'btn', id: 'gods-setting-btn', onclick: () => {
+        if (d.frame_counts_for_week && !confirm('Turn this off? Gods that were lit only because of it will go dim.')) return;
+        post('/teacher/gods/settings', { class_period: d.period, frame_counts_for_week: !d.frame_counts_for_week });
+      } }, d.frame_counts_for_week ? 'Turn off' : 'Turn on')),
+    el('p', { class: 'muted', style: 'margin:8px 0 0;font-size:0.85rem', text: d.frame_counts_for_week
+      ? 'On: one frame from a week counts toward every god read that week.'
+      : 'Off: a frame counts only toward its own god. Turn this on if two of three proves too hard; nothing else has to change.' }));
+
+  // ── Frames: who has done which ──
+  if (!godsFrame || !d.frames.some(f => f.key === godsFrame)) godsFrame = d.frames.length ? d.frames[0].key : null;
+  const frame = d.frames.find(f => f.key === godsFrame);
+  const frameSel = el('select', { id: 'gods-frame', 'aria-label': 'Frame' }, d.frames.map(f => el('option', { value: f.key, text: `${f.title}${f.week ? ` (week ${f.week})` : ''}` })));
+  if (godsFrame) frameSel.value = godsFrame;
+  frameSel.addEventListener('change', () => { godsFrame = frameSel.value; renderGods(d); });
+  const doneCount = frame ? d.students.filter(s => s.frames.includes(frame.key)).length : 0;
+  const frames = el('div', { class: 'card', id: 'gods-frames' },
+    el('h2', { class: 'sec', text: 'Comprehension Connection frames' }),
+    el('p', { class: 'muted', style: 'margin:0 0 10px', text: 'Choose the frame you assigned, then tick each student who completed it. Frames stay outside the game; this only records who has done one.' }),
+    !frame ? el('div', { class: 'muted', text: 'No frames are set up.' }) : [
+      el('div', { class: 'actions', style: 'margin-top:0' }, frameSel,
+        el('span', { class: 'muted', id: 'gods-frame-count', text: `${doneCount} of ${d.students.length} done` }),
+        el('button', { class: 'btn', id: 'gods-frame-all', onclick: () => post('/teacher/gods/frames', { frame_key: frame.key, done: true, class_period: d.period }) }, 'Tick everyone'),
+        el('button', { class: 'btn', id: 'gods-frame-none', onclick: () => { if (confirm(`Clear the ${frame.title} frame for everyone in Period ${d.period}?`)) post('/teacher/gods/frames', { frame_key: frame.key, done: false, class_period: d.period }); } }, 'Clear everyone')),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 14px;margin-top:10px' }, d.students.map(s => {
+        const box = el('input', { type: 'checkbox', checked: s.frames.includes(frame.key) });
+        box.addEventListener('change', () => post('/teacher/gods/frames', { frame_key: frame.key, done: box.checked, student_id: s.student_id }));
+        return el('label', { class: 'frame-student', 'data-student': s.name, style: 'display:flex;gap:8px;align-items:center;padding:4px 0' }, box, s.name);
+      }))]);
+
+  // ── Every student's gods ──
+  const detail = el('div', { id: 'gods-detail' });
+  async function showPieces(s) {
+    godsStudent = s.student_id;
+    try {
+      const r = await api('GET', '/teacher/gods/pins?student_id=' + s.student_id);
+      detail.replaceChildren(el('div', { class: 'card', id: 'gods-pieces' },
+        el('h2', { class: 'sec', text: `${s.name}'s approved pieces` }),
+        !r.pins.length ? el('div', { class: 'muted', text: 'No approved pieces yet.' }) : r.pins.map(pn => {
+          const boxes = r.gods.map(g => {
+            const box = el('input', { type: 'checkbox', value: g.key, checked: pn.gods.includes(g.key) });
+            return el('label', { style: 'display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0;white-space:nowrap' }, box, `${g.emoji} ${g.name}`);
+          });
+          const row = el('div', { class: 'q piece', 'data-pin': pn.pin_id });
+          const side = pn.side_quest_of ? r.gods.find(g => g.key === pn.side_quest_of) : null;
+          row.append(el('strong', { text: pn.title }), el('span', { class: 'muted', text: ` · ${pn.quest_title}` }),
+            side ? el('div', { class: 'muted', style: 'font-size:0.85rem', text: `${side.name}'s side quest: it counts for ${side.name} without a tick.` }) : '',
+            el('div', { style: 'margin-top:6px' }, boxes),
+            el('button', { class: 'btn', style: 'padding:3px 10px;margin-top:6px', onclick: () => post(`/teacher/gods/pins/${pn.pin_id}`, { gods: [...row.querySelectorAll('input:checked')].map(b => b.value) }) }, 'Save gods for this piece'));
+          return row;
+        })));
+    } catch (e) { alert(e.message); }
+  }
+  function cell(s, g) {
+    const x = s.gods[g.key];
+    const tip = `${g.name}: ` + x.ways.map(w => `${WAY_LABEL[w.way]} ${w.done ? '✓' : '○'}`).join(' · ');
+    return el('td', { class: 'n god-cell', 'data-god': g.key, 'data-won': x.won ? '1' : '0', title: tip,
+      style: x.won ? 'color:var(--gold);font-weight:700' : x.done ? '' : 'color:var(--muted)' }, x.won ? '★' : x.done ? `${x.done}/${x.need}` : '·');
+  }
+  const table = el('div', { class: 'card', id: 'gods-table', style: 'overflow-x:auto' },
+    el('h2', { class: 'sec', text: 'Who has won which god' }),
+    !d.students.length ? el('div', { class: 'muted', text: 'No students in this period.' })
+      : el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Student' }), d.gods.map(g => el('th', { title: g.name, style: 'text-align:center', text: g.emoji })), el('th', { text: 'Won' }))),
+        el('tbody', {}, d.students.map(s => el('tr', { class: 'gods-student', 'data-student': s.name },
+          el('td', {}, el('button', { class: 'btn', style: 'padding:2px 8px', title: 'See the approved pieces and the gods ticked on them', onclick: () => showPieces(s) }, s.name),
+            s.crew_name ? el('div', { class: 'muted', style: 'font-size:0.8rem', text: s.crew_name }) : null),
+          d.gods.map(g => cell(s, g)), el('td', { class: 'n gods-won', text: `${s.won_count} of ${d.gods.length}` }))))),
+    d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: '★ won · 1/2 one way done · hover over a cell to see which. Click a name to see that student\'s approved pieces and change the gods ticked on them. Students see their own row on their island and everyone\'s on the world map, with no ranking.' }) : null);
+  main.replaceChildren(rule, frames, table, detail);
+  const open = godsStudent && d.students.find(s => s.student_id === godsStudent);
+  if (open) showPieces(open);
 }
 
 // Launch set P1: which screen each period's students land on after login

@@ -4,6 +4,7 @@
   "Questions were copied from David's Google Forms on 2026-12-18 (see QUIZ_BANK_ARCHAIC in the Claude project). The wording is David's.",
   "settings: every quiz is worth `points`, whatever its length. A single attempt at `pass_percent` or better passes. `cooldown_minutes` is the wait after a first failed attempt (the teacher can change it per period).",
   "quiz: key (never change it once students have taken the quiz), title, week, questions. \"active\": false hides a quiz from students and from clusters.",
+  "\"extra\": true marks an optional quiz on extra reading: give it \"week\": null and leave it out of every cluster. It is listed under Extra reading, is not opened by \"open all of week N\", and is never the student's Next step.",
   "question: id (never change or reuse one), text, kind ('one' = one correct answer; 'many' = several, and the point needs every correct choice and no wrong one), options, correct (copied exactly from options).",
   "To make retakes vary, add more questions to a quiz and set \"draw\": N on that quiz to ask N of them per attempt. Without \"draw\" every question is asked every time.",
   "clusters: a quest in island_quests.json with \"unlock_cluster\": \"<key>\" opens when every active quiz in that cluster is passed."
@@ -1006,9 +1007,9 @@
   {
    "key": "hades",
    "title": "Hades",
-   "week": 3,
-   "active": false,
-   "note": "Not offered: Hades is read with Demeter and the Demeter quiz is the reading check for both (David, December 18, 2026). Kept here in case that changes.",
+   "week": null,
+   "extra": true,
+   "note": "Extra reading (David, December 19, 2026): an optional quiz on the Underworld text (Charon, the Elysian Fields, the Furies, Tantalus and Sisyphus). It pays its points like any quiz and counts toward winning Hades. It is in no reading cluster, so skipping it blocks nothing. The Persephone story is the Demeter reading and the Demeter quiz.",
    "source_form": "Hades Quick Quiz",
    "source_modified": "Jan 31, 2026",
    "questions": [

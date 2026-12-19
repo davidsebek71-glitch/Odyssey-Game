@@ -501,11 +501,13 @@ const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, ru
 const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, query, run });
 // Quizzes (launch set P5) — a quiz for every reading; reading clusters unlock quests. See routes/quizzes.js.
 const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
+// Gods (launch set P6) — thirteen gods, personally won, shown lit or dim. See routes/gods.js.
+const godRoutes = require('./routes/gods')(app, { authenticateToken, query, run, quizzes: quizRoutes });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes });
+const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
-require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes });
+require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes, gods: godRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.
 const terrainRoutes = require('./routes/terrain')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
 monsterRoutes.useTerrain(terrainRoutes);

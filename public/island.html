@@ -136,6 +136,7 @@
 <div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
 <div class="next-step" id="trouble" style="display:none;"></div>
+<div class="next-step" id="gods-row" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
   <section class="card">
@@ -154,6 +155,7 @@
 <div id="fatal" class="err-page" style="display:none;"></div>
 
 <script src="/js/trouble.js"></script>
+<script src="/js/gods.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -251,6 +253,7 @@ async function load() {
   if (mode === 'view') document.getElementById('terrain-link').style.display = 'none';
   document.getElementById('walk-link').href = '/walk.html' + (mode === 'view' ? '?student=' + island.owner.student_id : '');
   renderTrouble();
+  renderGods();
   renderAll();
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
 }
@@ -329,6 +332,16 @@ async function pulse() {
   if (p.quiz && island.quiz && p.quiz.ready_count > island.quiz.ready_count) {
     news.push(island.quiz.ready_count === 0 && p.quiz.ready_count === 1 ? `The ${p.quiz.ready_title} quiz is open. Open Quizzes to take it.` : 'There are new quizzes to take. Open Quizzes.');
   }
+  // A god won while this page was up (a quiz passed in another tab, a frame the teacher marked, an approved piece)
+  if (Array.isArray(p.gods_won) && island.gods) {
+    const before = new Set(island.gods.gods.filter(g => g.won).map(g => g.key));
+    const changed = p.gods_won.length !== before.size || p.gods_won.some(k => !before.has(k));
+    if (changed) {
+      try { island.gods = await api('GET', '/gods/display'); renderGods(); } catch (e) { /* the row catches up on the next check */ }
+      const fresh = island.gods.gods.filter(g => g.won && !before.has(g.key)).map(g => g.name);
+      if (fresh.length) news.push(`You won ${fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1]}. Look at your row of gods.`);
+    }
+  }
   island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
   // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
   if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
@@ -348,6 +361,16 @@ function renderTrouble() {
   troubleShown = document.getElementById('trouble').style.display !== 'none';
 }
 let troubleShown = false;
+
+// ── The row of gods (launch set P6): thirteen gods, lit when won. The owner (and the teacher)
+//    can choose a god to see what it still needs; everyone else just sees lit or dim. ──
+function renderGods() {
+  const box = document.getElementById('gods-row');
+  const show = island.gods && (mode === 'view' || ISLAND_HOME);
+  GodsRow.render(box, { el, data: show ? island.gods : null, own: mode === 'own', ownerName: island.owner ? island.owner.name : null });
+  godsShown = box.style.display !== 'none';
+}
+let godsShown = false;
 
 function pins() { return island.pins || []; }
 function pinById(id) { return pins().find(p => p.pin_id === id); }
@@ -406,6 +429,7 @@ function renderHome() {
   }
   // The founding trouble sits at the top of the island, out of the way while a piece is open
   document.getElementById('trouble').style.display = (troubleShown && !current) ? '' : 'none';
+  document.getElementById('gods-row').style.display = (godsShown && !current) ? '' : 'none';
   const tools = document.getElementById('map-tools');
   if (mode === 'own' && island.map_image) {
     tools.replaceChildren(mapPicker('Replace my map', 'btn small'),

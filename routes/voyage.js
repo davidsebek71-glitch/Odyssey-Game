@@ -23,7 +23,7 @@ const SETTING_KEYS = ['tokens_per_publish', 'visit_cap', 'visitor_points', 'auth
 const MAX_RESPONSE = 3000;
 
 module.exports = function registerVoyageRoutes(app, deps) {
-  const { authenticateToken, query, run, island, monsters, points } = deps;
+  const { authenticateToken, query, run, island, monsters, points, gods } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const { getPin, getStudent, getQuestion, pinOut } = island;
 
@@ -94,10 +94,23 @@ module.exports = function registerVoyageRoutes(app, deps) {
           })
         };
       });
+      // Students in no crew yet still have an island and a row of gods (launch set P6)
+      const unassigned = query(
+        `SELECT s.student_id, s.name, CASE WHEN s.map_image IS NOT NULL AND s.map_image != '' THEN 1 ELSE 0 END AS has_map
+         FROM students s LEFT JOIN alliances a ON a.alliance_id = s.alliance_id AND (a.is_disbanded = 0 OR a.is_disbanded IS NULL)
+         WHERE s.class_period = ? AND (s.is_ghost = 0 OR s.is_ghost IS NULL) AND a.alliance_id IS NULL ORDER BY s.name`, [period])
+        .map(m => ({ student_id: m.student_id, name: m.name, has_map: !!m.has_map, is_me: !!(me && me.student_id === m.student_id) }));
+      // The gods each student has won, for the row shown beside every name. No ranking.
+      if (gods) {
+        const everyone = out.flatMap(a => a.members).concat(unassigned);
+        const won = gods.wonBy(everyone.map(m => m.student_id), period);
+        everyone.forEach(m => { m.gods_won = won[m.student_id] || []; });
+      }
       const open = me ? openVisitFor(me.student_id) : null;
       res.json({
         period, mode: s.mode, visit_cap: s.visit_cap, min_response_words: s.min_response_words,
-        my_alliance_id: me ? me.alliance_id : null,
+        gods: gods ? gods.list() : [], unassigned,
+        my_alliance_id: me ? me.alliance_id : null, my_student_id: me ? me.student_id : null,
         tokens: me ? voyage.getBalance(me.alliance_id) : null,
         harbor_blocked_by: me && monsters ? monsters.harborBlockedBy(me.alliance_id) : null,
         visits_used: me ? visitsThisVoyage(me.student_id, s.window_id) : null,

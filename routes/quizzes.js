@@ -15,6 +15,8 @@
 //     once, through routes/points.js.
 //   * A reading cluster (week 1, week 2 …) is passed when every active quiz in
 //     it is passed. Island quests can wait on a cluster ("unlock_cluster").
+//   * A quiz marked "extra" is optional reading (Hades): in no cluster, opened
+//     one at a time, and never the student's next step.
 //
 // Tables: quiz_attempts, quiz_passes, quiz_clears, quiz_open, quiz_settings.
 // ============================================================================
@@ -55,7 +57,7 @@ function loadQuizContent(file) {
     }
     if (!questions.length) { console.warn('quiz skipped (no usable questions):', q.key); continue; }
     const draw = Number.isInteger(q.draw) && q.draw > 0 && q.draw < questions.length ? q.draw : questions.length;
-    const quiz = { key: q.key, title: q.title, week: Number.isInteger(q.week) ? q.week : null, questions, draw };
+    const quiz = { key: q.key, title: q.title, week: Number.isInteger(q.week) ? q.week : null, extra: q.extra === true, questions, draw };
     out.quizzes.push(quiz); out.byKey[q.key] = quiz;
   }
   for (const c of (data.clusters || [])) {
@@ -124,7 +126,7 @@ module.exports = function registerQuizRoutes(app, deps) {
     }
     const pass = rec.passes[quiz.key];
     return {
-      key: quiz.key, title: quiz.title, week: quiz.week, question_count: quiz.draw, points: QUIZ_POINTS,
+      key: quiz.key, title: quiz.title, week: quiz.week, extra: quiz.extra, question_count: quiz.draw, points: QUIZ_POINTS,
       state, open: !!isOpen, retry_at: state === 'cooldown' ? lock.retry_at : null,
       attempts: attempts.length, scores: attempts.map(a => round1(rules.percentOf(a.correct, a.total))),
       average_percent: round1(rules.averagePercent(attempts)),
@@ -258,7 +260,7 @@ module.exports = function registerQuizRoutes(app, deps) {
       res.json({
         period, cooldown_minutes: cooldown, default_cooldown_minutes: content.settings.cooldown_minutes, max_cooldown_minutes: MAX_COOLDOWN_MINUTES,
         pass_percent: PASS_PERCENT, quiz_points: QUIZ_POINTS,
-        quizzes: content.quizzes.map(q => ({ key: q.key, title: q.title, week: q.week, question_count: q.draw, open: open.has(q.key) })),
+        quizzes: content.quizzes.map(q => ({ key: q.key, title: q.title, week: q.week, extra: q.extra, question_count: q.draw, open: open.has(q.key) })),
         students: students.map(s => {
           const rec = record(s.student_id), results = {};
           let earned = 0;
@@ -356,9 +358,10 @@ module.exports = function registerQuizRoutes(app, deps) {
     const remaining = c.quizzes.filter(k => !passed.has(k)).map(k => content.byKey[k].title);
     return { known: true, passed: remaining.length === 0, remaining };
   }
-  // For the "Next" line: the quizzes this student can take right now
+  // For the "Next" line: the quizzes this student can take right now. An optional
+  // quiz on extra reading is never the next step; it waits on the Quizzes page.
   function quizState(me) {
-    const ready = mine(me).quizzes.filter(q => q.state === 'ready' || q.state === 'in_progress');
+    const ready = mine(me).quizzes.filter(q => !q.extra && (q.state === 'ready' || q.state === 'in_progress'));
     return { ready_count: ready.length, ready_title: ready.length ? ready[0].title : null };
   }
   // Test Period reset (called from routes/island.js). The cool-down setting and what is open go back to the defaults.

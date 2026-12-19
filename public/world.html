@@ -42,6 +42,13 @@
   .member .who { font-weight: 700; flex: 1; min-width: 140px; }
   .muted { color: var(--muted); }
   .empty { text-align: center; padding: 50px; color: var(--muted); }
+  #pantheon { margin-top: 0; }
+  .crew-gods { margin-top: 14px; }
+  .crew-gods:first-of-type { margin-top: 0; }
+  .crew-gods h3 { margin: 0 0 4px; font-size: 0.85rem; color: var(--violet); text-transform: uppercase; letter-spacing: 0.06em; }
+  .god-line { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap; }
+  .god-line .who { min-width: 150px; font-weight: 600; }
+  .god-line.me .who { color: var(--gold); }
 </style>
 </head>
 <body>
@@ -53,7 +60,9 @@
 <div class="status" id="status"></div>
 <div class="sea" id="sea" role="list" aria-label="Crew islands"><div class="empty">Loading…</div></div>
 <div class="detail" id="detail" aria-live="polite"></div>
+<div class="detail" id="pantheon"></div>
 
+<script src="/js/gods.js"></script>
 <script>
 const token = localStorage.getItem('token');
 if (!token) location.href = '/index.html';
@@ -89,6 +98,7 @@ async function load() {
   }
   document.getElementById('title').textContent = `World Map · Period ${world.period}`;
   render();
+  renderPantheon();
 }
 
 function render() {
@@ -139,6 +149,24 @@ function render() {
         a.is_mine ? 'Open island' : w.mode === 'voyage' || teacherPeriod ? 'Sail to this island →' : 'Closed until the voyage') : null))));
   if (!a.is_mine && w.mode !== 'voyage' && !teacherPeriod) detail.querySelectorAll('a.btn').forEach(x => { x.removeAttribute('href'); x.setAttribute('aria-disabled', 'true'); x.style.opacity = '0.5'; });
   detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── The gods of the period (launch set P6): every student's row of thirteen gods, lit when
+//    won. Grouped by crew, names in ABC order. It is a display case, not a ranking. ──
+function renderPantheon() {
+  const box = document.getElementById('pantheon'), w = world;
+  if (!w.gods || !w.gods.length) { box.replaceChildren(); return; }
+  const line = m => el('div', { class: 'god-line' + (m.student_id === w.my_student_id ? ' me' : ''), 'data-student': m.name },
+    el('span', { class: 'who', text: m.name }),
+    GodsRow.coins(el, w.gods.map(g => Object.assign({}, g, { won: (m.gods_won || []).includes(g.key) })), { size: 'small' }));
+  const groups = w.alliances.filter(a => a.members.length).map(a => el('div', { class: 'crew-gods', 'data-crew': a.alliance_name },
+    el('h3', { text: a.alliance_name }), a.members.map(line)));
+  if ((w.unassigned || []).length) groups.push(el('div', { class: 'crew-gods', 'data-crew': '' }, el('h3', { text: 'Not in a crew yet' }), w.unassigned.map(line)));
+  if (!groups.length) { box.replaceChildren(); return; }
+  box.replaceChildren(el('div', { class: 'card', id: 'pantheon-card' },
+    el('h2', { text: 'The gods of this period' }),
+    el('p', { class: 'muted', style: 'margin:0 0 12px', text: `A god lights up when a student wins it. There are ${w.gods.length} to win.` }),
+    groups));
 }
 
 load();

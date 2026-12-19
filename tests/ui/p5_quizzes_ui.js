@@ -54,7 +54,7 @@ const key = {}; loadQuizContent(ENV.REPO + '/content/quizzes.json').quizzes.forE
   await t.waitForFunction(() => /Choose a period/.test(document.getElementById('main').textContent));
   check(true, 'the Quizzes tab asks for a period first');
   await t.selectOption('#period', 'Test'); await t.waitForSelector('#quiz-open');
-  check((await t.locator('.quiz-toggle').count()) === 11 && (await t.locator('.quiz-toggle .quiz-state').allTextContents()).every(x => x === 'Closed'), 'the teacher sees 11 quizzes, all closed');
+  check((await t.locator('.quiz-toggle').count()) === 12 && (await t.locator('.quiz-toggle .quiz-state').allTextContents()).every(x => x === 'Closed') && /Extra reading/.test(await t.locator('.quiz-week[data-week=""]').textContent()), 'the teacher sees 12 quizzes, all closed, with Hades under Extra reading');
   check(/Open a quiz above/.test(await t.textContent('#quiz-grades')), 'no grade columns until a quiz is open');
   await t.locator('.quiz-toggle[data-quiz="zeus"] button').click();
   await t.waitForFunction(() => (document.querySelector('.quiz-toggle[data-quiz="zeus"] .quiz-state') || {}).textContent === 'Open');   // the tab redraws after the change
@@ -72,7 +72,8 @@ const key = {}; loadQuizContent(ENV.REPO + '/content/quizzes.json').quizzes.forE
   check((await row(a, 'zeus').getAttribute('data-state')) === 'ready' && await row(a, 'zeus').getByRole('button', { name: 'Start' }).isVisible(), 'Zeus is open, with a Start button');
   check((await row(a, 'hera').getAttribute('data-state')) === 'closed' && (await row(a, 'hera').locator('button').count()) === 0 && /Not open yet/.test(await row(a, 'hera').textContent()), 'Hera is not open yet and cannot be started');
   check(/80% or better on one attempt/.test(await a.textContent('#rules')) && /average of all your attempts/.test(await a.textContent('#rules')), 'the rules are stated at the top');
-  check((await a.locator('.card.week').count()) === 3 && /0 of 4 passed/.test(await a.locator('.card.week[data-week="1"] .week-count').textContent()), 'quizzes are grouped by week, with a count');
+  check((await a.locator('.card.week').count()) === 4 && /0 of 4 passed/.test(await a.locator('.card.week[data-week="1"] .week-count').textContent()), 'quizzes are grouped by week, with a count');
+  check((await a.locator('.card.week.extra h2').textContent()) === 'Extra reading' && /Optional/.test(await a.locator('.card.week.extra .week-count').textContent()) && (await a.locator('.card.week.extra .quiz-row[data-quiz="hades"]').count()) === 1, 'Hades is listed last, under Extra reading, as optional');
   await a.screenshot({ path: `${SC}/3-list.png`, fullPage: true });
 
   // ── First attempt: 2 of 5
