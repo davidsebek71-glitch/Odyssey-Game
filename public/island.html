@@ -679,6 +679,8 @@ function renderPinPanel(panel) {
   }
   if (q && editable(p)) {
     kids.push(el('div', { class: 'directions', text: q.directions || '' }));
+    if (q.links && q.links.length) kids.push(el('ul', { class: 'quest-links', style: 'margin:8px 0;padding-left:20px;line-height:1.6' },
+      q.links.map(l => el('li', {}, el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.label })))));
     if (q.images && q.images.length) kids.push(el('div', { class: 'ref-images' }, q.images.map(src => el('img', { src, alt: 'Reference picture for this quest' }))));
   }
 

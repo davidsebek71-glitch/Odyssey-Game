@@ -67,15 +67,19 @@ module.exports = function registerIslandRoutes(app, deps) {
       // "god": this quest is that god's side quest (launch set P6, content/gods.json)
       const godKey = typeof q.god === 'string' && q.god ? q.god : null;
       if (godKey && gods && !gods.content.byKey[godKey]) console.warn(`island quest ${q.quest_key}: "god": "${godKey}" is not a god in content/gods.json`);
+      // "links": sources shown under the directions. Only http(s) addresses are kept.
+      const links = JSON.stringify((Array.isArray(q.links) ? q.links : [])
+        .filter(l => l && typeof l.label === 'string' && l.label.trim() && typeof l.url === 'string' && /^https?:\/\//i.test(l.url))
+        .map(l => ({ label: l.label.trim().slice(0, 120), url: l.url })));
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.unlock_cluster || null, godKey, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, unlock_cluster, god, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.unlock_cluster || null, godKey, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
       }
       n++;
     }
@@ -96,7 +100,8 @@ module.exports = function registerIslandRoutes(app, deps) {
   }
   // Why this quest is still locked for this student (null when it is open).
   // A quest can wait on a reading cluster (launch set P5: every quiz in the
-  // cluster passed), on a myth portal's quiz (the older nature-myth quizzes), or both.
+  // cluster passed), on one quiz (unlock_quiz), on a myth portal's quiz (the
+  // older nature-myth quizzes), or any mix of them.
   function questLockReason(quest, studentId) {
     if (quest.unlock_cluster) {
       const c = quizzes ? quizzes.clusterStatus(studentId, quest.unlock_cluster) : { known: false, passed: false, remaining: [] };
@@ -105,6 +110,11 @@ module.exports = function registerIslandRoutes(app, deps) {
         return c.remaining.length === 1 ? `Pass the ${c.remaining[0]} quiz to unlock this quest.`
           : `Pass these quizzes to unlock this quest: ${c.remaining.join(', ')}.`;
       }
+    }
+    // One quiz (a god's side quest opens when that god's quiz is passed)
+    if (quest.unlock_quiz) {
+      const z = quizzes ? quizzes.quizStatus(studentId, quest.unlock_quiz) : { known: false, passed: false };
+      if (!z.passed) return z.known ? `Pass the ${z.title} quiz to unlock this quest.` : 'This quest is not open yet.';
     }
     if (quest.unlock_myth) {
       const passed = query(
@@ -281,7 +291,8 @@ module.exports = function registerIslandRoutes(app, deps) {
         return {
           quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
           images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
-          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null, god: q.god || null,
+          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null, unlock_quiz: q.unlock_quiz || null, god: q.god || null,
+          links: JSON.parse(q.links || '[]'),
           unlocked, lock_reason: lockReason,
           pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
         };

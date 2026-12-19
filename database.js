@@ -1151,6 +1151,9 @@ function ensureLaunchSetTables() {
     // ── P6: gods (see routes/gods.js)
     // A quest can be a god's side quest (content/island_quests.json: "god": "<god key>")
     if (questCols.length && !questCols.includes('god')) db.run('ALTER TABLE island_quests ADD COLUMN god TEXT');
+    // A quest can wait on one quiz ("unlock_quiz": a quiz key) and can list links to its sources ("links": [{ label, url }])
+    if (questCols.length && !questCols.includes('unlock_quiz')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_quiz TEXT');
+    if (questCols.length && !questCols.includes('links')) db.run("ALTER TABLE island_quests ADD COLUMN links TEXT DEFAULT '[]'");
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

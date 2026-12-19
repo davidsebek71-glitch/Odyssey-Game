@@ -358,6 +358,13 @@ module.exports = function registerQuizRoutes(app, deps) {
     const remaining = c.quizzes.filter(k => !passed.has(k)).map(k => content.byKey[k].title);
     return { known: true, passed: remaining.length === 0, remaining };
   }
+  // Is this one quiz passed? An unknown quiz is never passed, so a typo in a quest's
+  // unlock_quiz keeps the quest locked instead of open.
+  function quizStatus(studentId, quizKey) {
+    const quiz = content.byKey[quizKey];
+    if (!quiz) return { known: false, passed: false, title: null };
+    return { known: true, title: quiz.title, passed: query('SELECT 1 FROM quiz_passes WHERE student_id = ? AND quiz_key = ?', [studentId, quizKey]).length > 0 };
+  }
   // For the "Next" line: the quizzes this student can take right now. An optional
   // quiz on extra reading is never the next step; it waits on the Quizzes page.
   function quizState(me) {
@@ -376,6 +383,6 @@ module.exports = function registerQuizRoutes(app, deps) {
     return n;
   }
 
-  return { clusterStatus, quizState, resetPeriod, content };
+  return { clusterStatus, quizStatus, quizState, resetPeriod, content };
 };
 module.exports.loadQuizContent = loadQuizContent;

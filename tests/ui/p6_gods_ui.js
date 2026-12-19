@@ -50,7 +50,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
     && /Pass the Zeus quiz/.test(await a.locator('#god-detail .god-ways li.done').textContent()), `choosing Zeus: "${(await a.textContent('#god-detail strong')).trim()}" with the quiz ticked`);
   await a.screenshot({ path: `${SC}/1-island-zeus-one-of-two.png` });
   await a.locator('#gods-row .god-coin[data-god="ares"]').click();
-  check(/Ares: do 2 of these/.test(await a.textContent('#god-detail')) && /side quest "SAMPLE: The Children of Ares"/.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li').count()) === 2, 'choosing Ares names his side quest and another piece');
+  check(/Ares: do 2 of these/.test(await a.textContent('#god-detail')) && /side quest "Ares: The Children of Aphrodite and Ares"/.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li').count()) === 2, 'choosing Ares names his side quest and another piece');
 
   // ── Teacher: the Gods tab; mark the Zeus frame for A
   const t = await open(T, 'teacher', '/island_review.html');
@@ -97,13 +97,22 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   await c.screenshot({ path: `${SC}/5-world.png`, fullPage: true });
 
   // ── Approving a piece: tick the gods written into it
-  const quest = (await call(A, 'GET', '/island/me')).quests.find(q => q.god === 'ares');
+  // (Zeus's side quest: it opened for A when A passed the Zeus quiz)
+  const meA = await call(A, 'GET', '/island/me');
+  const quest = meA.quests.find(q => q.god === 'zeus'), aresQuest = meA.quests.find(q => q.god === 'ares');
+  check(quest.unlocked && quest.tier === 'optional' && quest.points === 15 && !aresQuest.unlocked && /Pass the Aphrodite quiz/.test(aresQuest.lock_reason), "Zeus's side quest is open for A (15 points); Ares's waits on the Aphrodite quiz");
   const pin = (await call(A, 'POST', '/island/pins', { quest_id: quest.quest_id, x_pct: 30, y_pct: 40 })).pin;
-  await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'The Children of Ares', body: words(30) });
+  const draft = await open(A, 'student', '/island.html?pin=' + pin.pin_id);
+  await draft.waitForSelector('.quest-links a');
+  check(/find three other stories about Zeus/.test(await draft.textContent('.directions')) && (await draft.locator('.quest-links a').count()) === 2 && (await draft.locator('.quest-links a').evaluateAll(as => as.every(x => /^https:/.test(x.href) && x.target === '_blank'))),
+    "the side quest shows David's directions and its two source links");
+  await draft.screenshot({ path: `${SC}/5b-side-quest.png`, fullPage: true });
+  await draft.close(); pages.splice(pages.indexOf(draft), 1);
+  await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'Three Zeus Stories', body: words(30) });
   await call(A, 'PUT', `/island/pins/${pin.pin_id}/question`, { prompt: 'Who is it about?', options: ['A god', 'A goat'], correct_index: 0 });
   await call(A, 'POST', `/island/pins/${pin.pin_id}/submit`);
   await t.click('#tab-queue'); await t.waitForSelector('.god-ticks');
-  check((await t.locator('.god-ticks input[type=checkbox]').count()) === 13 && /This is Ares's side quest\. It counts for Ares without a tick\./.test(await t.textContent('.god-ticks')), 'a piece waiting for approval has 13 gods to tick, and says it is Ares\'s side quest');
+  check((await t.locator('.god-ticks input[type=checkbox]').count()) === 13 && /This is Zeus's side quest\. It counts for Zeus without a tick\./.test(await t.textContent('.god-ticks')), 'a piece waiting for approval has 13 gods to tick, and says it is Zeus\'s side quest');
   await t.locator('.god-ticks input[value="athena"]').check();
   await t.screenshot({ path: `${SC}/6-approve-with-gods.png`, fullPage: true });
   await t.getByRole('button', { name: /Approve and publish/ }).click();
@@ -113,7 +122,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
 
   // ── Back on the Gods tab: mark a frame for everyone, open a student's pieces, turn the setting on
   await t.click('#tab-gods'); await t.waitForSelector('#gods-table .gods-student');
-  check((await cellT('athena').textContent()) === '1/2' && (await cellT('ares').textContent()) === '1/2', "A's Athena and Ares are each at 1/2 after the approval");
+  check((await cellT('athena').textContent()) === '1/2' && (await cellT('zeus').textContent()) === '★' && /side quest or a piece ✓/.test(await cellT('zeus').getAttribute('title')), "after the approval A's Athena is at 1/2, and Zeus shows the side quest done");
   await t.selectOption('#gods-frame', 'athena');
   await t.waitForFunction(() => /^0 of/.test(document.getElementById('gods-frame-count').textContent));
   await t.click('#gods-frame-all');
@@ -121,7 +130,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   check((await t.inputValue('#gods-frame')) === 'athena' && /^(\d+) of \1 done$/.test(await t.textContent('#gods-frame-count')) && (await t.locator('.gods-student[data-student="Student B"] .god-cell[data-god="athena"]').textContent()) === '1/2',
     '"Tick everyone" marks the Athena frame for the period: A (frame + piece) wins Athena, B is at 1/2');
   await t.locator('.gods-student[data-student="Student A"] button').click(); await t.waitForSelector('#gods-pieces .piece');
-  check(/The Children of Ares/.test(await t.textContent('#gods-pieces')) && await t.locator('#gods-pieces .piece input[value="athena"]').isChecked() && !(await t.locator('#gods-pieces .piece input[value="zeus"]').isChecked()), "clicking A's name lists the approved piece with Athena ticked");
+  check(/Three Zeus Stories/.test(await t.textContent('#gods-pieces')) && await t.locator('#gods-pieces .piece input[value="athena"]').isChecked() && !(await t.locator('#gods-pieces .piece input[value="zeus"]').isChecked()), "clicking A's name lists the approved piece with Athena ticked");
   await t.click('#gods-setting-btn');
   await t.waitForFunction(() => /ON$/.test((document.getElementById('gods-setting') || {}).textContent || ''));
   check((await call(T, 'GET', '/teacher/gods?period=Test')).frame_counts_for_week === true && (await cellT('hera').textContent()) === '1/2', 'the setting turns on: the week 1 frames now count toward Hera too (1/2)');
