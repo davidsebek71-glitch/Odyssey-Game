@@ -7,7 +7,7 @@
 //       opts   { size: 'small' | undefined, onPick: fn(god) | undefined, picked: key | undefined }
 //   GodsRow.render(box, { el, data, own, ownerName })   the card on an island
 //       data   what /api/island/me or /api/island/view gives as "gods":
-//              { total, won_count, gods: [{ ..., won, done, need, ways: [{ done, text }] }] }
+//              { total, won_count, gods: [{ ..., won, done, need, ways: [{ done, required, text }] }] }
 //              (ways are present for the owner and the teacher only)
 // ============================================================================
 (function () {
@@ -67,12 +67,18 @@
           text: o.own ? 'Choose a god to see how to win it.' : 'Choose a god to see what this student has done toward it.' }));
       } else {
         var left = Math.max(0, g.need - g.done);
+        // "required" marks a way that must be one of the ones done (the quiz, since December 19, 2026)
+        var hasReq = g.ways.some(function (w) { return w.required; });
+        var reqOpen = g.ways.some(function (w) { return w.required && !w.done; });
+        var soFar = !g.done ? 'None done yet.'
+          : left > 0 ? 'You have done ' + g.done + '; ' + left + ' to go.'
+          : 'You have done ' + g.done + ', but the required one is still to do.';
         var head = g.won ? g.name + ' is won.'
-          : o.own ? g.name + ': do ' + g.need + ' of these to win ' + g.name + '. ' + (g.done ? 'You have done ' + g.done + '; ' + left + ' to go.' : 'None done yet.')
-          : g.name + ': ' + g.done + ' of ' + g.need + ' needed.';
+          : o.own ? g.name + ': do ' + g.need + ' of these to win ' + g.name + (hasReq ? '. The one marked required must be one of them. ' : '. ') + soFar
+          : g.name + ': ' + g.done + ' of ' + g.need + ' needed' + (reqOpen ? ', and the required one is not done.' : '.');
         wrap.append(el('div', { id: 'god-detail', 'data-god': g.key, style: 'margin-top:10px' },
           el('strong', { text: head }),
-          el('ul', { class: 'god-ways' }, g.ways.map(function (w) { return el('li', { class: w.done ? 'done' : '', text: w.text }); }))));
+          el('ul', { class: 'god-ways' }, g.ways.map(function (w) { return el('li', { class: w.done ? 'done' : '', 'data-required': w.required ? '1' : '0', text: w.text + (w.required ? ' (required)' : '') }); }))));
       }
     }
     box.style.display = ''; box.replaceChildren(wrap);

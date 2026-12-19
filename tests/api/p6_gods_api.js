@@ -1,9 +1,10 @@
 // Launch set P6 API test: gods on display.
-//   Thirteen gods, Prometheus among them. A student wins a god personally by doing
-//   two of that god's ways (content/gods.json): its quiz, its Comprehension Connection
-//   frame (marked by the teacher), and its side quest or an appearance in an approved
-//   piece. Hades: his optional quiz and his side quest. Ares: his side quest and
-//   another piece. The row is shown on the island and on the world map.
+//   Thirteen gods, Prometheus among them. A student wins a god personally by passing
+//   its quiz and doing one other of that god's ways (content/gods.json): its
+//   Comprehension Connection frame (marked by the teacher), or its side quest or an
+//   appearance in an approved piece. The quiz is required (December 19, 2026).
+//   Hades and Ares: the god's optional quiz and his side quest. The row is shown on
+//   the island and on the world map.
 const ENV = require('../lib/env');
 const fs = require('fs');
 const rules = require(ENV.REPO + '/lib/god_rules');
@@ -39,23 +40,28 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   console.log('== the gods file');
   const warnings = [];
   const content = rules.readGodContent(JSON.parse(fs.readFileSync(ENV.REPO + '/content/gods.json', 'utf8')), new Set(Object.keys(quizContent.byKey)), m => warnings.push(m));
-  note(content.gods.length === 13 && content.byKey.prometheus && content.need === 2 && warnings.length === 0, `13 gods with Prometheus; two ways win a god; the file reads without warnings (${warnings.join(' | ') || 'none'})`);
+  note(content.gods.length === 13 && content.byKey.prometheus && content.need === 2 && content.must.join() === 'quiz' && warnings.length === 0, `13 gods with Prometheus; two ways win a god and the quiz must be one; the file reads without warnings (${warnings.join(' | ') || 'none'})`);
   note(content.gods.filter(g => g.ways.join() === 'quiz,frame,work').length === 11, 'eleven gods offer the quiz, the frame, and the side quest or a piece');
   note(content.byKey.apollo.quiz === 'apollo_and_artemis' && content.byKey.artemis.quiz === 'apollo_and_artemis' && content.byKey.apollo.frame === content.byKey.artemis.frame, 'Apollo and Artemis share one quiz and one frame');
   note(content.byKey.hades.ways.join() === 'quiz,side_quest' && content.byKey.hades.quiz === 'hades' && content.byKey.hades.frame === null, 'Hades: his own quiz and his side quest; no frame');
-  note(content.byKey.ares.ways.join() === 'side_quest,site' && content.byKey.ares.quiz === null, 'Ares: his side quest and another piece; no quiz');
+  note(content.byKey.ares.ways.join() === 'quiz,side_quest' && content.byKey.ares.quiz === 'ares' && content.byKey.ares.frame === null, 'Ares: his own quiz and his side quest; no frame');
+  note(content.gods.every(g => g.ways.includes('quiz') && rules.mustFor(g, content.must).join() === 'quiz'), 'every god offers a quiz, so the quiz is required for every god');
   note(!content.gods.some(g => g.quiz === 'nine_muses') && content.frames.length === 10, 'the Nine Muses quiz counts toward no god; ten frames');
 
   console.log('== rules (pure functions)');
   const ev = o => ({ quizzes: new Set(o.quizzes || []), frames: new Set(o.frames || []), sideQuests: new Set(o.sideQuests || []), sites: new Set(o.sites || []) });
   const frameWeeks = {}; content.frames.forEach(f => { frameWeeks[f.key] = f.week; });
-  const st = (k, e, more) => rules.godStatus(content.byKey[k], ev(e), Object.assign({ need: content.need, frameWeeks }, more));
+  const st = (k, e, more) => rules.godStatus(content.byKey[k], ev(e), Object.assign({ need: content.need, must: content.must, frameWeeks }, more));
   note(!st('zeus', {}).won && !st('zeus', { quizzes: ['zeus'] }).won && st('zeus', { quizzes: ['zeus'] }).done === 1, 'the quiz alone is one of two: not won');
-  note(st('zeus', { quizzes: ['zeus'], frames: ['zeus'] }).won && st('zeus', { quizzes: ['zeus'], sites: ['zeus'] }).won && st('zeus', { frames: ['zeus'], sideQuests: ['zeus'] }).won, 'any two of quiz, frame and work win the god');
+  note(st('zeus', { quizzes: ['zeus'], frames: ['zeus'] }).won && st('zeus', { quizzes: ['zeus'], sites: ['zeus'] }).won && st('zeus', { quizzes: ['zeus'], sideQuests: ['zeus'] }).won, 'the quiz plus the frame, a piece, or the side quest wins the god');
+  const noQuiz = st('zeus', { frames: ['zeus'], sideQuests: ['zeus'] });
+  note(!noQuiz.won && noQuiz.done === 2 && noQuiz.need === 2 && noQuiz.ways[0].required && !noQuiz.ways[1].required && !st('zeus', { frames: ['zeus'], sideQuests: ['zeus'], sites: ['zeus'] }).won, 'the frame and the side quest without the quiz do not win the god: the quiz is required');
+  note(rules.godStatus(content.byKey.zeus, ev({ frames: ['zeus'], sideQuests: ['zeus'] }), { need: 2, frameWeeks }).won, 'with no "must" in the file the old rule (any two) still holds');
+  note(rules.godStatus({ key: 'x', ways: ['side_quest', 'site'] }, ev({ sideQuests: ['x'], sites: ['x'] }), { need: 2, must: ['quiz'] }).won && rules.readGodContent({ rule: { need: 2, must: ['quiz', 'fly'] }, gods: [] }, null, () => {}).must.join() === 'quiz', 'a god that offers no quiz is not held to it; an unknown must-way is left out');
   note(st('zeus', { sideQuests: ['zeus'], sites: ['zeus'] }).done === 1, 'a side quest and a piece together are still one way (work) for an Olympian');
   note(!st('zeus', { quizzes: ['hera', 'nine_muses'], frames: ['hera'], sites: ['hera'] }).won, "another god's work, and the Nine Muses quiz, count for nothing toward Zeus");
   note(st('apollo', { quizzes: ['apollo_and_artemis'], frames: ['apollo_and_artemis'] }).won && st('artemis', { quizzes: ['apollo_and_artemis'], frames: ['apollo_and_artemis'] }).won, 'the shared quiz and frame win both Apollo and Artemis');
-  note(!st('ares', { sideQuests: ['ares'] }).won && !st('ares', { sites: ['ares'] }).won && st('ares', { sideQuests: ['ares'], sites: ['ares'] }).won, 'Ares needs both his side quest and another piece');
+  note(!st('ares', { sideQuests: ['ares'] }).won && !st('ares', { quizzes: ['ares'] }).won && !st('ares', { quizzes: ['aphrodite'], sideQuests: ['ares'], sites: ['ares'] }).won && st('ares', { quizzes: ['ares'], sideQuests: ['ares'] }).won, 'Ares needs his own quiz and his side quest; the Aphrodite quiz and a piece do not stand in');
   note(!st('hades', { quizzes: ['hades'] }).won && !st('hades', { quizzes: ['demeter'], sideQuests: ['hades'] }).won && st('hades', { quizzes: ['hades'], sideQuests: ['hades'] }).won && !st('hades', { quizzes: ['hades'], sites: ['hades'] }).won,
     'Hades needs his own quiz and his side quest; the Demeter quiz and a piece do not stand in');
   const loose = { frameCountsForWeek: true };
@@ -72,7 +78,7 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   note(god(d0, 'zeus').ways.map(w => w.text).join(' | ') === 'Pass the Zeus quiz. | Complete the Zeus Comprehension Connection, when your teacher assigns it. | Finish the side quest "Zeus: Three More Stories", or write Zeus into a piece your teacher approves.',
     `Zeus says what to do: "${god(d0, 'zeus').ways.map(w => w.text).join(' | ')}"`);
   note(/Pass the Apollo and Artemis quiz/.test(god(d0, 'artemis').ways[0].text), 'Artemis points at the Apollo and Artemis quiz');
-  note(/Finish the side quest "Ares: The Children of Aphrodite and Ares"\./.test(god(d0, 'ares').ways[0].text) && /another piece/.test(god(d0, 'ares').ways[1].text), `Ares names his side quest: "${god(d0, 'ares').ways.map(w => w.text).join(' | ')}"`);
+  note(god(d0, 'ares').ways.length === 2 && god(d0, 'ares').ways[0].text === 'Pass the Ares quiz.' && /Finish the side quest "Ares: The Children of Aphrodite and Ares"\./.test(god(d0, 'ares').ways[1].text) && d0.gods.every(g => g.ways[0].way === 'quiz' && g.ways[0].required && g.ways.slice(1).every(w => !w.required)), `Ares names his quiz and his side quest, and every god's quiz is marked required: "${god(d0, 'ares').ways.map(w => w.text).join(' | ')}"`);
   const dx = await call(X, 'GET', '/gods/display');
   note(/"Hades: A Map of the Underworld"/.test(god(dx, 'hades').ways[1].text) && !/SAMPLE/.test(JSON.stringify(dx)) && ['artemis', 'apollo', 'poseidon'].every(k => /^Write \w+ into a piece your teacher approves\.$/.test(god(dx, k).ways[2].text)),
     'a student in period 1st sees the real side quests; Apollo, Artemis and Poseidon have none yet, so theirs says to write the god into a piece');
@@ -83,9 +89,14 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
     'ten god side quests, all optional, all locked before any quiz is passed');
   note(q0.reduce((n, q) => n + q.points, 0) === 140 && q0.find(q => q.god === 'prometheus').points === 10 && q0.find(q => q.god === 'aphrodite').points === 10 && q0.find(q => q.god === 'zeus').points === 15, 'points as in the old bonus list: 15 each, 10 for Prometheus and Aphrodite (140 in all)');
   const zq = q0.find(q => q.god === 'zeus');
-  note(zq.lock_reason === 'Pass the Zeus quiz to unlock this quest.' && zq.links.length === 2 && zq.links.every(l => /^https:\/\//.test(l.url) && l.label) && /three other stories about Zeus/.test(zq.directions) && /Photograph your finished work/.test(zq.directions),
-    "Zeus's side quest waits on the Zeus quiz and carries David's directions and two links");
-  note(q0.find(q => q.god === 'ares').lock_reason === 'Pass the Aphrodite quiz to unlock this quest.' && q0.find(q => q.god === 'hades').lock_reason === 'Pass the Hades quiz to unlock this quest.', "Ares's waits on the Aphrodite quiz; Hades's on the Hades quiz");
+  note(zq.lock_reason === 'Pass the Zeus quiz to unlock this quest.' && zq.links.length === 0 && /^Read "Zeus: Four Stories\." Choose three of the four stories\./.test(zq.directions) && /three-column chart/.test(zq.directions) && /Photograph your finished work/.test(zq.directions),
+    "Zeus's side quest waits on the Zeus quiz, points at the short reading, and has no links");
+  const readings = { zeus: 'Zeus: Four Stories', athena: 'Athena: Five Stories', aphrodite: 'Aphrodite: Five Stories', hephaestus: 'Hephaestus: The Golden Trap', hades: 'Hades: A Tour of the Underworld', ares: 'Ares: The Children of War and Love' };
+  note(Object.keys(readings).every(k => { const q = q0.find(x => x.god === k); return q.directions.startsWith(`Read "${readings[k]}." `) && !/Percy Jackson|Riordan|audio|page \d|pages \d/i.test(q.directions) && !q.links.some(l => /anyflip|youtu/.test(l.url)) && /Photograph your finished work/.test(q.directions); })
+    && ['zeus', 'athena', 'aphrodite', 'hephaestus', 'hades'].every(k => q0.find(x => x.god === k).links.length === 0) && q0.find(x => x.god === 'ares').links.length === 4,
+    'the six reading quests name their short reading and carry no book or audio link (Ares keeps his four website links)');
+  note(['hera', 'hermes', 'demeter', 'prometheus'].every(k => q0.find(x => x.god === k).links.length === 1), 'Hera, Hermes, Demeter and Prometheus keep their website links');
+  note(q0.find(q => q.god === 'ares').lock_reason === 'Pass the Ares quiz to unlock this quest.' && q0.find(q => q.god === 'hades').lock_reason === 'Pass the Hades quiz to unlock this quest.', "Ares's waits on the Ares quiz; Hades's on the Hades quiz");
   note((await call(A, 'POST', '/island/pins', { quest_id: zq.quest_id })).status === 403, 'a locked side quest cannot be started');
   const req = (t, u, s, tier) => ({ title: t, unlocked: u, pin_status: s || null, tier: tier || 'core', lock_reason: u ? null : 'Pass the Zeus quiz to unlock this quest.' });
   note(nextStep({ has_map: true, quests: [req('Site', true, 'published'), req('Zeus extra', false, null, 'optional')] }).key === 'caught_up', 'Next line: a locked side quest is never the next step');
@@ -168,8 +179,15 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   d = await call(A, 'GET', '/gods/display');
   note(ph.result.passed && ph.result.points_awarded === 10 && god(d, 'hades').done === 1 && !god(d, 'hades').won, 'A passes the Hades quiz (10 points): Hades is one of two');
   const quests = (await call(A, 'GET', '/island/me')).quests;
-  const qAres = quests.find(q => q.god === 'ares'), qHades = quests.find(q => q.god === 'hades');
-  note(qAres.unlocked && qHades.unlocked, "with the Aphrodite and Hades quizzes passed, Ares's and Hades's side quests are open");
+  let qAres = quests.find(q => q.god === 'ares'); const qHades = quests.find(q => q.god === 'hades');
+  note(!qAres.unlocked && qHades.unlocked && god(d, 'ares').done === 0, "with the Aphrodite and Hades quizzes passed, Hades's side quest is open; Ares's is not, and Ares has nothing done");
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, quiz_key: 'ares' });
+  const afterAresOpen = await call(A, 'GET', '/island/me');
+  note(afterAresOpen.quiz.ready_count === beforeHades && !/Ares/.test(afterAresOpen.next_step.text), 'opening the optional Ares quiz does not become the student\'s next step');
+  const pa = await pass(A, 'ares');
+  d = await call(A, 'GET', '/gods/display');
+  qAres = (await call(A, 'GET', '/island/me')).quests.find(q => q.god === 'ares');
+  note(pa.result.passed && pa.result.points_awarded === 10 && qAres.unlocked && god(d, 'ares').done === 1 && !god(d, 'ares').won, "A passes the Ares quiz (10 points): his side quest opens and Ares is one of two");
   const piece = async (quest, title, x) => {
     const p = (await call(A, 'POST', '/island/pins', { quest_id: quest.quest_id, x_pct: x, y_pct: 40 })).pin;
     await call(A, 'PATCH', `/island/pins/${p.pin_id}`, { title, body: words(30) });
@@ -182,17 +200,19 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   let queue = await call(T, 'GET', '/teacher/island/queue?period=Test');
   note(queue.god_list.length === 13 && queue.pins[0].side_quest_of === 'ares' && queue.pins[0].gods.length === 0, 'the approval queue lists the 13 gods to tick, and says whose side quest the piece is');
   d = await call(A, 'GET', '/gods/display');
-  note(god(d, 'ares').done === 0, 'a side quest that is only waiting for approval counts for nothing yet');
+  note(god(d, 'ares').done === 1 && !god(d, 'ares').won, 'a side quest that is only waiting for approval counts for nothing yet');
   const ap1 = await call(T, 'POST', `/teacher/island/pins/${pAres}/review`, { action: 'approve', gods: ['ares', 'athena', 'not_a_god'] });
   d = await call(A, 'GET', '/gods/display');
   note(ap1.pin.status === 'published' && ap1.gods.join() === 'ares,athena', 'the teacher approves it and ticks Ares and Athena (an unknown name is dropped)');
-  note(god(d, 'ares').done === 1 && !god(d, 'ares').won && god(d, 'ares').ways[0].done && !god(d, 'ares').ways[1].done, 'Ares: the side quest is done; a tick on his own side quest is not "another piece"');
-  note(god(d, 'athena').won, 'Athena: the frame plus an appearance in an approved piece → won');
+  note(god(d, 'ares').won && god(d, 'ares').done === 2, 'Ares: his quiz plus his approved side quest → won');
+  note(!god(d, 'athena').won && god(d, 'athena').done === 2 && !god(d, 'athena').ways[0].done, 'Athena: the frame plus an appearance in an approved piece is two items, but without the quiz she is not won');
+  await pass(A, 'athena');
+  d = await call(A, 'GET', '/gods/display');
+  note(god(d, 'athena').won, 'A passes the Athena quiz → Athena is won');
   const ptsBefore = (await call(A, 'GET', '/points/me')).balance;
   const pHades = await piece(qHades, 'The Way Down', 60);
   const apH = await call(T, 'POST', `/teacher/island/pins/${pHades}/review`, { action: 'approve', gods: ['ares'] });
   d = await call(A, 'GET', '/gods/display');
-  note(god(d, 'ares').won, 'Ares written into a second approved piece → Ares is won');
   note(apH.points_awarded === 15 && (await call(A, 'GET', '/points/me')).balance === ptsBefore + 15 && god(d, 'hades').won, 'the Underworld map is approved: 15 points to A, and with his quiz Hades is won');
   note(won(d) === 'ares,athena,hades,zeus' && d.won_count === 4, `A has won ${won(d)}`);
 
@@ -201,11 +221,11 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   note(pins.pins.length === 2 && pins.pins.find(p => p.pin_id === pAres).side_quest_of === 'ares' && pins.pins.find(p => p.pin_id === pHades).gods.join() === 'ares' && pins.gods.length === 13, "the teacher sees A's two approved pieces and the gods ticked on each");
   const fix = await call(T, 'POST', `/teacher/gods/pins/${pHades}`, { gods: ['hera'] });
   d = await call(A, 'GET', '/gods/display');
-  note(fix.gods.join() === 'hera' && !god(d, 'ares').won && god(d, 'hera').won, 'unticking Ares and ticking Hera on that piece: Ares goes back to one of two, and Hera (quiz + piece) is won');
+  note(fix.gods.join() === 'hera' && god(d, 'ares').won && god(d, 'hera').won, 'unticking Ares and ticking Hera on that piece: Ares stays won (quiz + side quest), and Hera (quiz + piece) is won');
   note((await call(T, 'POST', `/teacher/gods/pins/${pHades}`, { gods: 'hera' })).status === 400 && (await call(T, 'POST', '/teacher/gods/pins/999999', { gods: [] })).status === 404 && (await call(A, 'POST', `/teacher/gods/pins/${pHades}`, { gods: [] })).status === 403, 'bad list, unknown piece and a student are refused');
   tg = await call(T, 'GET', '/teacher/gods?period=Test');
   const rowA = tg.students.find(s => s.student_id === idA);
-  note(rowA.won_count === 4 && rowA.gods.zeus.won && rowA.gods.ares.done === 1 && rowA.gods.ares.ways.length === 2 && tg.gods.length === 13 && tg.need === 2, "the teacher's table: A has won 4 of 13, with what is done toward each");
+  note(rowA.won_count === 5 && rowA.gods.zeus.won && rowA.gods.ares.done === 2 && rowA.gods.ares.ways.length === 2 && tg.gods.length === 13 && tg.need === 2 && tg.must.join() === 'quiz' && tg.gods.every(g => g.must.join() === 'quiz'), "the teacher's table: A has won 5 of 13, with what is done toward each");
 
   console.log('== reset');
   await call(T, 'POST', '/teacher/gods/settings', { class_period: 'Test', frame_counts_for_week: true });

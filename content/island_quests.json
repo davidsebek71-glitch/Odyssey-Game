@@ -13,7 +13,7 @@
     "images: picture URLs shown with the directions, e.g. \"/images/classical/myths/Pandora.png\".",
     "test_only: true = only students in the Test period see it. The quests below are SAMPLES until the real SIDE_QUEST_CATALOG and MONSTER_LAIR_GUARDIAN_QUEST content is added.",
     "Heroic quest pieces: pin_type guardian (its visitor question is the Guardian's Test), lair (photo + four labeled dangers), monster (four attributes with counters + what the hero gains). A student's published guardian + lair + monster are faced together by visitors in an encounter.",
-    "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false)."
+    "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz."
   ],
   "quests": [
     {
@@ -161,17 +161,8 @@
       "tier": "optional",
       "god": "zeus",
       "unlock_quiz": "zeus",
-      "directions": "Zeus has many stories about his actions towards mortals. Using the Rick Riordan novel \"Percy Jackson's Greek Gods\" page 216 (audio version start with video 69), find three other stories about Zeus. Create a three column chart. In each column explain, using pictures and words, if you feel Zeus's actions in those stories were justified or not. Summarize the story in two or three sentences and then add your explanation.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
-      "links": [
-        {
-          "label": "Percy Jackson's Greek Gods (Book)",
-          "url": "https://anyflip.com/sbybe/wnap/basic"
-        },
-        {
-          "label": "Audio Version - Video 69",
-          "url": "https://youtu.be/U6-Nw8_zEmk?si=ayhuLeweNXdSG-dq"
-        }
-      ],
+      "directions": "Read \"Zeus: Four Stories.\" Choose three of the four stories.\n\nMake a three-column chart, one column for each story. In each column, use pictures and words to:\n\n1. Summarize the story in two or three sentences.\n2. Explain whether you feel Zeus's actions were justified or not.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [],
       "images": [],
       "min_words": 0,
       "min_lines": 0,
@@ -209,17 +200,8 @@
       "tier": "optional",
       "god": "athena",
       "unlock_quiz": "athena",
-      "directions": "Athena was a symbol of many ideals. Choose one of the four ideals and create a three column chart with Athena's name at the top. Use pictures and words to find three pieces of evidence to illustrate one of these ideals. Use Rick Riordan's \"Percy Jackson's Greek Gods\" page 245 as your source material (audio version start with video 78). The ideals to choose from are: Be skillful and wise, Speak up and be bold, Let failure be your teacher, or Expand your mind.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
-      "links": [
-        {
-          "label": "Percy Jackson's Greek Gods (Book)",
-          "url": "https://anyflip.com/sbybe/wnap/basic"
-        },
-        {
-          "label": "Audio Version - Video 78",
-          "url": "https://youtu.be/HbkoiiWXnww?si=GCW_RUB8jn8vVuVv"
-        }
-      ],
+      "directions": "Read \"Athena: Five Stories.\" Choose one of these ideals:\n\n- Be skillful and wise.\n- Speak up and be bold.\n- Let failure be your teacher.\n- Expand your mind.\n\nMake a three-column chart with Athena's name at the top. In each column, use pictures and words to show one piece of evidence from the stories that illustrates your ideal.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [],
       "images": [],
       "min_words": 0,
       "min_lines": 0,
@@ -257,17 +239,8 @@
       "tier": "optional",
       "god": "aphrodite",
       "unlock_quiz": "aphrodite",
-      "directions": "Aphrodite was beloved by the Greeks. But not everything was great about the goddess of love and beauty. Nothing is perfect. Use \"Rick Riordan's Greek Gods\" page 271 (audio version start with video 87) to use words and pictures to illustrate two ways that Aphrodite may not have been beautiful on the inside. Make sure to make a two column chart and place Aphrodite's name at the top.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
-      "links": [
-        {
-          "label": "Percy Jackson's Greek Gods (Book)",
-          "url": "https://anyflip.com/sbybe/wnap/basic"
-        },
-        {
-          "label": "Audio Version - Video 87",
-          "url": "https://youtu.be/KS86wCZ99Go?si=4-nuFnmqE8cMigQd"
-        }
-      ],
+      "directions": "Read \"Aphrodite: Five Stories.\" Aphrodite was beloved by the Greeks, but not everything was great about the goddess of love and beauty. Nothing is perfect.\n\nMake a two-column chart with Aphrodite's name at the top. In each column, use words and pictures to illustrate one way she may not have been beautiful on the inside.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [],
       "images": [],
       "min_words": 0,
       "min_lines": 0,
@@ -304,8 +277,8 @@
       "age": "Archaic",
       "tier": "optional",
       "god": "ares",
-      "unlock_quiz": "aphrodite",
-      "directions": "Aphrodite and Ares had many children, for this assignment focus on these four: Deimos, Phobos, Harmonia and Eros. Make a four column chart, with the title being Children of Aphrodite and Ares. Make sure to leave room at the bottom of the page to answer the last comprehension question. In each column use pictures and words to describe the important attributes of each of the four children. In the space you left on the bottom, tell the reader who is the strongest of the four gods and why you believe that to be true from your life experience.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "unlock_quiz": "ares",
+      "directions": "Read \"Ares: The Children of War and Love.\" Aphrodite and Ares had many children. For this assignment focus on these four: Deimos, Phobos, Harmonia and Eros.\n\nMake a four-column chart with the title Children of Aphrodite and Ares. Leave room at the bottom of the page for the last question.\n\nIn each column, use pictures and words to describe the important attributes of one of the four children.\n\nIn the space at the bottom, tell the reader who is the strongest of the four and why you believe that to be true from your life experience.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
       "links": [
         {
           "label": "Deimos (Wikipedia)",
@@ -361,17 +334,8 @@
       "tier": "optional",
       "god": "hephaestus",
       "unlock_quiz": "hephaestus",
-      "directions": "Using \"Percy Jackson's Greek Gods\" (audio version start with video 102) by Rick Riordan, explain the events in comic or poetic form that led to Hephaestus eventually forgiving Hera for throwing him down the mountain as a baby (pages 313-322). You may use Pixton or create your own panels. Make sure to include how Hephaestus chose to punish Hera, Zeus's reaction and the two gods it took to convince Hephaestus to forgive Hera. Also, include how this part of Hephaestus's story ended on page 322.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
-      "links": [
-        {
-          "label": "Percy Jackson's Greek Gods (Book)",
-          "url": "https://anyflip.com/sbybe/wnap/basic"
-        },
-        {
-          "label": "Audio Version - Video 102",
-          "url": "https://youtu.be/t2MZ6dQZeaA?si=jnSf_3BX1LqwFb5H"
-        }
-      ],
+      "directions": "Read \"Hephaestus: The Golden Trap.\" Explain, in comic or poem form, the events that led Hephaestus to forgive Hera for throwing him down the mountain as a baby. You may use Pixton or draw your own panels. Include:\n\n- how Hephaestus chose to punish Hera\n- how Zeus reacted\n- the two gods who tried to change his mind\n- how this part of his story ended\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [],
       "images": [],
       "min_words": 0,
       "min_lines": 0,
@@ -387,17 +351,8 @@
       "tier": "optional",
       "god": "hades",
       "unlock_quiz": "hades",
-      "directions": "Create a map of the Underworld based on the descriptions provided by Rick Riordan's book \"Percy Jackson's Greek Gods\" page 163 (audio version start with video 52) or use the excerpt from Edith Hamilton's \"Mythology\" pages 42-44. There are images on the internet, but Mr. Sebek has seen them all and they are not original, use your own imagination. Use the directions for making a map from Social Studies. Paper and pencil will work, however if you have another idea for creating the Underworld let Mr. Sebek know.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
-      "links": [
-        {
-          "label": "Percy Jackson's Greek Gods (Book)",
-          "url": "https://anyflip.com/sbybe/wnap/basic"
-        },
-        {
-          "label": "Audio Version - Video 52",
-          "url": "https://youtu.be/nu61_IT__SU?si=OmHpz4wRurcHGIg8"
-        }
-      ],
+      "directions": "Read \"Hades: A Tour of the Underworld.\" Create a map of the Underworld based on the descriptions in the reading.\n\nThere are maps on the internet, but Mr. Sebek has seen them all and they are not original. Use your own imagination. Use the directions for making a map from Social Studies.\n\nThe old writers did not always agree. Where they disagree, you are the mapmaker. You decide.\n\nPaper and pencil will work. If you have another idea for creating the Underworld, let Mr. Sebek know.\n\nPhotograph your finished work, place it on your island, and add one question a visitor can answer from it.",
+      "links": [],
       "images": [],
       "min_words": 0,
       "min_lines": 0,

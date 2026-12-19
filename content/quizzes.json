@@ -1172,6 +1172,88 @@
      ]
     }
    ]
+  },
+  {
+   "key": "ares",
+   "title": "Ares",
+   "week": null,
+   "extra": true,
+   "note": "Extra reading (David, December 19, 2026): an optional quiz on the short reading \"Ares: The God of War\" (a hard copy, with a Google Doc backup; four stories with numbered paragraphs). It pays its points like any quiz and counts toward winning Ares. It is in no reading cluster, so skipping it blocks nothing. Each question ends with where to look back in the reading, at David's request.",
+   "source_form": "Written by Claude from the reading; draft in QUIZ_ARES_DRAFT in the Claude project",
+   "source_modified": "Dec 19, 2026",
+   "questions": [
+    {
+     "id": "ares-1",
+     "text": "The Spartans kept a statue of Ares bound in chains. What does this show about what they believed? (Look back: Story 2, paragraph 4)",
+     "kind": "one",
+     "options": [
+      "They were punishing Ares for running away from battles.",
+      "They thought chains would keep courage and victory in their city.",
+      "They wanted to stop Ares from starting any more wars.",
+      "They were copying the giants who trapped Ares in a jar."
+     ],
+     "correct": [
+      "They thought chains would keep courage and victory in their city."
+     ]
+    },
+    {
+     "id": "ares-2",
+     "text": "Which two events show that Ares could be a coward? (Choose two (2) answers) (Look back: Story 2, paragraph 3)",
+     "kind": "many",
+     "options": [
+      "He was the first god to run when Typhoeus attacked.",
+      "He killed the young man who attacked his daughter.",
+      "He fled to Olympus and whined after a mortal wounded him at Troy.",
+      "He charged down the mountain at the twin giants."
+     ],
+     "correct": [
+      "He was the first god to run when Typhoeus attacked.",
+      "He fled to Olympus and whined after a mortal wounded him at Troy."
+     ]
+    },
+    {
+     "id": "ares-3",
+     "text": "Why did the gods decide that Ares was innocent at his trial? (Look back: Story 3, paragraph 3)",
+     "kind": "one",
+     "options": [
+      "Zeus was his father and refused to punish him.",
+      "The young man was only a mortal, so his death did not matter.",
+      "Poseidon forgave him before the trial ended.",
+      "He had been defending his daughter."
+     ],
+     "correct": [
+      "He had been defending his daughter."
+     ]
+    },
+    {
+     "id": "ares-4",
+     "text": "Based on the reading, why did none of the gods hurry to rescue Ares from the bronze jar? (Look back: Story 4, paragraphs 4 and 5)",
+     "kind": "one",
+     "options": [
+      "They did not know where the giants had taken him.",
+      "They disliked him.",
+      "They were too busy fighting Typhoeus.",
+      "They believed he could break the chains without help."
+     ],
+     "correct": [
+      "They disliked him."
+     ]
+    },
+    {
+     "id": "ares-5",
+     "text": "How did thirteen months in the bronze jar change Ares? (Look back: Story 4, paragraph 6)",
+     "kind": "one",
+     "options": [
+      "He refused to fight in any more wars.",
+      "He became a friend to the giants' stepmother.",
+      "He began to watch over prisoners of war.",
+      "He gave up his place among the gods on Mount Olympus."
+     ],
+     "correct": [
+      "He began to watch over prisoners of war."
+     ]
+    }
+   ]
   }
  ]
 }

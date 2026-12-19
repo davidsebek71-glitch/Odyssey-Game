@@ -5,10 +5,11 @@
 // dim, in a row on the student's island and on the world map. No ranked list.
 //
 // How a god is won is configuration: content/gods.json, read by the pure
-// functions in lib/god_rules.js. David's rule (December 18, 2026) is two of
-// three for that god: the god's quiz passed; the god's Comprehension Connection
-// frame done; the god's side quest approved or the god written into an approved
-// piece. Hades and Ares have their own lists (see the file).
+// functions in lib/god_rules.js. David's rule (December 19, 2026) is the quiz
+// plus one other item for that god: the god's quiz passed (required), and
+// either the god's Comprehension Connection frame done, or the god's side quest
+// approved or the god written into an approved piece. Hades and Ares have their
+// own lists (see the file).
 //
 // Who has won what is worked out each time from what the student has done:
 //   quiz_passes   (routes/quizzes.js)   a quiz passed
@@ -41,7 +42,7 @@ module.exports = function registerGodRoutes(app, deps) {
   const content = rules.readGodContent(raw, quizByKey ? new Set(Object.keys(quizByKey)) : null, m => console.warn('gods.json:', m));
   const frameWeeks = {}; content.frames.forEach(f => { frameWeeks[f.key] = f.week; });
   const frameByKey = {}; content.frames.forEach(f => { frameByKey[f.key] = f; });
-  console.log(`🏛️  Gods to win: ${content.gods.length} (${content.need} of each god's ways)`);
+  console.log(`🏛️  Gods to win: ${content.gods.length} (${content.need} of each god's ways${content.must.length ? ', always including: ' + content.must.join(', ') : ''})`);
 
   const isTeacher = req => req.user && req.user.type === 'teacher';
   const nowIso = () => new Date().toISOString();
@@ -55,7 +56,7 @@ module.exports = function registerGodRoutes(app, deps) {
     const r = period ? query('SELECT frame_counts_for_week FROM god_settings WHERE class_period = ?', [period])[0] : null;
     return !!(r && r.frame_counts_for_week === 1);
   }
-  const optsFor = period => ({ need: content.need, frameCountsForWeek: frameCountsForWeek(period), frameWeeks });
+  const optsFor = period => ({ need: content.need, must: content.must, frameCountsForWeek: frameCountsForWeek(period), frameWeeks });
 
   // ── What students have done (read once for a whole list of students) ───────
   // returns { studentId: { quizzes, frames, sideQuests, sites } } (see lib/god_rules.js)
@@ -129,7 +130,7 @@ module.exports = function registerGodRoutes(app, deps) {
     const gods = content.gods.map(g => {
       const st = rules.godStatus(g, ev, opts);
       return Object.assign(face(g), { won: st.won, done: st.done, need: st.need,
-        ways: st.ways.map(w => ({ way: w.way, done: w.done, text: wayText(g, w.way, quests[g.key] || null, opts) })) });
+        ways: st.ways.map(w => ({ way: w.way, done: w.done, required: w.required, text: wayText(g, w.way, quests[g.key] || null, opts) })) });
     });
     return { total: gods.length, won_count: gods.filter(g => g.won).length, gods };
   }
@@ -176,8 +177,8 @@ module.exports = function registerGodRoutes(app, deps) {
          WHERE s.class_period = ? AND ${REAL} ORDER BY s.name`, [period]);
       const opts = optsFor(period), ev = evidenceFor(students.map(s => s.student_id));
       res.json({
-        period, need: content.need, frame_counts_for_week: opts.frameCountsForWeek,
-        gods: content.gods.map(g => Object.assign(face(g), { week: g.week, quiz: g.quiz, frame: g.frame, ways: g.ways, need: rules.needFor(g, content.need) })),
+        period, need: content.need, must: content.must, frame_counts_for_week: opts.frameCountsForWeek,
+        gods: content.gods.map(g => Object.assign(face(g), { week: g.week, quiz: g.quiz, frame: g.frame, ways: g.ways, need: rules.needFor(g, content.need), must: rules.mustFor(g, content.must) })),
         frames: content.frames,
         students: students.map(s => {
           const st = statusAll(ev[s.student_id], opts), gods = {};

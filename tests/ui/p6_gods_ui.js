@@ -46,21 +46,21 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   check(/Your gods/.test(await a.textContent('#gods-row h2')) && /Choose a god to see how to win it/.test(await a.textContent('#god-detail')), 'the row says to choose a god');
   check(await a.locator('#gods-row .god-coin[data-god="prometheus"] img').evaluate(i => i.complete && i.naturalWidth > 0) && await a.locator('#gods-row .god-coin[data-god="zeus"] img').evaluate(i => i.complete && i.naturalWidth > 0), 'the pictures load (Zeus, Prometheus)');
   await a.locator('#gods-row .god-coin[data-god="zeus"]').click();
-  check(/Zeus: do 2 of these to win Zeus\. You have done 1; 1 to go\./.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li').count()) === 3 && (await a.locator('#god-detail .god-ways li.done').count()) === 1
+  check(/Zeus: do 2 of these to win Zeus\. The one marked required must be one of them\. You have done 1; 1 to go\./.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li[data-required="1"]').count()) === 1 && /Pass the Zeus quiz\. \(required\)/.test(await a.locator('#god-detail .god-ways li[data-required="1"]').textContent()) && (await a.locator('#god-detail .god-ways li').count()) === 3 && (await a.locator('#god-detail .god-ways li.done').count()) === 1
     && /Pass the Zeus quiz/.test(await a.locator('#god-detail .god-ways li.done').textContent()), `choosing Zeus: "${(await a.textContent('#god-detail strong')).trim()}" with the quiz ticked`);
   await a.screenshot({ path: `${SC}/1-island-zeus-one-of-two.png` });
   await a.locator('#gods-row .god-coin[data-god="ares"]').click();
-  check(/Ares: do 2 of these/.test(await a.textContent('#god-detail')) && /side quest "Ares: The Children of Aphrodite and Ares"/.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li').count()) === 2, 'choosing Ares names his side quest and another piece');
+  check(/Ares: do 2 of these/.test(await a.textContent('#god-detail')) && /side quest "Ares: The Children of Aphrodite and Ares"/.test(await a.textContent('#god-detail')) && /Pass the Ares quiz\. \(required\)/.test(await a.textContent('#god-detail')) && (await a.locator('#god-detail .god-ways li').count()) === 2, 'choosing Ares names his quiz (required) and his side quest');
 
   // ── Teacher: the Gods tab; mark the Zeus frame for A
   const t = await open(T, 'teacher', '/island_review.html');
   await t.click('#tab-gods');
   await t.waitForFunction(() => /Choose a period/.test(document.getElementById('main').textContent));
   await t.selectOption('#period', 'Test'); await t.waitForSelector('#gods-table .gods-student');
-  check(/doing 2 of three/.test(await t.textContent('#gods-rule')) && /Hades: 2 of quiz, side quest\./.test(await t.textContent('#gods-rule')) && /Ares: 2 of side quest, another piece\./.test(await t.textContent('#gods-rule')), 'the Gods tab states the rule, with Hades and Ares');
+  check(/passing its quiz and doing 1 other item/.test(await t.textContent('#gods-rule')) && /The quiz is required\./.test(await t.textContent('#gods-rule')) && /Hades: quiz, plus side quest\./.test(await t.textContent('#gods-rule')) && /Ares: quiz, plus side quest\./.test(await t.textContent('#gods-rule')), 'the Gods tab states the rule (the quiz plus one other), with Hades and Ares');
   check(/OFF$/.test(await t.textContent('#gods-setting')), 'the loosening setting is off');
   const cellT = god => t.locator(`.gods-student[data-student="Student A"] .god-cell[data-god="${god}"]`);
-  check((await cellT('zeus').textContent()) === '1/2' && /quiz ✓ · frame ○/.test(await cellT('zeus').getAttribute('title')) && (await cellT('hera').textContent()) === '·', "the table shows A's Zeus at 1/2 (quiz done)");
+  check((await cellT('zeus').textContent()) === '1/2' && /quiz \(required\) ✓ · frame ○/.test(await cellT('zeus').getAttribute('title')) && (await cellT('hera').textContent()) === '·', "the table shows A's Zeus at 1/2 (quiz done)");
   check((await t.locator('#gods-frame option').count()) === 10 && (await t.inputValue('#gods-frame')) === 'zeus', 'ten frames to choose from; Zeus first');
   await t.locator('.frame-student[data-student="Student A"] input').check();
   await t.waitForFunction(() => (document.querySelector('.gods-student[data-student="Student A"] .god-cell[data-god="zeus"]') || {}).textContent === '★');
@@ -100,12 +100,12 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   // (Zeus's side quest: it opened for A when A passed the Zeus quiz)
   const meA = await call(A, 'GET', '/island/me');
   const quest = meA.quests.find(q => q.god === 'zeus'), aresQuest = meA.quests.find(q => q.god === 'ares');
-  check(quest.unlocked && quest.tier === 'optional' && quest.points === 15 && !aresQuest.unlocked && /Pass the Aphrodite quiz/.test(aresQuest.lock_reason), "Zeus's side quest is open for A (15 points); Ares's waits on the Aphrodite quiz");
+  check(quest.unlocked && quest.tier === 'optional' && quest.points === 15 && !aresQuest.unlocked && /Pass the Ares quiz/.test(aresQuest.lock_reason), "Zeus's side quest is open for A (15 points); Ares's waits on the Ares quiz");
   const pin = (await call(A, 'POST', '/island/pins', { quest_id: quest.quest_id, x_pct: 30, y_pct: 40 })).pin;
   const draft = await open(A, 'student', '/island.html?pin=' + pin.pin_id);
-  await draft.waitForSelector('.quest-links a');
-  check(/find three other stories about Zeus/.test(await draft.textContent('.directions')) && (await draft.locator('.quest-links a').count()) === 2 && (await draft.locator('.quest-links a').evaluateAll(as => as.every(x => /^https:/.test(x.href) && x.target === '_blank'))),
-    "the side quest shows David's directions and its two source links");
+  await draft.waitForSelector('.directions');
+  check(/Read "Zeus: Four Stories\." Choose three of the four stories\./.test(await draft.textContent('.directions')) && /three-column chart/.test(await draft.textContent('.directions')) && (await draft.locator('.quest-links a').count()) === 0 && !/Percy Jackson|Audio Version/.test(await draft.textContent('body')),
+    "the side quest shows the new directions (the short reading), with no book or audio link");
   await draft.screenshot({ path: `${SC}/5b-side-quest.png`, fullPage: true });
   await draft.close(); pages.splice(pages.indexOf(draft), 1);
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'Three Zeus Stories', body: words(30) });
@@ -122,13 +122,13 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
 
   // ── Back on the Gods tab: mark a frame for everyone, open a student's pieces, turn the setting on
   await t.click('#tab-gods'); await t.waitForSelector('#gods-table .gods-student');
-  check((await cellT('athena').textContent()) === '1/2' && (await cellT('zeus').textContent()) === '★' && /side quest or a piece ✓/.test(await cellT('zeus').getAttribute('title')), "after the approval A's Athena is at 1/2, and Zeus shows the side quest done");
+  check((await cellT('athena').textContent()) === '1/2' && (await cellT('zeus').textContent()) === '★' && /quiz \(required\) ✓/.test(await cellT('zeus').getAttribute('title')) && /side quest or a piece ✓/.test(await cellT('zeus').getAttribute('title')), "after the approval A's Athena is at 1/2, and Zeus shows the quiz (required) and the side quest done");
   await t.selectOption('#gods-frame', 'athena');
   await t.waitForFunction(() => /^0 of/.test(document.getElementById('gods-frame-count').textContent));
   await t.click('#gods-frame-all');
-  await t.waitForFunction(() => (document.querySelector('.gods-student[data-student="Student A"] .god-cell[data-god="athena"]') || {}).textContent === '★');
-  check((await t.inputValue('#gods-frame')) === 'athena' && /^(\d+) of \1 done$/.test(await t.textContent('#gods-frame-count')) && (await t.locator('.gods-student[data-student="Student B"] .god-cell[data-god="athena"]').textContent()) === '1/2',
-    '"Tick everyone" marks the Athena frame for the period: A (frame + piece) wins Athena, B is at 1/2');
+  await t.waitForFunction(() => (document.querySelector('.gods-student[data-student="Student A"] .god-cell[data-god="athena"]') || {}).textContent === 'quiz?');
+  check((await t.inputValue('#gods-frame')) === 'athena' && /^(\d+) of \1 done$/.test(await t.textContent('#gods-frame-count')) && (await t.locator('.gods-student[data-student="Student B"] .god-cell[data-god="athena"]').textContent()) === '1/2' && (await cellT('athena').getAttribute('data-won')) === '0' && /quiz \(required\) ○/.test(await cellT('athena').getAttribute('title')),
+    '"Tick everyone" marks the Athena frame for the period: A (frame + piece, no quiz) shows "quiz?" and has not won Athena; B is at 1/2');
   await t.locator('.gods-student[data-student="Student A"] button').click(); await t.waitForSelector('#gods-pieces .piece');
   check(/Three Zeus Stories/.test(await t.textContent('#gods-pieces')) && await t.locator('#gods-pieces .piece input[value="athena"]').isChecked() && !(await t.locator('#gods-pieces .piece input[value="zeus"]').isChecked()), "clicking A's name lists the approved piece with Athena ticked");
   await t.click('#gods-setting-btn');

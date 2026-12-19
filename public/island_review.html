@@ -431,12 +431,23 @@ function renderGods(d) {
   const post = async (url, body) => { try { await api('POST', url, body); refresh(); } catch (e) { alert(e.message); refresh(); } };
   const usual = ['quiz', 'frame', 'work'];
   const other = d.gods.filter(g => g.ways.join() !== usual.join());
+  // d.must: ways that have to be among the ones done (the quiz, since December 19, 2026)
+  const must = Array.isArray(d.must) ? d.must : [];
+  const quizFirst = must.includes('quiz') && d.need === 2;
+  const ruleFor = g => {
+    const req = (g.must || []).slice(), rest = g.ways.filter(w => !req.includes(w)), more = g.need - req.length;
+    if (!req.length) return `${g.name}: ${g.need} of ${g.ways.map(w => WAY_LABEL[w]).join(', ')}.`;
+    if (more <= 0) return `${g.name}: ${req.map(w => WAY_LABEL[w]).join(', ')}.`;
+    return `${g.name}: ${req.map(w => WAY_LABEL[w]).join(', ')}, plus ${more < rest.length ? more + ' of ' : ''}${rest.map(w => WAY_LABEL[w]).join(', ')}.`;
+  };
 
   // ── The rule and the setting ──
   const rule = el('div', { class: 'card', id: 'gods-rule' },
     el('h2', { class: 'sec', text: `Period ${d.period} gods` }),
-    el('p', { class: 'muted', style: 'margin:0 0 8px', text: `A student wins a god by doing ${d.need} of three for that god: passing its quiz; completing its Comprehension Connection frame (you mark that below); and its side quest, or the god written into a piece you approve (you tick the god when approving). Each student wins gods on their own; nothing is shared with a crew.` }),
-    other.length ? el('p', { class: 'muted', style: 'margin:0 0 8px', text: other.map(g => `${g.name}: ${g.need} of ${g.ways.map(w => WAY_LABEL[w]).join(', ')}.`).join(' ') }) : null,
+    el('p', { class: 'muted', style: 'margin:0 0 8px', text: quizFirst
+      ? `A student wins a god by passing its quiz and doing ${d.need - 1} other item for that god: its Comprehension Connection frame (you mark that below); or its side quest, or the god written into a piece you approve (you tick the god when approving). The quiz is required. Each student wins gods on their own; nothing is shared with a crew.`
+      : `A student wins a god by doing ${d.need} of three for that god: passing its quiz; completing its Comprehension Connection frame (you mark that below); and its side quest, or the god written into a piece you approve (you tick the god when approving). Each student wins gods on their own; nothing is shared with a crew.` }),
+    other.length ? el('p', { class: 'muted', style: 'margin:0 0 8px', text: other.map(ruleFor).join(' ') }) : null,
     el('div', { class: 'actions', style: 'margin-top:0' },
       el('strong', { id: 'gods-setting', text: `The weekly frame counts toward every god read that week: ${d.frame_counts_for_week ? 'ON' : 'OFF'}` }),
       el('button', { class: 'btn', id: 'gods-setting-btn', onclick: () => {
@@ -445,7 +456,7 @@ function renderGods(d) {
       } }, d.frame_counts_for_week ? 'Turn off' : 'Turn on')),
     el('p', { class: 'muted', style: 'margin:8px 0 0;font-size:0.85rem', text: d.frame_counts_for_week
       ? 'On: one frame from a week counts toward every god read that week.'
-      : 'Off: a frame counts only toward its own god. Turn this on if two of three proves too hard; nothing else has to change.' }));
+      : `Off: a frame counts only toward its own god. Turn this on if ${quizFirst ? 'the quiz plus one other' : 'two of three'} proves too hard; nothing else has to change.` }));
 
   // ── Frames: who has done which ──
   if (!godsFrame || !d.frames.some(f => f.key === godsFrame)) godsFrame = d.frames.length ? d.frames[0].key : null;
@@ -493,9 +504,11 @@ function renderGods(d) {
   }
   function cell(s, g) {
     const x = s.gods[g.key];
-    const tip = `${g.name}: ` + x.ways.map(w => `${WAY_LABEL[w.way]} ${w.done ? '✓' : '○'}`).join(' · ');
+    const tip = `${g.name}: ` + x.ways.map(w => `${WAY_LABEL[w.way]}${w.required ? ' (required)' : ''} ${w.done ? '✓' : '○'}`).join(' · ');
+    // Enough items done but the required one (the quiz) is missing: say so in place of a full count
+    const short = !x.won && x.done >= x.need;
     return el('td', { class: 'n god-cell', 'data-god': g.key, 'data-won': x.won ? '1' : '0', title: tip,
-      style: x.won ? 'color:var(--gold);font-weight:700' : x.done ? '' : 'color:var(--muted)' }, x.won ? '★' : x.done ? `${x.done}/${x.need}` : '·');
+      style: x.won ? 'color:var(--gold);font-weight:700' : x.done ? '' : 'color:var(--muted)' }, x.won ? '★' : short ? 'quiz?' : x.done ? `${x.done}/${x.need}` : '·');
   }
   const table = el('div', { class: 'card', id: 'gods-table', style: 'overflow-x:auto' },
     el('h2', { class: 'sec', text: 'Who has won which god' }),
@@ -505,7 +518,7 @@ function renderGods(d) {
           el('td', {}, el('button', { class: 'btn', style: 'padding:2px 8px', title: 'See the approved pieces and the gods ticked on them', onclick: () => showPieces(s) }, s.name),
             s.crew_name ? el('div', { class: 'muted', style: 'font-size:0.8rem', text: s.crew_name }) : null),
           d.gods.map(g => cell(s, g)), el('td', { class: 'n gods-won', text: `${s.won_count} of ${d.gods.length}` }))))),
-    d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: '★ won · 1/2 one way done · hover over a cell to see which. Click a name to see that student\'s approved pieces and change the gods ticked on them. Students see their own row on their island and everyone\'s on the world map, with no ranking.' }) : null);
+    d.students.length ? el('p', { class: 'muted', style: 'margin:10px 0 0;font-size:0.85rem', text: '★ won · 1/2 one item done · quiz? the quiz is still needed · hover over a cell to see which. Click a name to see that student\'s approved pieces and change the gods ticked on them. Students see their own row on their island and everyone\'s on the world map, with no ranking.' }) : null);
   main.replaceChildren(rule, frames, table, detail);
   const open = godsStudent && d.students.find(s => s.student_id === godsStudent);
   if (open) showPieces(open);

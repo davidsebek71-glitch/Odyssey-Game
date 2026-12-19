@@ -42,11 +42,11 @@ const mine = async (tok, quizKey) => (await call(tok, 'GET', '/quizzes')).quizze
   const idA = (await call(A, 'GET', '/island/me')).student.student_id, idD = (await call(D, 'GET', '/island/me')).student.student_id;
 
   console.log('== the quiz file');
-  note(content.quizzes.length === 12 && content.quizzes.reduce((n, q) => n + q.questions.length, 0) === 70, `12 quizzes and 70 questions are offered (${content.quizzes.length}, ${content.quizzes.reduce((n, q) => n + q.questions.length, 0)})`);
-  note(content.byKey.hades.extra === true && content.byKey.hades.week === null && content.quizzes.filter(q => q.extra).length === 1 && !content.clusters.some(c => c.quizzes.includes('hades')) && !content.byKey.demeter.extra,
-    'Hades is offered as extra reading: in no week and no reading cluster. Demeter is a week 3 quiz');
+  note(content.quizzes.length === 13 && content.quizzes.reduce((n, q) => n + q.questions.length, 0) === 75, `13 quizzes and 75 questions are offered (${content.quizzes.length}, ${content.quizzes.reduce((n, q) => n + q.questions.length, 0)})`);
+  note(content.byKey.hades.extra === true && content.byKey.hades.week === null && content.byKey.ares.extra === true && content.byKey.ares.week === null && content.quizzes.filter(q => q.extra).length === 2 && !content.clusters.some(c => c.quizzes.includes('ares')) && content.byKey.ares.questions.every(q => /\(Look back: Story \d, paragraphs? [\d and]+\)$/.test(q.text)) && !content.clusters.some(c => c.quizzes.includes('hades')) && !content.byKey.demeter.extra,
+    'Hades and Ares are offered as extra reading: in no week and no reading cluster, and every Ares question says where to look back. Demeter is a week 3 quiz');
   note(content.quizzes.every(q => q.questions.length === (['prometheus', 'nine_muses'].includes(q.key) ? 10 : 5)), 'every quiz has 5 questions, except Prometheus and the Nine Muses with 10');
-  note(Object.values(key).filter(x => x.kind === 'many').length === 7 && Object.values(key).every(x => x.correct_idx.length >= 1 && !x.correct_idx.includes(-1)), 'every answer key matches its choices (7 questions have several right answers)');
+  note(Object.values(key).filter(x => x.kind === 'many').length === 8 && Object.values(key).every(x => x.correct_idx.length >= 1 && !x.correct_idx.includes(-1)), 'every answer key matches its choices (8 questions have several right answers)');
   note(JSON.stringify(content.clusters.map(c => c.quizzes.length)) === '[4,4,3]' && content.settings.points === 10 && content.settings.pass_percent === 80 && content.settings.cooldown_minutes === 15,
     'three reading clusters (4, 4 and 3 quizzes); 10 points, 80% to pass, 15-minute cool-down');
 
@@ -81,7 +81,7 @@ const mine = async (tok, quizKey) => (await call(tok, 'GET', '/quizzes')).quizze
 
   console.log('== closed until the teacher opens it');
   const list0 = await call(A, 'GET', '/quizzes');
-  note(list0.status === 200 && list0.quizzes.length === 12 && list0.quizzes.every(q => q.state === 'closed' && q.points === 10) && list0.pass_percent === 80, 'a student sees 12 quizzes, all closed, each worth 10 points');
+  note(list0.status === 200 && list0.quizzes.length === 13 && list0.quizzes.every(q => q.state === 'closed' && q.points === 10) && list0.pass_percent === 80, 'a student sees 13 quizzes, all closed, each worth 10 points');
   note(!/correct/.test(JSON.stringify(list0)), 'the list carries no answer key');
   note((await call(A, 'POST', '/quizzes/zeus/start')).status === 403, 'a closed quiz cannot be started');
   note((await call(A, 'POST', '/quizzes/nope/start')).status === 404 && (await call(A, 'POST', '/quizzes/hades/start')).status === 403, 'an unknown quiz → not found; Hades is closed until the teacher opens it');

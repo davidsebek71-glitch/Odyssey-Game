@@ -2,6 +2,7 @@
   "_readme": [
     "The 13 gods a student can win, and how (launch set P6). Read by routes/gods.js when the server starts; edit here and redeploy to change the rule.",
     "rule.need: how many of a god's ways a student must do to win the god. David's rule (December 18, 2026) is two. A god can carry its own \"need\".",
+    "rule.must: ways that have to be among the ones done. David's rule (December 19, 2026, 4:09 pm) is the quiz plus one other item, so must is [\"quiz\"]. Take \"must\" out to go back to any two. A god that does not offer a must-way is not held to it.",
     "ways (per god; left out, they are quiz, frame, work): quiz = the god's reading quiz passed (\"quiz\" is the quiz key in content/quizzes.json); frame = the god's Comprehension Connection frame marked done by the teacher (\"frame\" is a key from the frames list below); work = the god's side quest approved OR the god written into an approved site; side_quest = only the side quest; site = only an approved site the god is written into (the god's own side quest does not count as that site).",
     "A god's side quest is any quest in content/island_quests.json with \"god\": \"<god key>\".",
     "frames: David's Comprehension Connection frames. The teacher marks who has done one (Island Approvals, Gods tab). week is the reading week; with the period setting \"the weekly frame counts toward every god read that week\" a frame counts for every god with the same week.",
@@ -9,7 +10,7 @@
     "key must stay the same once students have work (it links their quizzes, frames and sites to the god). image is the picture shown in the row of gods.",
     "power and prompt are from the November build (evidence cards and god powers). Evidence cards were dropped on December 18, 2026; the two fields are read only by the parked monster battles and the monster editor's list of gods."
   ],
-  "rule": {"need": 2},
+  "rule": {"need": 2, "must": ["quiz"]},
   "frames": [
     {"key": "zeus", "title": "Zeus", "week": 1},
     {"key": "hera", "title": "Hera", "week": 1},
@@ -35,6 +36,6 @@
     {"key": "demeter", "name": "Demeter", "emoji": "🌾", "image": "/demeter.svg", "week": 3, "quiz": "demeter", "frame": "demeter", "power": "Harvest's Strength", "prompt": "Make a claim about how Demeter's feelings affect the world. Quote the text that proves it."},
     {"key": "hephaestus", "name": "Hephaestus", "emoji": "🔨", "image": "/hephaestus.svg", "week": 3, "quiz": "hephaestus", "frame": "hephaestus", "power": "Forged Armor", "prompt": "Make a claim about how Hephaestus is treated, or what his craft makes possible. Quote the text that proves it."},
     {"key": "hades", "name": "Hades", "emoji": "💀", "image": "/hades.svg", "week": 3, "quiz": "hades", "ways": ["quiz", "side_quest"], "note": "Extra-credit god (David, December 19, 2026): the optional Hades quiz on the extra Underworld reading, plus the Underworld map side quest. No frame.", "power": "Helm of Darkness", "prompt": "Make a claim about how Hades rules the Underworld, or how he is different from the other gods. Quote the text that proves it."},
-    {"key": "ares", "name": "Ares", "emoji": "⚔️", "image": "/ares.svg", "week": null, "ways": ["side_quest", "site"], "note": "Not a required reading: no quiz and no frame. His side quest, plus an appearance in another approved site.", "power": "War Fury", "prompt": "Make a claim about how the other gods see Ares, or how he fights. Quote the text that proves it."}
+    {"key": "ares", "name": "Ares", "emoji": "⚔️", "image": "/ares.svg", "week": null, "quiz": "ares", "ways": ["quiz", "side_quest"], "note": "Not a required reading and no frame (David, December 19, 2026): the optional Ares quiz on the extra reading \"Ares: The God of War\", plus his side quest on the four children of Aphrodite and Ares.", "power": "War Fury", "prompt": "Make a claim about how the other gods see Ares, or how he fights. Quote the text that proves it."}
   ]
 }
