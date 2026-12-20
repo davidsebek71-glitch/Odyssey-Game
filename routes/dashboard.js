@@ -17,7 +17,7 @@
 const { rubricParts } = require('./island');
 
 module.exports = function registerDashboardRoutes(app, deps) {
-  const { authenticateToken, query, quizzes, gods, settlement } = deps;
+  const { authenticateToken, query, quizzes, gods, settlement, steps } = deps;
   const isTeacher = req => req.user && req.user.type === 'teacher';
 
   // The town's steps come from content/town.json through routes/settlement.js (launch set P7)
@@ -144,13 +144,19 @@ module.exports = function registerDashboardRoutes(app, deps) {
         waiting.push({ kind: 'quiz', id: l.quiz_key, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
           title: `${l.title} quiz locked`, attempts: l.attempts, minutes: minutesSince(l.since, now) });
       });
+      // A student's own step of their island (routes/steps.js), sent after its author opened their own lock
+      (steps ? steps.waiting() : []).forEach(st => {
+        const s = byId[st.student_id]; if (!s) return;
+        waiting.push({ kind: 'step', id: st.step_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
+          title: st.title, step_kind: st.kind, week: st.week, text: cut(st.text, 3000), minutes: minutesSince(st.submitted_at, now) });
+      });
       waiting.sort((a, b) => (b.minutes === null ? -1 : b.minutes) - (a.minutes === null ? -1 : a.minutes) || a.student_name.localeCompare(b.student_name));
 
       res.json({
         period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town, names_need_approval: !!(settlement && settlement.needApproval),
         counts: {
           pieces: waiting.filter(w => w.kind === 'piece').length, troubles: waiting.filter(w => w.kind === 'trouble').length,
-          names: waiting.filter(w => w.kind === 'name').length,
+          names: waiting.filter(w => w.kind === 'name').length, steps: waiting.filter(w => w.kind === 'step').length,
           locked: waiting.filter(w => w.kind === 'quiz').length, rereading: locks.filter(l => l.state === 'cooldown').length,
           longest_minutes: waiting.reduce((m, w) => Math.max(m, w.minutes || 0), 0), students: rows.length
         },

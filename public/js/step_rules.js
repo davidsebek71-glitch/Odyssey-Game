@@ -82,6 +82,45 @@
     ];
   }
 
+  // The kind of puzzle a step really is: a lock that opens with wheels is checked and played as "things in order"
+  function kindOf(step) { var s = step || {}; return s.type === 'lock' && s.lock_style === 'wheels' ? 'order' : String(s.type || ''); }
+  // Does this attempt open the step's lock? The attempt is a typed answer, three things in order, or the stones chosen.
+  function solves(step, attempt, total) {
+    var s = step || {}, k = kindOf(s);
+    if (k === 'order') {
+      var items = (s.items || []).map(norm);
+      return Array.isArray(attempt) && items.length === 3 && attempt.length === 3 && attempt.every(function (a, i) { return norm(a) === items[i]; });
+    }
+    if (k === 'stones') {
+      if (!Array.isArray(attempt) || typeof s.target !== 'number' || !Array.isArray(s.stones) || attempt.length !== s.stones.length) return false;
+      var offered = stair(s.target, s.stones, total || 12), picked = attempt.map(Number);
+      if (picked.some(function (n, i) { return offered.indexOf(n) === -1 || picked.indexOf(n) !== i; })) return false;
+      return picked.reduce(function (x, y) { return x + y; }, 0) === s.target;
+    }
+    return typeof attempt === 'string' && !!norm(s.answer) && matches(attempt, s.answer);
+  }
+  // A step as it is stored: only the fields the form has, each of the right type and no longer than it could be.
+  // Whether the author has opened their own lock is never taken from here; the server works that out.
+  function tidy(step) {
+    var s = step || {}, str = function (v, max) { return typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : ''; };
+    var pct = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null; };
+    var list = function (v, n, max) { return (Array.isArray(v) ? v : []).slice(0, n).map(function (x) { return str(x, max); }); };
+    var whole = function (v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && Math.abs(v) < 100000; };
+    var pics = {}, given = s.pics && typeof s.pics === 'object' && !Array.isArray(s.pics) ? s.pics : {};
+    Object.keys(given).slice(0, 8).forEach(function (k) { pics[str(k, 40)] = str(given[k], 16); });
+    var decoys = list(s.decoys, 3, 40); while (decoys.length < 3) decoys.push('');
+    return {
+      type: str(s.type, 20), lock_style: s.lock_style === 'wheels' ? 'wheels' : '', place_name: str(s.place_name, 80), x: pct(s.x), y: pct(s.y),
+      myth: str(s.myth, 40), borrowed: str(s.borrowed, 300), story: str(s.story, 4000), question: str(s.question, 700), answer: str(s.answer, 80), code: str(s.code, 20),
+      items: list(s.items, 3, 40), decoys: decoys, target: whole(s.target) ? s.target : null, stones_text: str(s.stones_text, 100),
+      stones: (Array.isArray(s.stones) ? s.stones : []).filter(whole).slice(0, 8),
+      image: /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s.image || '') ? s.image : '', subject: str(s.subject, 60),
+      hint_text: str(s.hint_text, 300), carry_name: str(s.carry_name, 80), carry_line: str(s.carry_line, 300), plan: str(s.plan, 400), pics: pics,
+      riddle_lines: (Array.isArray(s.riddle_lines) ? s.riddle_lines : []).slice(0, 6).map(function (l) { return { f: str((l || {}).f, 12), a: str((l || {}).a, 80), b: str((l || {}).b, 80) }; }),
+      riddle_notes: str(s.riddle_notes, 700), riddle_hand: !!s.riddle_hand, riddle_placed: str(s.riddle_placed, 700), riddle_friend: str(s.riddle_friend, 20)
+    };
+  }
+
   // Which kinds of puzzle a student may choose for this step: every kind opened by this week, less the kinds
   // already used on earlier steps, and only kinds that are built. `opens` is { "1": ["lock","riddle"], "2": [...] }.
   function choices(opens, types, week, used) {
@@ -100,7 +139,7 @@
     var s = step || {}, out = [];
     var kind = allowed ? (allowed.indexOf(s.type) !== -1 ? s.type : '') : 'lock';
     // A lock can open two ways: a word to type, or three wheels to turn. The wheels are checked as "things in order" are.
-    if (kind === 'lock' && s.lock_style === 'wheels') kind = 'order';
+    if (kind) kind = kindOf(Object.assign({}, s, { type: kind }));
     var add = function (key, ok, need, done) { out.push({ key: key, ok: !!ok, text: ok ? done : need }); };
     var name = String(s.place_name || '').trim();
     add('place_name', name.length >= t.place_name.min_chars && name.length <= t.place_name.max_chars, 'Name this place. The name is yours to choose.', 'The place has a name.');
@@ -162,5 +201,5 @@
   }
   var ready = function (step, t, allowed) { return check(step, t, allowed).every(function (c) { return c.ok; }); };
 
-  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, picture: picture, coach: coach, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
+  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, picture: picture, coach: coach, kindOf: kindOf, solves: solves, tidy: tidy, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
 });

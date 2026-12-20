@@ -1195,6 +1195,29 @@ function ensureLaunchSetTables() {
         PRIMARY KEY (student_id, pin_id)
       )
     `);
+    // island_steps: a student's own step of their island, one per week (routes/steps.js).
+    //   data = the working draft as JSON; live = the last version whose author opened their own lock (what the teacher approves)
+    //   status: 'draft', 'submitted', 'approved', 'returned'. Editing never changes the status.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_steps (
+        step_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id    INTEGER NOT NULL,
+        week          INTEGER NOT NULL,
+        status        TEXT NOT NULL DEFAULT 'draft',
+        data          TEXT,
+        live          TEXT,
+        tested_at     DATETIME,
+        submitted_at  DATETIME,
+        reviewed_at   DATETIME,
+        reviewed_by   INTEGER,
+        review_note   TEXT,
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (student_id, week),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_island_steps_status ON island_steps(status)`);
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

@@ -84,6 +84,13 @@
   .notes li { font-size: 0.86rem; }
   .notes li.bad { color: #f0b3a6; }
   .notes li.bad::before { content: '✗'; color: #f0b3a6; }
+  .savemark { font-size: 0.82rem; color: var(--muted); margin-left: auto; }
+  .savemark.bad { color: #f0b3a6; }
+  .status { border-left: 4px solid var(--bronze); padding: 8px 12px; margin: 12px 0 0; background: rgba(201,162,90,0.08); border-radius: 0 8px 8px 0; font-size: 0.93rem; }
+  .status.good { border-color: #2e7d46; } .status.warn { border-color: #b3402e; }
+  .map.real { cursor: crosshair; } .map.real img { display: block; width: 100%; height: auto; }
+  .map.real .dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #f3d38a; border: 2px solid #3a2c10; box-shadow: 0 0 0 8px rgba(243,211,138,0.3); pointer-events: none; }
+  .map.real .tag { position: absolute; transform: translate(-50%, -190%); font-family: 'Cinzel', serif; font-size: 0.9rem; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000; white-space: nowrap; pointer-events: none; }
   /* The riddle workshop */
   .stage { border-left: 3px solid var(--bronze-dim); padding: 2px 0 6px 14px; margin: 18px 0 0; }
   .stage h3 { font-family: 'Cinzel', serif; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--lamp); margin: 0 0 4px; }
@@ -112,6 +119,7 @@
   <button class="btn on" id="tab-build">Build</button>
   <button class="btn" id="tab-play">Play it</button>
   <button class="btn" id="start-over">Start over</button>
+  <span class="savemark" id="save-state" role="status" aria-live="polite"></span>
   <a class="btn" id="leave" href="/teacher.html">← Back</a>
 </div>
 <div class="goal" id="goal" style="display:none"></div>
@@ -132,6 +140,9 @@ const token = localStorage.getItem('token');
 const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
 const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
 let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
+// A student's step is saved in the game (routes/steps.js): SERVER is { week }, META is the saved step's state, MAP is their own map.
+// For the teacher's trial all three stay empty and the draft lives in this browser.
+let SERVER = null, META = null, MAP = null;
 const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
   target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
   lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
@@ -140,7 +151,27 @@ try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}'))
 // For the trial only: which week is being tried, and which kinds count as already used
 let trial = { week: 1, used: [] };
 try { trial = Object.assign(trial, JSON.parse(localStorage.getItem(TRIAL) || '{}')); } catch (e) {}
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
+async function api(method, path, body) {
+  const r = await fetch('/api' + path, { method, headers: H, body: body ? JSON.stringify(body) : undefined }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
+// Saving to the game: a moment after the last change, one request at a time, tried again if it fails
+let saveTimer = null, saving = null, dirty = false, saveFails = 0;
+const saveMark = (text, bad) => { const m = document.getElementById('save-state'); if (m) { m.textContent = text; m.classList.toggle('bad', !!bad); } };
+function queueSave() { dirty = true; saveMark('Saving…'); clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1200); }
+async function flush() {
+  clearTimeout(saveTimer);
+  if (saving) await saving;
+  if (!dirty || !SERVER) return;
+  dirty = false;
+  saving = api('PUT', '/steps/mine/' + SERVER.week, { data: step }).then(r => { META = r.step; saveFails = 0; if (!dirty) { step.tested = !!META.tested; saveMark('Saved'); drawSide(); } })
+    .catch(e => { dirty = true; saveFails++; saveMark('Not saved yet: ' + e.message + ' Trying again.', true); saveTimer = setTimeout(() => flush(), Math.min(30000, 2000 * Math.pow(2, saveFails))); })
+    .finally(() => { saving = null; });
+  await saving;
+}
+window.addEventListener('beforeunload', e => { if (SERVER && dirty) { try { fetch('/api/steps/mine/' + SERVER.week, { method: 'PUT', headers: H, body: JSON.stringify({ data: step }), keepalive: true }); } catch (x) {} e.preventDefault(); e.returnValue = ''; } });
+const save = () => { if (SERVER) return queueSave(); try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -155,6 +186,12 @@ const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); kids.forEach(k => n.append(k)); return n; };
 // A stand-in island. In the game this is the student's own uploaded map.
 function mapSvg(onTap) {
+  if (MAP) {   // the student's own map: the spot is kept as a percentage of its width and height
+    const box = el('div', { class: 'map real', id: 'own-map', style: 'position:relative' + (onTap ? '' : ';cursor:default') }, el('img', { src: MAP, alt: 'Your island map' }));
+    if (typeof step.x === 'number') box.append(el('div', { class: 'dot', id: 'spot', style: `left:${step.x}%;top:${step.y}%` }), el('div', { class: 'tag', style: `left:${step.x}%;top:${step.y}%`, text: step.place_name.trim() || 'Your place' }));
+    if (onTap) box.addEventListener('click', e => { const r = box.getBoundingClientRect(); onTap(Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10); });
+    return box;
+  }
   const svg = svgEl('svg', { viewBox: '0 0 100 62', role: 'img', 'aria-label': 'A stand-in map of an island' });
   svg.append(svgEl('path', { d: 'M12 40 C6 28 14 14 30 10 C46 4 70 6 82 16 C94 26 90 42 80 50 C68 60 44 60 30 56 C20 54 15 48 12 40 Z', fill: '#3f4a3a', stroke: '#16292c', 'stroke-width': '2' }));
   svg.append(svgEl('path', { d: 'M40 22 l5 -8 l5 8 z M52 26 l4 -6 l4 6 z', fill: '#5c5a4c' }), svgEl('path', { d: 'M22 38 q6 -4 12 0 t12 0', fill: 'none', stroke: '#2c4a44', 'stroke-width': '1.2' }));
@@ -433,7 +470,7 @@ function drawForm() {
       el('p', { class: 'help', style: 'margin-top:8px', text: `${ex.place_name}. Borrowed from ${ex.myth}: ${ex.borrowed}` }), el('div', { class: 'page', text: ex.story }),
       el('p', { style: 'margin:10px 0 0' }, el('strong', { text: 'The lock: ' }), ex.question, el('br'), el('strong', { text: 'Opens with: ' }), ex.answer, el('br'), el('strong', { text: 'Hint a player can buy: ' }), ex.hint_text, el('br'),
         el('strong', { text: 'The player carries forward: ' }), `${ex.carry_name}. ${ex.carry_line}`, el('br'), el('strong', { text: 'Thinking ahead: ' }), ex.plan)),
-    card(1, 'Name the place and put it on your map', 'The name is yours to choose. Tap the map where this place is. (This map is a stand-in. In the game it is your own island.)',
+    card(1, 'Name the place and put it on your map', MAP ? 'The name is yours to choose. Tap your map where this place is.' : 'The name is yours to choose. Tap the map where this place is. (This map is a stand-in. In the game it is your own island.)',
       ...field('place_name', 'Name of this place', { max: T.place_name.max_chars, after: drawMap }), el('label', { text: 'Where is it?' }), mapBox),
     card(2, 'Which myth are you borrowing from?', 'Your place should work the way one of this week\'s myths works. Choose one of the myths you finished, and say what you took from it.',
       el('label', { for: 'f-myth', text: 'Myth' }), mythSel, ...field('borrowed', 'What did you borrow from it? (one sentence)', { max: 240, placeholder: 'e.g. Someone takes something for others and pays a price.' })),
@@ -457,7 +494,23 @@ function drawSide() {
     el('ul', { class: 'list', id: 'checklist' }, checks.map(c => el('li', { class: c.ok ? 'ok' : '', 'data-key': c.key, text: c.text }))),
     el('p', { style: 'margin:12px 0 0' }, el('button', { class: 'btn go', id: 'go-play', disabled: left > 0, onclick: () => show('play') }, tested ? 'Play it again' : 'Play your own step')),
     el('p', { class: 'help', id: 'ready-line', style: 'margin:10px 0 0', text: left > 0 ? `${left} thing${left === 1 ? '' : 's'} to finish before you can play it.`
-      : tested ? 'This step is ready. In the game, this is when it would go to your crew and then to your teacher.' : 'Everything is filled in. Now solve your own puzzle.' })));
+      : !tested ? 'Everything is filled in. Now solve your own puzzle.' : SERVER ? 'You opened your own lock.' : 'This step is ready. In the game, this is when it would go to your crew and then to your teacher.' }),
+    SERVER ? statusBox(tested) : null));
+}
+
+// Where a saved step stands, and the one button that sends it. Editing is always allowed and never un-approves a step.
+function statusBox(tested) {
+  const m = META || { status: 'draft' }, out = [];
+  const line = (cls, id, text) => el('div', { class: 'status ' + cls, id }, text);
+  const send = label => el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'send-step', disabled: !tested, onclick: async e => { e.target.disabled = true;
+    try { await flush(); META = (await api('POST', `/steps/mine/${SERVER.week}/submit`)).step; drawSide(); } catch (x) { saveMark(x.message, true); e.target.disabled = false; } } }, label));
+  if (m.status === 'approved') out.push(line('good', 'step-status', 'Approved. This place is part of your island.'));
+  else if (m.status === 'submitted') out.push(line('', 'step-status', 'With your teacher. You will see here when it is approved or sent back.'));
+  else if (m.status === 'returned') out.push(line('warn', 'step-status', ['Your teacher sent it back', m.note ? ': ' : '.', m.note ? el('strong', { text: m.note }) : '', ' Change it, open your own lock, then send it again.']), send('Send it again'));
+  else out.push(line('', 'step-status', tested ? 'Ready to send.' : 'Not sent yet. When the list is finished and you have opened your own lock, you can send it to your teacher.'), send('Send to my teacher'));
+  if (m.has_live && !tested) out.push(line('', 'step-changed', m.status === 'returned' ? 'Your changes count once you open your own lock again.'
+    : 'You have changed this step. You can change it any time. Your changes take effect when you open your own lock again; until then the earlier version stands' + (m.status === 'approved' ? ', and it stays approved.' : '.')));
+  return el('div', {}, out);
 }
 
 // ── The trial bar: which week is being tried, and which kinds count as used. Not part of what a student sees. ──
@@ -481,7 +534,12 @@ let run = null;
 function drawPlay() {
   if (!run) run = { purse: HINT.purse, hinted: false, misses: 0, open: false };
   const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = kindNow();
-  const opened = () => { run.open = true; if (!step.tested) { step.tested = true; save(); } drawPlay(); };
+  // The author's own try. For a saved step the game checks it too, and a right answer makes this version the one that stands.
+  const opened = async attempt => {
+    if (SERVER) { try { await flush(); const r = await api('POST', `/steps/mine/${SERVER.week}/solve`, { attempt }); if (!r.ok) return miss('The game could not open it with that. Go back to Build and check your puzzle.'); META = r.step; step.tested = true; }
+      catch (e) { return miss(e.message); } }
+    else if (!step.tested) { step.tested = true; save(); }
+    run.open = true; drawPlay(); };
   const miss = text => { run.misses++; msg.replaceChildren(el('div', { class: 'msg bad', text })); };
   const hintBox = el('div', { id: 'hint-box', style: 'margin-top:10px' }, run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
     : el('button', { class: 'btn', id: 'buy-hint', disabled: run.purse < HINT.cost, onclick: () => { run.purse -= HINT.cost; run.hinted = true; drawPlay(); } }, `Buy a hint (costs ${HINT.cost} ${HINT.unit})`));
@@ -493,11 +551,11 @@ function drawPlay() {
       const turn = by => { at[d] = (at[d] + by + opts.length) % opts.length; paint(); msg.replaceChildren(); };
       return el('div', { class: 'wheel' }, el('button', { 'aria-label': `Turn wheel ${d + 1} back`, onclick: () => turn(-1) }, '◀'), face, el('button', { class: 'next', 'aria-label': `Turn wheel ${d + 1} on`, onclick: () => turn(1) }, '▶')); }));
     puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), wheels,
-      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: () => at.every((i, d) => opts[i] === StepRules.norm(step.items[d])) ? opened() : miss('The wheels grind and stop. The order is in what you just read.') }, 'Try the wheels'))];
+      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: () => at.every((i, d) => opts[i] === StepRules.norm(step.items[d])) ? opened(at.map(i => opts[i])) : miss('The wheels grind and stop. The order is in what you just read.') }, 'Try the wheels'))];
   } else if (k === 'stones') {
     const stones = StepRules.stair(step.target, step.stones, T.stones.total), need = step.stones.length, chosen = new Set();
     const tally = el('div', { class: 'count', id: 'tally', style: 'margin:8px 0' }), go = el('button', { class: 'btn go', id: 'try-lock', disabled: true, onclick: () => {
-      const total = [...chosen].reduce((a, i) => a + stones[i], 0); if (total === step.target) return opened(); chosen.clear(); paint(); miss('You land on the wrong number. The stones rattle back into place.'); } }, 'Cross on these stones');
+      const total = [...chosen].reduce((a, i) => a + stones[i], 0); if (total === step.target) return opened([...chosen].map(i => stones[i])); chosen.clear(); paint(); miss('You land on the wrong number. The stones rattle back into place.'); } }, 'Cross on these stones');
     const grid = el('div', { class: 'stones' }, stones.map((n, i) => el('button', { class: 'stone', 'aria-pressed': 'false', 'data-i': i, onclick: () => { if (chosen.has(i)) chosen.delete(i); else if (chosen.size < need) chosen.add(i); msg.replaceChildren(); paint(); } }, (n > 0 ? '+' : '−') + Math.abs(n))));
     function paint() { grid.querySelectorAll('.stone').forEach(b => b.setAttribute('aria-pressed', chosen.has(Number(b.dataset.i)) ? 'true' : 'false'));
       tally.replaceChildren(`Stones chosen: ${chosen.size} of ${need} · They add up to `, el('strong', { id: 'sum-total', text: String([...chosen].reduce((a, i) => a + stones[i], 0)) })); go.disabled = chosen.size !== need; }
@@ -505,7 +563,7 @@ function drawPlay() {
     puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), grid, tally, go];
   } else {
     const answer = el('input', { type: 'text', id: 'play-answer', maxlength: '80', placeholder: 'Type the answer', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') tryIt(); } });
-    const tryIt = () => { if (!answer.value.trim()) return; if (StepRules.matches(answer.value, step.answer)) return opened();
+    const tryIt = () => { if (!answer.value.trim()) return; if (StepRules.matches(answer.value, step.answer)) return opened(answer.value);
       miss(k === 'riddle' ? 'That is not it. Read the riddle again, slowly.' : k === 'word' ? 'That is not what it says. Check each sign against the key.' : k === 'picture' ? 'That is not it. Look at the picture again.' : 'The lock does not move. The answer is in what you just read.'); answer.select(); };
     puzzle = [k === 'word' ? [el('p', { style: 'font-weight:600', text: step.question }), codedView(step.answer, step.code), keyView(step.code)] : null,
       k === 'picture' ? el('img', { class: 'pic', id: 'play-pic', src: step.image, alt: 'A drawing by the author of this place', style: 'margin:10px 0' }) : null,
@@ -536,15 +594,25 @@ function show(which) {
   if (!token) { location.href = '/index.html'; return; }
   const teacher = localStorage.getItem('userType') === 'teacher';
   if (!teacher) document.getElementById('leave').href = '/island.html';
+  const fatal = (...kids) => { const f = document.getElementById('fatal'); f.style.display = ''; f.replaceChildren(...kids); };
   try {
-    const r = await fetch('/api/practice/template', { headers: H }); const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || 'The step builder could not be loaded.');
-    T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {};
-  } catch (e) { const f = document.getElementById('fatal'); f.style.display = ''; f.textContent = e.message; return; }
+    if (teacher) {
+      const d = await api('GET', '/practice/template');
+      T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {};
+    } else {
+      // A student's own step, kept in the game
+      const d = await api('GET', '/steps/mine?map=1');
+      if (!d.open) return fatal('Building a step is not open for your class yet. ', el('a', { href: '/island.html', style: 'color:var(--lamp)', text: 'Back to your island' }));
+      if (!d.unlock.unlocked) return fatal(el('p', { id: 'locked-line', text: `Finish ${d.unlock.need} of this week's myths to unlock your step. For each one: pass its quiz and do one more thing. You have finished ${d.unlock.done}.` }),
+        el('p', {}, d.unlock.gods.map(g => (g.won ? '✓ ' : '○ ') + g.name).join('   ')), el('a', { href: '/island.html', style: 'color:var(--lamp)', text: 'Back to your island' }));
+      T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {}; MAP = d.map_image; SERVER = { week: d.week }; META = d.step; ALLOWED = d.allowed;
+      step = Object.assign(BLANK(), d.step ? d.step.data : {}, { tested: !!(d.step && d.step.tested) });
+      saveMark(d.step ? 'Saved' : '');
+    }
+  } catch (e) { return fatal(e.message); }
   // The kinds of puzzle offered for this step: those opened by this week, less any already used on earlier steps.
   // In this trial the teacher sets the week and the used kinds in the bar above the form.
-  if (!teacher) trial = { week: T.week || 1, used: [] };
-  ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
+  if (!SERVER) ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
   if (ALLOWED.indexOf(step.type) === -1) step.type = '';
   document.getElementById('title').textContent = 'Build a step of your island';
   const goal = document.getElementById('goal'); goal.style.display = ''; goal.replaceChildren(el('div', { id: 'goal-line', text: T.goal }));

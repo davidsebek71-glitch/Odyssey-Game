@@ -153,3 +153,17 @@ show it to a friend with the answer hidden, then say how they did to get advice.
 - Rules (`clue`, `riddle`, `wordplay`, `coach`): `public/js/step_rules.js`.
 - Only the riddle box and the answer are checked. Notes, clues, coaching and the friend's try are help and never block a step.
 - The stages follow ReadWriteThink's "What Am I? Teaching Poetry through Riddles" and Kenn Nesbitt's riddle lesson at poetry4kids.com.
+
+### Island steps: a student's own step, saved in the game (`routes/steps.js`)
+
+The step template stopped being a teacher-only trial for Test Period students.
+
+- **Who:** `"students"` in `content/step_templates.json`: `off`, `test` (Test Period only, the setting now) or `everyone`.
+- **Unlock:** `week1.unlock`: the student must have won `need` (2) of the listed gods (Zeus, Hera, Athena, Prometheus). Winning a god is the quiz plus one other item, so this is "finish two myths."
+- **Table `island_steps`,** one row per student and week. `data` is the working draft, saved a moment after each change. `live` is the last version whose author opened their own lock; it is what the teacher reads. `status` is `draft`, `submitted`, `approved` or `returned`.
+- **Editing never un-approves a step.** Changes go into `data` and replace `live` only when the author opens their own lock again. The status stays as it was.
+- **The server checks the author's own try** (`StepRules.solves`) and never takes "tested" from the browser. A step is stored through `StepRules.tidy`, which keeps only the form's own fields.
+- **Student screens:** a card on the island (`public/js/steps_card.js`, one container and one script tag in `island.html`); `step_builder.html` on the student's own map, with "Saved," a status line and "Send to my teacher."
+- **Teacher:** the dashboard lists a sent step under "Waiting on you" (kind `step`) with Read, Return and Approve. `GET /api/teacher/steps?period=` lists a period's steps.
+- **Test Period reset** clears Test Period's steps.
+- Tests: `steps_api`, `steps_ui`.

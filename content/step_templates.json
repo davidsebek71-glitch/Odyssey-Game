@@ -12,6 +12,7 @@
     "Trying it: the teacher can set which week is being tried and which kinds count as already used, at the top of the trial page. That is for the trial only; in the game the week comes from the class and the used kinds from the student's own earlier steps."
   ],
   "open_to": "teacher",
+  "students": "test",
   "hint": {
     "cost": 2,
     "purse": 10,
@@ -94,6 +95,15 @@
       "min": 3,
       "max": 6,
       "total": 12
+    },
+    "unlock": {
+      "gods": [
+        "zeus",
+        "hera",
+        "athena",
+        "prometheus"
+      ],
+      "need": 2
     }
   },
   "types": {
@@ -826,5 +836,6 @@
     "5": [
       "picture"
     ]
-  }
+  },
+  "_readme_students": "open_to is for the teacher's trial page ('teacher' or 'everyone'). students says which students can build and save a step on their own island: 'off', 'test' (Test Period only) or 'everyone'. week1.unlock: a student must have won `need` of these gods (content/gods.json) before the step opens."
 }

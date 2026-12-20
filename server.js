@@ -506,12 +506,14 @@ const godRoutes = require('./routes/gods')(app, { authenticateToken, query, run,
 // The settlement (launch set P7) — one place per island that grows: settlement, town. See routes/settlement.js.
 const settlementRoutes = require('./routes/settlement')(app, { authenticateToken, query, run, points: pointRoutes, trouble: troubleRoutes, quizzes: quizRoutes, gods: godRoutes });
 // Teacher dashboard home: what is waiting on the teacher, and the class tracker
-require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes });
+// Island steps — a student's own step of their island (a place, a story part, a puzzle), saved in the game. See routes/steps.js.
+const stepRoutes = require('./routes/steps')(app, { authenticateToken, query, run, gods: godRoutes });
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes });
 // Relics (launch set P9) — what a quest piece leaves for a reader who answers its question. See routes/relics.js.
 const relicRoutes = require('./routes/relics')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
+const islandRoutes = registerIslandRoutes(app, { steps: stepRoutes, authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
 relicRoutes.attach(islandRoutes);
 // The practice island — one finished island to play, the model of what students build. See routes/practice.js.
 require('./routes/practice')(app, { authenticateToken });

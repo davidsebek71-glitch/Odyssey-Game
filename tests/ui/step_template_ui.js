@@ -278,9 +278,10 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await t.click('#start-over');
   check((await t.inputValue('#f-place_name')) === '' && (await t.locator('#checklist li.ok').count()) === 1, 'Start over clears the form');
 
-  const s = await open(A, 'student', '/step_builder.html');
+  // A student in a real class period: steps are switched on for Test Period only (content/step_templates.json, "students")
+  const s = await open(await login('student', 'stuX@test.local'), 'student', '/step_builder.html');
   await s.waitForFunction(() => document.getElementById('fatal').style.display !== 'none');
-  check(/not open yet/.test(await s.textContent('#fatal')), 'a student who types the address is told it is not open yet');
+  check(/not open for your class yet/.test(await s.textContent('#fatal')), 'a student in a real class period who types the address is told it is not open yet');
 
   const errs = pages.flatMap(p => p.errs).filter(e => !/403/.test(e));
   check(errs.length === 0, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);

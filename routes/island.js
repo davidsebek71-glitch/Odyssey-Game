@@ -72,7 +72,7 @@ function readScores(parts, given) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement, relics } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement, relics, steps } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -882,6 +882,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (quizzes) cleared.quiz_attempts = quizzes.resetPeriod(TEST_PERIOD);
       if (gods) cleared.frame_marks = frameMarks;
       if (settlement) cleared.island_settlements = settlement.resetPeriod(TEST_PERIOD);
+      if (steps) cleared.island_steps = steps.resetPeriod(TEST_PERIOD);
       if (relics) cleared.island_relics = relicsCleared;
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }

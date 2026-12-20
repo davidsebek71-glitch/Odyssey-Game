@@ -111,7 +111,7 @@
       .catch(function (e) { flash = { ok: false, text: e.message }; draw(); });
   }
   function review(w, action, note, scores) {
-    var url = w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
+    var url = w.kind === 'step' ? '/teacher/steps/' + w.id + '/review' : w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
     var body = { action: action, note: note || '' };
     if (scores) body.scores = scores;
     return act(api('POST', url, body).then(function (r) { if (scores) { delete scoreDraft[w.kind + ':' + w.id + ':' + w.student_id]; scoring = null; } return r; }),
@@ -127,13 +127,13 @@
         [el('div', { style: S.muted, text: label }), el('div', { style: 'font-size:1.6rem;font-weight:700;color:' + (hot && n ? '#f0c75e' : '#fff'), text: String(n) })]);
     };
     var tiles = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px' }, [
-      tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
+      tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), c.steps ? tile(c.steps, 'Island steps', true, 'th-count-steps') : null, tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
       data.names_need_approval ? tile(c.names || 0, 'Settlement names', true, 'th-count-names') : null,
       tile(c.locked, 'Locked quizzes', true, 'th-count-locked'),
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
       var key = w.kind + ':' + w.id + ':' + w.student_id, kids = [];
-      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
+      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'step' ? 'a step of their island, week ' + w.week + ' (the answer is shown under Read)' : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
         if (w.text || w.relic) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
