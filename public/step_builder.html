@@ -74,6 +74,25 @@
   .wheel { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 6px; background: radial-gradient(circle at 50% 30%, #3b3320, #1c1a12); }
   .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; color: var(--ink); }
   .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.06em; }
+  /* The riddle workshop */
+  .stage { border-left: 3px solid var(--bronze-dim); padding: 2px 0 6px 14px; margin: 18px 0 0; }
+  .stage h3 { font-family: 'Cinzel', serif; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--lamp); margin: 0 0 4px; }
+  .stage h3 .n { color: var(--bronze); margin-right: 8px; }
+  .stage textarea { min-height: 84px; }
+  .stage textarea#f-question { min-height: 170px; }
+  .model { margin: 8px 0; }
+  .model summary { cursor: pointer; color: var(--bronze); font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+  .verse { white-space: pre-line; }
+  .clue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 10px; margin: 6px 0 2px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.02rem; }
+  .clue input[type=text] { width: auto; flex: 1 1 120px; min-width: 90px; padding: 5px 8px; border-color: #c9a25a; }
+  .clue .tools { margin-left: auto; display: flex; gap: 4px; }
+  .clue .tools button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid #b9b3a3; background: #f4f1e8; color: #111; cursor: pointer; }
+  .clue .tools button[disabled] { opacity: 0.35; cursor: default; }
+  .cluetip { font-size: 0.8rem; color: var(--muted); margin: 0 0 6px 4px; }
+  .idea { font-size: 0.82rem; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 3px 10px; cursor: pointer; background: rgba(201,162,90,0.12); color: var(--ink); }
+  .veil { position: fixed; inset: 0; background: #0b1518; z-index: 50; display: grid; place-items: center; padding: 20px; overflow: auto; }
+  .veil .inner { max-width: 640px; width: 100%; }
+  .veil .page { font-size: 1.5rem; line-height: 1.8; padding: 26px 28px; }
   .pic { max-width: 100%; border-radius: 8px; display: block; background: #fff; }
 </style>
 </head>
@@ -104,7 +123,8 @@ const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token
 const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
 let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
 const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
-  target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false });
+  target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
+  riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
 let step = BLANK();
 try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
 // For the trial only: which week is being tried, and which kinds count as already used
@@ -208,7 +228,7 @@ function storyPicker(mode, max, empty) {
   redrawPick();
   return box;
 }
-let redrawChosen = () => {};
+let redrawChosen = () => {}, redrawStory = () => {};
 
 // Part 4: the boxes and tools for the kind of puzzle chosen
 function puzzleFields() {
@@ -230,9 +250,7 @@ function puzzleFields() {
         el('label', { for: 'f-code', text: 'Which code? The game writes your word in it.' }), codeSel, el('div', { id: 'preview' }));
     }
   }
-  if (k === 'riddle') out.push(el('div', { class: 'chips', style: 'margin-top:10px' }, (TYPES.riddle.starters || []).map(st => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-question'); if (!f.value.trim()) { f.value = st; set('question', f.value); } f.focus(); } }, st))),
-    ...field('question', 'Your riddle (it must also be in your story part, exactly as you write it here)', { max: 400, placeholder: 'Write the riddle, then copy it into your story part where someone asks it.' }),
-    ...field('answer', `The answer (up to ${T.answer.max_words} words)`, { max: 60, placeholder: 'What is it?' }));
+  if (k === 'riddle') out.push(...riddleWorkshop());
   if (k === 'order') {
     const seq = el('div', { class: 'seq', id: 'seq' });
     redrawChosen = () => seq.replaceChildren(...[0, 1, 2].map(i => el('div', { class: 'slot' + ((step.items || [])[i] ? '' : ' empty') }, `${['First', 'Second', 'Third'][i]}: `, (step.items || [])[i] ? el('strong', { text: step.items[i] }) : 'tap a word')));
@@ -265,6 +283,90 @@ function puzzleFields() {
   }
   return out;
 }
+// Part 4, a riddle: the riddle workshop. It walks a student through the way riddle writing is taught:
+// solve a few, start from the answer, collect true things about it, turn them into clues with a twist,
+// put the clue that gives most away last, place the riddle in the story part, and try it on someone.
+// Only the riddle box (#f-question) and the answer (#f-answer) are checked; everything else is help.
+function riddleWorkshop() {
+  const W = TYPES.riddle.workshop || { frames: [], models: [], lines: { min: 3, max: 6 }, wordplay: {}, friend: {} };
+  const built = () => StepRules.riddle(step.riddle_lines, W.frames);
+  const keep = () => { step.tested = false; save(); };
+  const stage = (n, title, help, ...kids) => el('div', { class: 'stage', id: 'riddle-stage-' + n }, el('h3', {}, el('span', { class: 'n', text: String(n) }), title), help ? el('p', { class: 'help', text: help }) : null, ...kids);
+
+  // 5 (made first, the other stages write into it): the riddle itself, coaching, and the button that places it in the story part
+  const box = el('textarea', { id: 'f-question', maxlength: '600', placeholder: 'Your clues will appear here, one to a line. You can also write or polish your riddle here by hand.',
+    oninput: e => { set('question', e.target.value); step.riddle_hand = e.target.value.trim() !== built().trim(); save(); coach(); } });
+  box.value = step.question || '';
+  const coachBox = el('div', { id: 'riddle-coach-box' }), placeLine = el('div', { class: 'count', id: 'riddle-place-line' });
+  const inStory = () => !!step.question.trim() && StepRules.holds(step.story, step.question);
+  function coach() {
+    const q = step.question.trim();
+    const rebuild = step.riddle_hand && built() ? el('button', { class: 'chip', id: 'riddle-rebuild', type: 'button', onclick: () => { step.riddle_hand = false; write(); } }, 'Write it again from my clues') : null;
+    coachBox.replaceChildren(...(q ? [el('ul', { class: 'list', id: 'riddle-coach' }, StepRules.coach(q, step.answer, W.lines).map(c => el('li', { class: c.ok && !c.tip ? 'ok' : '', 'data-key': c.key, text: c.text })))] : []), rebuild || '');
+    placeLine.textContent = !q ? '' : inStory() ? 'Your riddle is in your story part. Go up and write a sentence before it that says who asks it, or where it is carved.' : 'Your riddle is not in your story part yet.';
+    const b = document.getElementById('riddle-place'); if (b) b.disabled = !q || inStory();
+  }
+  // Clues → the riddle box, unless the student has taken over the wording by hand
+  function write() { if (!step.riddle_hand) { box.value = built(); set('question', box.value); } coach(); }
+  const place = () => { const q = step.question.trim(); if (!q) return; let s = step.story || '';
+    if (step.riddle_placed && s.indexOf(step.riddle_placed) !== -1) s = s.split(step.riddle_placed).join(q); else s = s.replace(/\s+$/, '') + (s.trim() ? '\n\n' : '') + q;
+    step.riddle_placed = q; document.getElementById('f-story').value = s; set('story', s); document.getElementById('story-count').textContent = storyCountText(); coach(); };
+
+  // 3: what is true about the answer, and words it shares with living things
+  const notes = el('textarea', { id: 'f-riddle-notes', maxlength: '600', placeholder: 'Jot down anything. Nobody marks this. e.g. cold, always moving, has a mouth and a bed, starts small in the hills, you can never step in the same one twice', oninput: e => { step.riddle_notes = e.target.value; save(); } });
+  notes.value = step.riddle_notes || '';
+  const shared = el('div', { id: 'riddle-shared' });
+  const jot = w => { notes.value = (notes.value.trim() ? notes.value.replace(/\s+$/, '') + ', ' : '') + w; step.riddle_notes = notes.value; save(); notes.focus(); };
+  function drawShared() {
+    const a = StepRules.bare(step.answer), words = StepRules.wordplay(step.answer, W.wordplay);
+    shared.replaceChildren(...(!a ? [] : words.length ? [el('p', { class: 'help', style: 'margin:8px 0 4px', text: `Riddle gold: words that go with "${a}" and also with people or animals. Tap one to add it to your notes.` }),
+      el('div', { class: 'chips' }, words.map(w => el('button', { class: 'idea', type: 'button', onclick: () => jot(w) }, w)))]
+      : [el('p', { class: 'help', style: 'margin:8px 0 0', text: 'Hunt for riddle gold: does it have a part named like a body part (a mouth, an eye, teeth, legs, a face, a tongue)? Does it do something people do (run, sing, sleep, eat, weep)?' })]));
+  }
+
+  // 4: clues from frames. Each clue is a sentence with gaps.
+  const rows = el('div', { id: 'riddle-clues' }), adders = el('div', { class: 'chips', id: 'riddle-frames' });
+  function drawRows() {
+    const L = step.riddle_lines, move = (i, by) => { const x = L.splice(i, 1)[0]; L.splice(i + by, 0, x); keep(); drawRows(); write(); };
+    rows.replaceChildren(...(L.length ? L.flatMap((line, i) => { const f = W.frames.find(x => x.key === line.f); if (!f) return [];
+      const gap = g => { const inp = el('input', { type: 'text', id: `clue-${i}-${g}`, maxlength: '80', placeholder: 'e.g. ' + f[g], 'aria-label': `Clue ${i + 1}, gap ${g === 'a' ? 1 : 2}`, oninput: e => { line[g] = e.target.value; keep(); write(); } }); inp.value = line[g] || ''; return inp; };
+      const parts = f.text.split(/(\{a\}|\{b\})/).filter(Boolean).map(p => p === '{a}' ? gap('a') : p === '{b}' ? gap('b') : el('span', { text: p.trim() }));
+      return [el('div', { class: 'clue', 'data-frame': f.key }, ...parts, el('span', { class: 'tools' },
+        el('button', { type: 'button', 'aria-label': `Move clue ${i + 1} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+        el('button', { type: 'button', 'aria-label': `Move clue ${i + 1} down`, disabled: i === L.length - 1, onclick: () => move(i, 1) }, '↓'),
+        el('button', { type: 'button', 'aria-label': `Remove clue ${i + 1}`, onclick: () => { L.splice(i, 1); keep(); drawRows(); write(); } }, '✕'))),
+        el('div', { class: 'cluetip', text: f.tip })]; })
+      : [el('p', { class: 'help', style: 'margin:6px 0', text: 'No clues yet. Tap a clue shape above to start. Three is enough.' })]));
+    adders.replaceChildren(...W.frames.map(f => el('button', { class: 'chip', type: 'button', disabled: L.length >= W.lines.max, onclick: () => { L.push({ f: f.key, a: '', b: '' }); keep(); drawRows(); const inp = document.getElementById(`clue-${L.length - 1}-a`); if (inp) inp.focus(); } }, f.label)));
+  }
+
+  // 6: try it on someone. The riddle alone fills the screen, so the answer on the form stays hidden.
+  const advice = el('div', { id: 'riddle-friend-advice' });
+  const drawAdvice = () => advice.replaceChildren(...(step.riddle_friend && W.friend[step.riddle_friend] ? [el('div', { class: 'msg good', text: W.friend[step.riddle_friend] })] : []));
+  const showFriend = () => { const veil = el('div', { class: 'veil', id: 'riddle-veil', role: 'dialog', 'aria-label': 'Your riddle, for a friend to try' });
+    const done = key => { veil.remove(); if (key) { step.riddle_friend = key; save(); drawAdvice(); } };
+    veil.append(el('div', { class: 'inner' }, el('p', { class: 'help', text: 'Read it out, or turn the screen. Do not help.' }), el('div', { class: 'page verse', id: 'riddle-veil-text', text: step.question.trim() }),
+      el('p', { class: 'help', style: 'margin:16px 0 6px', text: 'What happened?' }),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, el('button', { class: 'btn', id: 'friend-first', onclick: () => done('first') }, 'They got it at the first clue'), el('button', { class: 'btn go', id: 'friend-thinking', onclick: () => done('thinking') }, 'They got it after thinking'),
+        el('button', { class: 'btn', id: 'friend-never', onclick: () => done('never') }, 'They could not get it'), el('button', { class: 'btn', id: 'friend-close', onclick: () => done('') }, 'Close'))));
+    document.body.append(veil); };
+
+  const answer = field('answer', `The answer (up to ${T.answer.max_words} words)`, { max: 60, placeholder: 'e.g. a river', after: () => { drawShared(); coach(); } });
+  drawShared(); drawRows(); drawAdvice();
+  const out = [
+    el('p', { class: 'help', id: 'riddle-intro', style: 'margin:12px 0 0', text: W.intro }),
+    stage(1, 'Warm up: solve three', 'Guess each one before you look. Then see how it was made. You are about to use the same tricks.',
+      W.models.map((m, i) => el('div', { class: 'model' }, el('div', { class: 'page verse', text: m.riddle }), el('details', { id: 'model-' + i }, el('summary', { text: 'Show the answer and how it works' }), el('p', { style: 'margin:6px 0 0' }, el('strong', { text: m.answer + '. ' }), m.how))))),
+    stage(2, 'Start with your answer', 'Riddle writers work backwards: the answer comes first. Choose a thing a player could see or touch in your story part, such as an object, an animal or a place. A thing is far easier to riddle than an idea like "courage."', ...answer),
+    stage(3, 'Collect what is true about it', W.notes_prompt, el('label', { for: 'f-riddle-notes', text: 'Your notes' }), notes, shared),
+    stage(4, 'Turn your notes into clues', `Tap a clue shape and fill the gaps. Speak as the thing itself. Every clue must be true. Aim for ${W.lines.min} to ${W.lines.max} clues.`, adders, rows),
+    stage(5, 'Your riddle', 'This is what the player reads. Put the clue that gives the most away last. You can polish the words here.', el('label', { for: 'f-question', text: 'Your riddle' }), box, coachBox,
+      el('p', { style: 'margin:10px 0 4px' }, el('button', { class: 'btn', id: 'riddle-place', type: 'button', onclick: place }, 'Put my riddle into my story part')), placeLine),
+    stage(6, 'Try it on someone', 'A riddle is not finished until someone has tried it. This shows your riddle with the answer hidden.',
+      el('p', { style: 'margin:0' }, el('button', { class: 'btn', id: 'riddle-friend', type: 'button', onclick: () => { if (step.question.trim()) showFriend(); } }, 'Show it to a friend')), advice)];
+  redrawStory = coach; setTimeout(coach, 0);
+  return out;
+}
 // What the game makes from the student's choices: the word in code, or the full stair
 function drawPreview() {
   const box = document.getElementById('preview'); if (!box) return;
@@ -284,11 +386,11 @@ function drawForm() {
   const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
   mythSel.value = step.myth || '';
   // The kinds on offer now, and the kinds not on offer (opening later, or already used)
-  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false }); save(); drawForm(); drawSide(); } },
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
     el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
     Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
   typeSel.value = step.type || '';
-  redrawPick = () => {}; redrawChosen = () => {};
+  redrawPick = () => {}; redrawChosen = () => {}; redrawStory = () => {};
   const fields = puzzleFields();
   form.replaceChildren(
     el('details', { class: 'card example', id: 'example' }, el('summary', { text: 'See a finished example first' }),
@@ -300,7 +402,7 @@ function drawForm() {
     card(2, 'Which myth are you borrowing from?', 'Your place should work the way one of this week\'s myths works. Choose one of the myths you finished, and say what you took from it.',
       el('label', { for: 'f-myth', text: 'Myth' }), mythSel, ...field('borrowed', 'What did you borrow from it? (one sentence)', { max: 240, placeholder: 'e.g. Someone takes something for others and pays a price.' })),
     card(3, 'Write your story part', 'This is what a player reads when they arrive. Write it to "you." It should touch the trouble on your island. The rules of your puzzle, and everything a player needs to solve it, have to be in here.',
-      ...field('story', 'Your story part', { area: true, after: () => { storyCount.textContent = storyCountText(); redrawPick(); } }), storyCount),
+      ...field('story', 'Your story part', { area: true, after: () => { storyCount.textContent = storyCountText(); redrawPick(); redrawStory(); } }), storyCount),
     card(4, 'Choose your puzzle and make it', `You may choose from ${ALLOWED.length} kind${ALLOWED.length === 1 ? '' : 's'} of puzzle for this place. More kinds open as your island grows, and a kind you have used will not be offered again. Whatever you choose, its rules have to be in your story part.`,
       el('label', { for: 'f-type', text: 'Kind of puzzle' }), typeSel,
       step.type ? el('p', { class: 'help', id: 'type-blurb', style: 'margin:8px 0 0' }, TYPES[step.type].blurb, ' ', el('strong', { text: TYPES[step.type].rule })) : null, ...fields),
@@ -371,7 +473,7 @@ function drawPlay() {
       miss(k === 'riddle' ? 'That is not it. Read the riddle again, slowly.' : k === 'word' ? 'That is not what it says. Check each sign against the key.' : k === 'picture' ? 'That is not it. Look at the picture again.' : 'The lock does not move. The answer is in what you just read.'); answer.select(); };
     puzzle = [k === 'word' ? [el('p', { style: 'font-weight:600', text: step.question }), codedView(step.answer, step.code), keyView(step.code)] : null,
       k === 'picture' ? el('img', { class: 'pic', id: 'play-pic', src: step.image, alt: 'A drawing by the author of this place', style: 'margin:10px 0' }) : null,
-      el('label', { for: 'play-answer', id: 'play-question', text: k === 'riddle' ? 'Answer the riddle: ' + step.question : k === 'word' ? 'What does it say?' : step.question }), answer,
+      el('label', { for: 'play-answer', id: 'play-question', style: 'white-space:pre-line', text: k === 'riddle' ? 'Answer the riddle: ' + step.question : k === 'word' ? 'What does it say?' : step.question }), answer,
       el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: tryIt }, k === 'lock' ? 'Try the lock' : 'Try your answer'))];
   }
   const left = el('div', {}, el('div', { class: 'card' }, el('div', { class: 'map', style: 'cursor:default' }, mapSvg(null))),

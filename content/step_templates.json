@@ -84,7 +84,7 @@
     "week": 1,
     "riddle": {
       "min_words": 6,
-      "max_words": 60
+      "max_words": 80
     },
     "lead": {
       "min_chars": 10,
@@ -106,14 +106,504 @@
     "riddle": {
       "name": "A riddle to answer",
       "built": true,
-      "blurb": "Someone or something in your story part asks a riddle. The player has to work out the answer.",
+      "blurb": "Someone or something in your story part asks a riddle. The player has to work out the answer. The riddle workshop below helps you build one clue at a time.",
       "rule": "The riddle has to be asked in your story part, word for word.",
-      "starters": [
-        "I have … but no …",
-        "The more you take from me, the …",
-        "What has … yet never …?",
-        "I am born in … and die in …"
-      ]
+      "workshop": {
+        "_readme": "The riddle workshop: how the form helps a student write a riddle. The steps follow how riddle writing is taught (ReadWriteThink, 'What Am I? Teaching Poetry through Riddles'; Kenn Nesbitt, poetry4kids): start with the answer, collect true things about it, speak as the thing, twist a clue with 'but', keep it short, save the clue that gives most away for last, and try it on someone.",
+        "lines": {
+          "min": 3,
+          "max": 6
+        },
+        "intro": "Riddles are older than the myths you are reading. The Sphinx sat at the gates of Thebes and asked every traveller one. A good riddle tells the truth in a way that sends the listener the wrong way.",
+        "models": [
+          {
+            "riddle": "I have a mouth but never speak, and a bed but never sleep. I run, but I have no legs. What am I?",
+            "answer": "A river",
+            "how": "This is the \"I have … but no …\" clue, three times. A river shares the words mouth, bed and run with living things, and the riddle uses the wrong meaning on purpose."
+          },
+          {
+            "riddle": "I walk on four legs in the morning, two legs at noon, and three legs in the evening. What am I?",
+            "answer": "A person",
+            "how": "This is the Sphinx's riddle. It shows one thing at three different times: a baby crawls, a grown person walks, an old person leans on a stick. Morning, noon and evening stand for a whole life."
+          },
+          {
+            "riddle": "The more of me you take, the more you leave behind. What am I?",
+            "answer": "Footsteps",
+            "how": "This is a \"the more …, the …\" clue. It sounds impossible until you see it, and then it is plainly true."
+          }
+        ],
+        "frames": [
+          {
+            "key": "has",
+            "label": "I have … but no …",
+            "text": "I have {a} but no {b}.",
+            "a": "a mouth",
+            "b": "voice",
+            "tip": "Best with a word your answer shares with a living thing."
+          },
+          {
+            "key": "does",
+            "label": "I … but never …",
+            "text": "I {a} but never {b}.",
+            "a": "run",
+            "b": "walk",
+            "tip": "Something it does, and something you would expect to go with that."
+          },
+          {
+            "key": "like",
+            "label": "I am like … when …",
+            "text": "I am like {a} when {b}.",
+            "a": "a mirror",
+            "b": "I am still",
+            "tip": "Compare it to something very different that it sometimes looks or acts like."
+          },
+          {
+            "key": "when",
+            "label": "When I am …, I …",
+            "text": "When I am {a}, I {b}.",
+            "a": "young",
+            "b": "stand tall",
+            "tip": "Use two of these to show how it changes, the way the Sphinx did."
+          },
+          {
+            "key": "more",
+            "label": "The more …, the …",
+            "text": "The more {a}, the {b}.",
+            "a": "you take from me",
+            "b": "bigger I grow",
+            "tip": "Something that sounds backwards and is still true."
+          },
+          {
+            "key": "find",
+            "label": "You will find me …",
+            "text": "You will find me {a}.",
+            "a": "wherever the ground is lowest",
+            "tip": "Where it is, without naming the place too plainly."
+          },
+          {
+            "key": "own",
+            "label": "A clue in my own words",
+            "text": "{a}",
+            "a": "I am older than the hills I cut through.",
+            "tip": "Speak as the thing: start with I."
+          }
+        ],
+        "notes_prompt": "What is true about it? What does it look like, where is it, what does it do, what does it have, what is it missing?",
+        "wordplay": {
+          "river": [
+            "mouth",
+            "bed",
+            "bank",
+            "runs",
+            "falls"
+          ],
+          "stream": [
+            "bed",
+            "runs",
+            "babbles"
+          ],
+          "sea": [
+            "arms",
+            "bed",
+            "waves",
+            "roars"
+          ],
+          "wave": [
+            "crest",
+            "breaks",
+            "waves hello"
+          ],
+          "clock": [
+            "hands",
+            "face",
+            "ticks",
+            "tells"
+          ],
+          "sundial": [
+            "face",
+            "tells time",
+            "shadow"
+          ],
+          "needle": [
+            "eye",
+            "point"
+          ],
+          "comb": [
+            "teeth"
+          ],
+          "saw": [
+            "teeth",
+            "bites"
+          ],
+          "key": [
+            "teeth",
+            "turns",
+            "opens"
+          ],
+          "bottle": [
+            "neck",
+            "mouth"
+          ],
+          "jar": [
+            "mouth",
+            "neck",
+            "lid"
+          ],
+          "cup": [
+            "lip",
+            "handle",
+            "holds"
+          ],
+          "bowl": [
+            "lip",
+            "holds"
+          ],
+          "shoe": [
+            "tongue",
+            "sole",
+            "eyes"
+          ],
+          "sandal": [
+            "sole",
+            "straps"
+          ],
+          "table": [
+            "legs",
+            "top"
+          ],
+          "chair": [
+            "arms",
+            "legs",
+            "back"
+          ],
+          "bed": [
+            "head",
+            "foot",
+            "legs"
+          ],
+          "mountain": [
+            "foot",
+            "face",
+            "shoulder",
+            "crown"
+          ],
+          "hill": [
+            "foot",
+            "brow"
+          ],
+          "cave": [
+            "mouth",
+            "throat",
+            "echoes"
+          ],
+          "nail": [
+            "head",
+            "point"
+          ],
+          "hammer": [
+            "head",
+            "face",
+            "claw"
+          ],
+          "arrow": [
+            "head",
+            "flies",
+            "point"
+          ],
+          "bow": [
+            "arms",
+            "string",
+            "bends"
+          ],
+          "sword": [
+            "tongue",
+            "edge",
+            "bites",
+            "sings"
+          ],
+          "shield": [
+            "face",
+            "boss",
+            "arm"
+          ],
+          "ship": [
+            "bow",
+            "ribs",
+            "belly",
+            "runs"
+          ],
+          "boat": [
+            "ribs",
+            "belly",
+            "nose"
+          ],
+          "sail": [
+            "belly",
+            "drinks the wind"
+          ],
+          "anchor": [
+            "arms",
+            "bites",
+            "holds"
+          ],
+          "net": [
+            "mouth",
+            "eyes",
+            "catches"
+          ],
+          "tree": [
+            "bark",
+            "trunk",
+            "limbs",
+            "rings",
+            "crown",
+            "leaves"
+          ],
+          "olive": [
+            "pit",
+            "skin",
+            "branch"
+          ],
+          "corn": [
+            "ears",
+            "silk"
+          ],
+          "wheat": [
+            "ears",
+            "head",
+            "beard"
+          ],
+          "grape": [
+            "skin",
+            "bunch"
+          ],
+          "potato": [
+            "eyes",
+            "skin"
+          ],
+          "fire": [
+            "tongues",
+            "eats",
+            "dances",
+            "breath"
+          ],
+          "flame": [
+            "tongue",
+            "licks",
+            "dances"
+          ],
+          "candle": [
+            "wick",
+            "weeps",
+            "grows shorter"
+          ],
+          "lamp": [
+            "neck",
+            "tongue",
+            "eye"
+          ],
+          "torch": [
+            "head",
+            "tongue"
+          ],
+          "ember": [
+            "glows",
+            "sleeps",
+            "eye"
+          ],
+          "wind": [
+            "breath",
+            "howls",
+            "fingers",
+            "whispers"
+          ],
+          "storm": [
+            "eye",
+            "roars",
+            "tears"
+          ],
+          "cloud": [
+            "weeps",
+            "belly",
+            "wanders"
+          ],
+          "rain": [
+            "falls",
+            "drums",
+            "feet"
+          ],
+          "shadow": [
+            "follows",
+            "grows",
+            "has no weight"
+          ],
+          "echo": [
+            "answers",
+            "voice",
+            "has no mouth"
+          ],
+          "moon": [
+            "face",
+            "horns",
+            "wanes"
+          ],
+          "sun": [
+            "face",
+            "eye",
+            "rises",
+            "sets"
+          ],
+          "star": [
+            "points",
+            "falls",
+            "eye"
+          ],
+          "road": [
+            "runs",
+            "forks",
+            "shoulder"
+          ],
+          "path": [
+            "runs",
+            "winds",
+            "forks"
+          ],
+          "bridge": [
+            "arms",
+            "back",
+            "feet"
+          ],
+          "door": [
+            "jaw",
+            "mouth",
+            "knocks"
+          ],
+          "gate": [
+            "mouth",
+            "bars",
+            "swings"
+          ],
+          "wall": [
+            "face",
+            "foot",
+            "ears"
+          ],
+          "tower": [
+            "foot",
+            "crown",
+            "eye"
+          ],
+          "well": [
+            "mouth",
+            "throat",
+            "eye"
+          ],
+          "loom": [
+            "teeth",
+            "arms",
+            "sings"
+          ],
+          "thread": [
+            "tail",
+            "runs",
+            "ties"
+          ],
+          "rope": [
+            "tail",
+            "bites",
+            "holds"
+          ],
+          "book": [
+            "spine",
+            "leaves",
+            "speaks"
+          ],
+          "scroll": [
+            "tongue",
+            "sleeps rolled up"
+          ],
+          "mirror": [
+            "face",
+            "answers",
+            "never lies"
+          ],
+          "bell": [
+            "tongue",
+            "mouth",
+            "lip",
+            "sings"
+          ],
+          "lyre": [
+            "arms",
+            "strings",
+            "voice"
+          ],
+          "flute": [
+            "mouth",
+            "throat",
+            "voice",
+            "holes"
+          ],
+          "drum": [
+            "skin",
+            "belly",
+            "voice"
+          ],
+          "coin": [
+            "head",
+            "tail",
+            "face"
+          ],
+          "ring": [
+            "no beginning",
+            "no end",
+            "mouth"
+          ],
+          "egg": [
+            "shell",
+            "no door"
+          ],
+          "snake": [
+            "tongue",
+            "skin it leaves"
+          ],
+          "spider": [
+            "web",
+            "eight legs",
+            "spins"
+          ],
+          "owl": [
+            "face",
+            "asks who"
+          ],
+          "bee": [
+            "sting",
+            "sings"
+          ],
+          "horse": [
+            "shoes",
+            "mane"
+          ],
+          "fish": [
+            "scales",
+            "school"
+          ],
+          "bone": [
+            "marrow",
+            "white"
+          ],
+          "tooth": [
+            "root",
+            "crown",
+            "bites"
+          ]
+        },
+        "friend": {
+          "first": "Too easy is the easiest thing to fix. Find the clue that gave it away and move it to the bottom with the ↓ button, or give it a twist with \"but\".",
+          "thinking": "That is exactly right. A good riddle makes the solver think, and then say \"of course.\" Keep it.",
+          "never": "Ask what they guessed. If their guess fits every clue, your clues are true of too many things. Add one clue that only your answer fits, and put it last. Then make sure your hint points the right way."
+        }
+      }
     },
     "word": {
       "name": "A word puzzle",

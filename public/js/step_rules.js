@@ -42,6 +42,41 @@
   // Numbers typed as "38, -12, 45": whole numbers only
   function numbers(text) { return String(text || '').split(/[\s,;]+/).filter(Boolean).map(function (x) { return /^[+-]?\d+$/.test(x.replace('−', '-')) ? parseInt(x.replace('−', '-'), 10) : NaN; }); }
 
+  // ── The riddle workshop (content/step_templates.json, types.riddle.workshop) ──
+  // One clue from its frame: "I have {a} but no {b}." with the student's words in the gaps. An unfinished clue is ''.
+  function clue(line, frames) {
+    var f = null; (frames || []).forEach(function (x) { if (x.key === (line || {}).f) f = x; });
+    if (!f) return '';
+    var a = String((line || {}).a || '').trim(), b = String((line || {}).b || '').trim();
+    if (!a || (f.text.indexOf('{b}') !== -1 && !b)) return '';
+    var t = f.text.replace('{a}', a).replace('{b}', b).replace(/\s+/g, ' ').trim();
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    return /[.!?]$/.test(t) ? t : t.replace(/[.,;:]*$/, '') + '.';
+  }
+  // The whole riddle: each finished clue on its own line, then the question every riddle ends on
+  function riddle(lines, frames) {
+    var out = (lines || []).map(function (l) { return clue(l, frames); }).filter(Boolean);
+    return out.length ? out.join('\n') + '\nWhat am I?' : '';
+  }
+  // Words a riddle's answer shares with living things or other meanings ("a river has a mouth and a bed")
+  function wordplay(answer, dict) {
+    var w = bare(answer).split(' ').pop() || '';
+    return (dict && (dict[w] || dict[w.replace(/s$/, '')] || dict[w.replace(/es$/, '')])) || [];
+  }
+  // Coaching on a riddle. Nothing here stops a step; it is advice shown beside the riddle.
+  function coach(text, answer, limits) {
+    var lim = limits || { min: 3, max: 6 }, body = String(text || '').replace(/what am i\??\s*$/i, '');
+    var clues = body.split(/\n|(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean).length;
+    var a = bare(answer), n = ' ' + norm(body) + ' ';
+    return [
+      { key: 'length', ok: clues >= lim.min && clues <= lim.max, text: clues < lim.min ? 'Aim for ' + lim.min + ' to ' + lim.max + ' clues. You have ' + clues + '.' : clues > lim.max ? 'That is ' + clues + ' clues. A riddle people can remember has ' + lim.max + ' at most.' : 'It has ' + clues + ' clues, a good length to remember.' },
+      { key: 'secret', ok: !a || !holds(body, a), text: a && holds(body, a) ? 'It says the answer out loud. Take "' + a + '" out.' : 'It never says the answer.' },
+      { key: 'voice', ok: /(^| )(i|me|my|im)( |$)/.test(n.trim()), text: /(^| )(i|me|my|im)( |$)/.test(n.trim()) ? 'It speaks as the thing itself.' : 'Let the thing speak: start a clue with I.' },
+      { key: 'twist', ok: /( but | never | no | yet | without | cannot | cant | not | the more )/.test(n), text: /( but | never | no | yet | without | cannot | cant | not | the more )/.test(n) ? 'At least one clue has a twist in it.' : 'Give one clue a twist: something it has BUT lacks, or does BUT never does.' },
+      { key: 'last', ok: true, tip: true, text: 'Put the clue that gives the most away last. If a friend guesses it at the first clue, move that clue down.' }
+    ];
+  }
+
   // Which kinds of puzzle a student may choose for this step: every kind opened by this week, less the kinds
   // already used on earlier steps, and only kinds that are built. `opens` is { "1": ["lock","riddle"], "2": [...] }.
   function choices(opens, types, week, used) {
@@ -72,7 +107,7 @@
     if (kind === 'riddle') {
       // The rules of the puzzle must be in the story part: the riddle is asked there, word for word
       var rw = count(q), lim = t.riddle || { min_words: 6, max_words: 60 };
-      add('question', rw >= lim.min_words && rw <= lim.max_words && holds(s.story, q), rw < lim.min_words ? 'Write your riddle (at least ' + lim.min_words + ' words).' : rw > lim.max_words ? 'Keep your riddle to ' + lim.max_words + ' words.' : 'Your riddle has to be asked in your story part, word for word. Copy it in where someone asks it.', 'The riddle is asked in your story part.');
+      add('question', rw >= lim.min_words && rw <= lim.max_words && holds(s.story, q), rw < lim.min_words ? 'Write your riddle (at least ' + lim.min_words + ' words).' : rw > lim.max_words ? 'Keep your riddle to ' + lim.max_words + ' words.' : 'Your riddle has to be asked in your story part, word for word. Use the button under your riddle to put it in, then say who asks it.', 'The riddle is asked in your story part.');
       add('answer', an >= 1 && an <= t.answer.max_words, !an ? 'Type the answer to your riddle.' : 'Keep the answer to ' + t.answer.max_words + ' words.', 'The riddle has its answer.');
       add('fair', !(an && (holds(q, a) || holds(q, bare(a)))), 'Your riddle says its own answer. Take the answer out of the riddle.', 'The riddle does not say its own answer.');
     } else if (kind === 'word') {
@@ -120,5 +155,5 @@
   }
   var ready = function (step, t, allowed) { return check(step, t, allowed).every(function (c) { return c.ok; }); };
 
-  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
+  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, coach: coach, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
 });

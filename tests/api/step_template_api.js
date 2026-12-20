@@ -34,6 +34,21 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   const rf = (change, key) => R.check(Object.assign({}, rid, change), t, both).find(c => c.key === key);
   note(!rf({ story: done.story }, 'question').ok && /has to be asked in your story part, word for word/.test(rf({ story: done.story }, 'question').text), 'a riddle that is not in the story part is held back: the rules of the puzzle must be in the story');
   note(!rf({ question: 'What am I?' }, 'question').ok && !rf({ answer: '' }, 'answer').ok && !rf({ question: RIDDLE + ' A river?', story: rid.story + ' A river?' }, 'fair').ok && !rf({ hint_text: 'It is a river, obviously, look.' }, 'hint').ok, 'too short a riddle, no answer, a riddle that says its own answer, and a hint that says it are all held back');
+  // The riddle workshop: clue shapes with gaps, model riddles to solve first, shared words, and coaching
+  const W = types.riddle.workshop, fr = W.frames;
+  note(W.models.length === 3 && W.models.every(m => m.riddle && m.answer && m.how && !R.holds(m.riddle, R.bare(m.answer))) && /four legs in the morning/.test(W.models[1].riddle) && fr.length === 7 && fr.every(f => f.label && f.tip && f.text.includes('{a}')) && W.lines.min === 3 && W.lines.max === 6 && ['first', 'thinking', 'never'].every(k => W.friend[k]) && !types.riddle.starters,
+    'the riddle workshop has three model riddles that never say their answers (one is the Sphinx\'s), seven clue shapes with gaps, a length of three to six clues, and advice for each way a friend\'s try can go');
+  note(R.clue({ f: 'has', a: ' a mouth ', b: 'voice' }, fr) === 'I have a mouth but no voice.' && R.clue({ f: 'own', a: 'i am older than the hills' }, fr) === 'I am older than the hills.' && R.clue({ f: 'has', a: 'a mouth', b: '' }, fr) === '' && R.clue({ f: 'nope', a: 'x' }, fr) === '',
+    'a clue is its shape with the student\'s words in the gaps, capitalised and ended; an unfinished clue is left out');
+  const made = R.riddle([{ f: 'has', a: 'a mouth', b: 'voice' }, { f: 'like', a: 'glass', b: '' }, { f: 'does', a: 'run', b: 'walk' }, { f: 'find', a: 'wherever the ground is lowest' }], fr);
+  note(made === 'I have a mouth but no voice.\nI run but never walk.\nYou will find me wherever the ground is lowest.\nWhat am I?' && R.riddle([], fr) === '' && R.holds('She says: ' + made.replace(/\n/g, ' '), made),
+    'the riddle is the finished clues, one to a line, ending "What am I?"; line breaks do not stop it being found in the story part');
+  note(R.wordplay('a river', W.wordplay).includes('mouth') && R.wordplay('The Rivers', W.wordplay).includes('bed') && R.wordplay('a dragon', W.wordplay).length === 0 && Object.keys(W.wordplay).length >= 60, 'shared words are offered for common answers ("a river" has a mouth and a bed), and nothing is made up for the rest');
+  const co = (text, ans) => Object.fromEntries(R.coach(text, ans, W.lines).map(c => [c.key, c.ok]));
+  const good = co(made, 'a river'), weak = co('The river is wet.', 'river');
+  note(good.length && good.secret && good.voice && good.twist && !weak.length && !weak.secret && !weak.voice && !weak.twist && co(W.models[0].riddle, 'a river').twist && R.coach(made, 'a river', W.lines).find(c => c.key === 'last').tip,
+    'coaching: three to six clues, never says the answer, speaks as the thing, has a twist; and a standing tip to put the biggest giveaway last');
+  note(R.ready(Object.assign({}, rid, { question: made, story: done.story + '\n\n' + made }), t, both) && t.riddle.max_words === 80, 'a riddle built in the workshop and placed in the story part is ready');
   note(R.matches('River', 'a river') && R.matches('the river', 'a river') && R.matches('a river!', 'river') && !R.matches('rivers', 'a river'), 'a player may leave off or add "a", "an" or "the"');
 
   console.log('== the checks, one at a time');

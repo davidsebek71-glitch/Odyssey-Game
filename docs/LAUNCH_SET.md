@@ -139,3 +139,17 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 - A student in no crew is not one of the crew islands on the world map. Since P6 they are listed in the gods display there, under "Not in a crew yet".
 - The old shared god powers (`alliancePowers` in `routes/monsters.js`) are still read by the parked built-in battles and by the god-power counter on student-made monsters (`routes/encounters.js`). The change list (C6) replaces that counter with relics for the finale in week 7.
 - The full planning documents are in the Claude project, not yet copied here.
+
+### The riddle workshop (inside the step template's riddle kind)
+
+Writing a riddle from a blank box is hard, so the riddle kind walks the writer through six stages:
+solve three model riddles (one is the Sphinx's) and see how each was made; start with the answer;
+collect what is true about it (the game offers words the answer shares with living things, such as a
+river's mouth and bed); turn notes into clues by filling the gaps in a clue shape ("I have … but no …");
+read the finished riddle with coaching beside it and put it into the story part with one button; and
+show it to a friend with the answer hidden, then say how they did to get advice.
+
+- Content (model riddles, clue shapes, shared words, advice): `content/step_templates.json`, `types.riddle.workshop`.
+- Rules (`clue`, `riddle`, `wordplay`, `coach`): `public/js/step_rules.js`.
+- Only the riddle box and the answer are checked. Notes, clues, coaching and the friend's try are help and never block a step.
+- The stages follow ReadWriteThink's "What Am I? Teaching Poetry through Riddles" and Kenn Nesbitt's riddle lesson at poetry4kids.com.

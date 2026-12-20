@@ -110,6 +110,57 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   check(/That is it\. The way is open\./.test(await t.textContent('#lock-open')), '"River" solves a riddle whose answer was written "a river"');
   await t.click('#tab-build');
 
+  // ── The riddle workshop: solve three, start from the answer, collect, build clues, place it, try it on a friend
+  await t.selectOption('#f-type', 'lock'); await t.selectOption('#f-type', 'riddle');
+  await t.fill('#f-story', STORY);
+  check((await t.locator('.stage').count()) === 6 && /Sphinx/.test(await t.textContent('#riddle-intro')) && (await t.locator('#riddle-stage-1 .model').count()) === 3 && !(await t.isVisible('#model-1 p')), 'the workshop has six stages; the first shows three riddles to solve, with their answers folded away');
+  await t.click('#model-1 summary');
+  check(/A person\./.test(await t.textContent('#model-1 p')) && /three different times/.test(await t.textContent('#model-1 p')), 'opening a model riddle shows its answer and how it was made');
+  check((await t.locator('#riddle-coach').count()) === 0 && (await t.isDisabled('#riddle-place')), 'before there is a riddle there is no coaching and nothing to place');
+  await t.fill('#f-answer', 'a river');
+  check((await t.locator('#riddle-shared .idea').allTextContents()).join() === 'mouth,bed,bank,runs,falls', 'naming the answer offers the words it shares with living things');
+  await t.locator('#riddle-shared .idea', { hasText: 'mouth' }).click(); await t.locator('#riddle-shared .idea', { hasText: 'bed' }).click();
+  check((await t.inputValue('#f-riddle-notes')) === 'mouth, bed', 'tapping a shared word adds it to the notes');
+  await t.fill('#f-answer', 'a dragon');
+  check((await t.locator('#riddle-shared .idea').count()) === 0 && /Hunt for riddle gold/.test(await t.textContent('#riddle-shared')), 'an answer the game has no words for gets questions to hunt with instead');
+  await t.fill('#f-answer', 'a river');
+  await t.locator('#riddle-frames .chip', { hasText: 'I have … but no …' }).click();
+  await t.fill('#clue-0-a', 'a mouth');
+  check((await t.inputValue('#f-question')) === '', 'a clue with a gap still empty is not written into the riddle');
+  await t.fill('#clue-0-b', 'voice');
+  check((await t.inputValue('#f-question')) === 'I have a mouth but no voice.\nWhat am I?' && !(await t.locator('#riddle-coach li[data-key="length"]').getAttribute('class')).includes('ok') && /Aim for 3 to 6 clues\. You have 1\./.test(await t.textContent('#riddle-coach')),
+    'filling the gaps writes the clue into the riddle, ending "What am I?"; the coach asks for more clues');
+  await t.locator('#riddle-frames .chip', { hasText: 'You will find me …' }).click(); await t.fill('#clue-1-a', 'wherever the ground is lowest');
+  await t.locator('#riddle-frames .chip', { hasText: 'I … but never …' }).click(); await t.fill('#clue-2-a', 'run'); await t.fill('#clue-2-b', 'walk');
+  check((await t.locator('#riddle-coach li.ok').count()) === 4 && /biggest|most away last/.test(await t.textContent('#riddle-coach li[data-key="last"]')), 'with three clues the coach ticks length, secrecy, voice and twist, and reminds the writer to put the giveaway last');
+  await t.click('[aria-label="Move clue 2 down"]');
+  const BUILT = 'I have a mouth but no voice.\nI run but never walk.\nYou will find me wherever the ground is lowest.\nWhat am I?';
+  check((await t.inputValue('#f-question')) === BUILT && (await t.inputValue('#clue-2-a')) === 'wherever the ground is lowest', 'a clue can be moved down so the one that gives most away comes last');
+  check((await left('question')) && /not in your story part yet/.test(await t.textContent('#riddle-place-line')), 'the riddle is not in the story part yet');
+  await t.click('#riddle-place');
+  check((await t.inputValue('#f-story')) === STORY + '\n\n' + BUILT && !(await left('question')) && /who asks it, or where it is carved/.test(await t.textContent('#riddle-place-line')) && (await t.isDisabled('#riddle-place')) && /words/.test(await t.textContent('#story-count')),
+    'one button puts the riddle into the story part, so the rule is met without retyping');
+  const POLISHED = BUILT.replace('I run but never walk.', 'I run all day but never walk.');
+  await t.fill('#f-question', POLISHED);
+  check((await left('question')) && (await t.locator('#riddle-rebuild').count()) === 1 && !(await t.isDisabled('#riddle-place')), 'polishing the riddle by hand means it has to be placed again');
+  await t.fill('#clue-0-b', 'tongue');
+  check((await t.inputValue('#f-question')) === POLISHED, 'once the writer has polished it by hand, changing a clue does not overwrite their words');
+  await t.fill('#clue-0-b', 'voice');
+  await t.click('#riddle-place');
+  check((await t.inputValue('#f-story')) === STORY + '\n\n' + POLISHED && !(await left('question')), 'placing it again swaps the old riddle in the story part for the new one');
+  await t.click('#riddle-friend');
+  check((await t.textContent('#riddle-veil-text')) === POLISHED && !/river/i.test(await t.textContent('#riddle-veil')), 'a friend sees the riddle alone on the screen, without the answer');
+  await t.screenshot({ path: `${SC}/5c-riddle-friend.png` });
+  await t.click('#friend-first');
+  check((await t.locator('#riddle-veil').count()) === 0 && /Too easy is the easiest thing to fix/.test(await t.textContent('#riddle-friend-advice')), 'saying how the friend did brings advice on what to change');
+  await t.screenshot({ path: `${SC}/5b-riddle-workshop.png`, fullPage: true });
+  await t.reload(); await t.waitForSelector('#riddle-clues');
+  check((await t.inputValue('#clue-1-a')) === 'run' && (await t.inputValue('#f-riddle-notes')) === 'mouth, bed' && (await t.inputValue('#f-question')) === POLISHED && /Too easy/.test(await t.textContent('#riddle-friend-advice')), 'the clues, notes, riddle and advice are kept on reload');
+  await t.click('#go-play'); await t.waitForSelector('#play-answer');
+  check((await t.textContent('#play-question')) === 'Answer the riddle: ' + POLISHED, 'the player is asked the workshop riddle');
+  await t.fill('#play-answer', 'the river'); await t.click('#try-lock'); await t.waitForSelector('#carried');
+  await t.click('#tab-build');
+
   // ── Later weeks: the trial bar opens more kinds, and a kind already used drops off the list
   check(/Trial settings \(students do not see this\)/.test(await t.textContent('#trial')), 'a bar above the form lets the teacher choose the week being tried');
   await t.selectOption('#trial-week', '2');
