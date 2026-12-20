@@ -20,7 +20,8 @@
     "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz.",
     "crew_task: true = a task a crew makes once. A student needs a crew to start it; one member places it on their island; when the teacher approves it every member of that crew is paid the quest's points, each once (the crew shield).",
     "The poem rubric is David's \"Apollo and the Nine Muses Student Rubric\" (Grace Drive, January 2026): four parts worth 8, 8, 22 and 6. Its third part is the poetic elements menu in his \"Apollo and the Nine Muses\" document, which the directions list.",
-    "A rubric quest whose points differ from its rubric's total is scaled: the poem's rubric adds to 44 and the poem is worth 40 (David, December 20, 2026), so a score of 30 of 44 pays 27. Rounded to the nearest point, halves up. Leave points out, or set them to the total, for no scaling."
+    "A rubric quest whose points differ from its rubric's total is scaled: the poem's rubric adds to 44 and the poem is worth 40 (David, December 20, 2026), so a score of 30 of 44 pays 27. Rounded to the nearest point, halves up. Leave points out, or set them to the total, for no scaling.",
+    "Naming the setting (David, December 20, 2026): the old 'map with myth names' project is not a quest. Instead a myth must happen in a specifically named place on the island. The origin myth's directions ask for it and part 4 of the site rubric scores it."
   ],
   "milestones": {
     "map_and_trouble": {
@@ -47,7 +48,7 @@
         },
         {
           "key": "trouble",
-          "label": "It touches the island's founding trouble",
+          "label": "It happens in a named place on the island and touches the founding trouble",
           "max": 10
         }
       ]
@@ -105,7 +106,7 @@
       "god": "poseidon",
       "unlock_cluster": "week3",
       "rubric": "site",
-      "directions": "Write an origin myth for a new creature on your island. Use the myth of Poseidon and the horse as your template, but do not write about horses.\n\nFollow the six-step pattern:\n1. Introduce your character doing something.\n2. Share the setting using sensory details.\n3. Your character interacts with one of the gods.\n4. There is a misunderstanding, or your character does something wrong (bragging was a common crime).\n5. One of the gods overreacts and punishes them.\n6. The gods feel bad, and your character becomes a creature or landmark on your island.\n\nYour creature should be useful to early Greek civilization. Conclude with how it helped the Greeks.\n\nConnect your myth to your island's founding trouble.\n\nWrite 350 to 400 words. Place it on your island where the creature or landmark can be found, and add one question a visitor can answer from it.",
+      "directions": "Write an origin myth for a new creature on your island. Use the myth of Poseidon and the horse as your template, but do not write about horses.\n\nFollow the six-step pattern:\n1. Introduce your character doing something.\n2. Share the setting using sensory details.\n3. Your character interacts with one of the gods.\n4. There is a misunderstanding, or your character does something wrong (bragging was a common crime).\n5. One of the gods overreacts and punishes them.\n6. The gods feel bad, and your character becomes a creature or landmark on your island.\n\nYour creature should be useful to early Greek civilization. Conclude with how it helped the Greeks.\n\nYour myth happens in a specific place on your island. Call that place by its name in your writing. If it has no name yet, give it one that comes from the myths.\n\nConnect your myth to your island's founding trouble.\n\nWrite 350 to 400 words. Place it on your island where the creature or landmark can be found, and add one question a visitor can answer from it.",
       "images": [],
       "min_words": 350,
       "min_lines": 0,

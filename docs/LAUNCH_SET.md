@@ -115,7 +115,8 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 - **The map and the founding trouble pay 30 points together, once** (`"milestones"` in the same file; `payFounding` in `routes/trouble.js`). It is paid when the teacher approves the founding trouble, or, if the map came later, on the island's next check for news. The ledger row (category `map_and_trouble`) is the record, so it is never paid twice.
 - **The sample quests are off.** Quests whose key begins `sample_` stay in the file because the automated tests are written against them, and the server shows them only when started with `SHOW_SAMPLE_QUESTS=1`, which `tests/run.sh` does. Nobody on Railway sees them, Test Period included.
 - **A god's required quest is not called a side quest.** The gods row says `Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.`
-- Not built here: the map with myth names; points for a marked frame (David: wait for P11). Poseidon's old bonus does not come back (David, December 19).
+- **Naming the setting (David, December 20).** The old "map with myth names" project is not a quest. A myth must happen in a specifically named place on the island: the origin myth's directions ask for it, and part 4 of the `site` rubric reads "It happens in a named place on the island and touches the founding trouble."
+- Not built here: points for a marked frame (David: wait for P11). Poseidon's old bonus does not come back (David, December 19).
 
 ## Known gaps to pick up later
 
