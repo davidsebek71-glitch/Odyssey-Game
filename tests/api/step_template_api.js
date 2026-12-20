@@ -13,7 +13,7 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   console.log('== the template file');
   const file = JSON.parse(fs.readFileSync(ENV.REPO + '/content/step_templates.json', 'utf8')), t = file.week1, ex = t.example;
   note(file.open_to === 'teacher' && file.hint.cost === 2 && file.hint.purse === 10 && file.hint.unit === 'coins', 'it is open to the teacher only; a hint costs 2 coins of a purse of 10');
-  note(t.myths.join() === 'Zeus,Hera,Athena,Prometheus' && t.answer.max_words === 3 && t.story.min_words === 60 && t.hint_starters.length >= 3, 'week 1: the four week 1 myths, a story part of at least 60 words, an answer of up to three words, hint starters');
+  note(t.myths.join() === 'Zeus,Hera,Athena,Prometheus' && t.answer.max_words === 3 && t.story.min_words === 175 && t.story.max_words === 300 && t.hint_starters.length >= 3, 'week 1: the four week 1 myths, a story part of 175 to 300 words, an answer of up to three words, hint starters');
   const done = Object.assign({ x: 30, y: 40, tested: true }, ex);
   note(R.ready(done, t) && R.check(done, t).length === 11, 'the worked example in the file passes all eleven checks');
 
@@ -63,7 +63,7 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   note(/Name this place/.test(fails({ place_name: ' ' }, 'place_name')), 'no name: "Name this place…"');
   note(/Tap your map/.test(fails({ x: null }, 'spot')), 'no spot on the map');
   note(/Choose the myth/.test(fails({ myth: 'Ares' }, 'myth')) && /Choose the myth/.test(fails({ borrowed: 'Fire.' }, 'myth')), 'a myth that is not this week\'s, or nothing said about what was borrowed');
-  note(/at least 60 words \(you have 4\)/.test(fails({ story: 'It took my flock.' }, 'story')), 'a story part that is too short says how many words there are');
+  note(/at least 175 words \(you have 4\)/.test(fails({ story: 'It took my flock.' }, 'story')), 'a story part that is too short says how many words there are');
   note(/tap a word in your story part/.test(fails({ answer: '' }, 'answer')) && /has to be in your story part, word for word/.test(fails({ answer: 'goats' }, 'answer')) && /Keep the answer to 3 words/.test(fails({ answer: 'it took my flock' }, 'answer')), 'no answer, an answer that is not in the story part, and an answer that is too long');
   note(fails({ answer: 'Flock!' }, 'answer') === null && fails({ answer: 'my flock' }, 'answer') === null && /word for word/.test(fails({ answer: 'floc' }, 'answer')), 'capitals and punctuation do not matter; part of a word does not count');
   note(/gives the answer away/.test(fails({ question: 'Did the mountain take his flock or his house?' }, 'fair')), 'a question that contains the answer is refused');

@@ -8,7 +8,7 @@ const B = ENV.BASE;
 const call = async (t, m, p, b) => (await fetch(B + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: ENV.PASSWORD })).token;
 const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ ') + m); };
-const STORY = 'You come down the cliff path to a ruined loom house. Half a tapestry still hangs on the frame, and a grey spider sits in the middle of it. A girl wove here once, better than anyone on the island, and she said so too loudly. The tapestry shows a goddess with an owl on her shoulder, tearing cloth in two. Under the frame lies a shuttle of pale olive wood, worn smooth. The thread on it has no end that you can find.';
+const STORY = 'You come down the cliff path to a ruined loom house. Half a tapestry still hangs on the frame, and a grey spider sits in the middle of it. A girl wove here once, better than anyone on the island, and she said so too loudly. The tapestry shows a goddess with an owl on her shoulder, tearing cloth in two. Under the frame lies a shuttle of pale olive wood, worn smooth. The thread on it has no end that you can find. Dust lies thick on the floor, and nobody has swept here since the weaving stopped. Wind comes in through a hole in the roof and moves the hanging cloth, so that the woven faces seem to breathe. On the wall someone has hung a row of wooden combs, each one carved with a different bird. Behind the frame there is a low door with no handle, and it will not open when you push. Whatever the weaver was proud of, and whatever it cost her, is still in this room. Read the cloth with care before you touch anything else.';
 
 (async () => {
   const T = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local');
@@ -44,7 +44,7 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await t.selectOption('#f-myth', 'Athena');
   await t.fill('#f-borrowed', 'A mortal boasts that she is better than a goddess and is punished.');
   await t.fill('#f-story', 'A girl wove here once.');
-  check((await left('story')) && /at least 60 words \(you have 5\)/.test(await t.textContent('#checklist li[data-key="story"]')), 'a short story part is counted and held back');
+  check((await left('story')) && /at least 175 words \(you have 5\)/.test(await t.textContent('#checklist li[data-key="story"]')), 'a short story part is counted and held back');
   await t.fill('#f-story', STORY);
   check(!(await left('story')) && !(await left('myth')), 'the full story part passes');
   await t.selectOption('#f-type', 'lock');

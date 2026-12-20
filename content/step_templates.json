@@ -36,8 +36,8 @@
       "max_words": 30
     },
     "story": {
-      "min_words": 60,
-      "max_words": 250
+      "min_words": 175,
+      "max_words": 300
     },
     "question": {
       "min_chars": 10,
@@ -72,7 +72,7 @@
       "place_name": "The Ash Shelf",
       "myth": "Prometheus",
       "borrowed": "Someone carries fire down to people who need it, and pays a price for it.",
-      "story": "You climb to a shelf of black rock above the village. A shepherd's hut stands here with its door open and its hearth cold. On the table lies a hollow fennel stalk, burned at one end. Words are scratched into the tabletop: I carried the ember down in this, the way the old thief did. I knew the mountain would want something back. It took my flock, one sheep each night, until none were left. The ember is in the village now. I do not regret it.",
+      "story": "You climb the goat track out of the village until the houses are small below you. The wind up here smells of old smoke. At the top you step onto a shelf of black rock, wide as a threshing floor, where nothing grows. A shepherd's hut stands at the back of the shelf with its door open and its hearth cold. Nobody has slept here for a long time. Dust lies on the bed, and a crook leans in the corner where a hand last set it down. On the table lies a hollow fennel stalk, burned black at one end. Beside it, words are scratched deep into the tabletop, as if the writer wanted them to last: I carried the ember down in this, the way the old thief did. The village had been dark all winter and the children were sick with cold. I knew the mountain would want something back. It took my flock, one sheep each night, until none were left. The ember is in the village now. I do not regret it. Below you, far down, one thin line of smoke still rises from the village. The door at the back of the hut is shut, and it has no handle.",
       "question": "What did the mountain take from the shepherd in return for the ember?",
       "answer": "flock",
       "hint_text": "Look again at the sentence that begins \"It took.\"",
