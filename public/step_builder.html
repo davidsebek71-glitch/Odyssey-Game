@@ -124,7 +124,7 @@ const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
 let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
 const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
   target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
-  riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
+  lock_style: '', riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
 let step = BLANK();
 try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
 // For the trial only: which week is being tried, and which kinds count as already used
@@ -230,10 +230,16 @@ function storyPicker(mode, max, empty) {
 }
 let redrawChosen = () => {}, redrawStory = () => {};
 
+// A lock opens with a word or with three wheels; the wheels use the tools of "things in order"
+const kindNow = () => step.type === 'lock' && step.lock_style === 'wheels' ? 'order' : step.type;
 // Part 4: the boxes and tools for the kind of puzzle chosen
 function puzzleFields() {
-  const k = step.type, out = [];
+  const k = kindNow(), out = [];
   if (!k) return out;
+  if (step.type === 'lock') { const styles = TYPES.lock.styles || {}, now = step.lock_style === 'wheels' ? 'wheels' : 'word';
+    out.push(el('label', { text: 'How does your lock open?' }), el('div', { id: 'lock-style', style: 'display:flex;gap:8px;flex-wrap:wrap' }, Object.keys(styles).map(v => el('button', { class: 'btn' + (v === now ? ' on' : ''), type: 'button', id: 'lock-style-' + v, 'aria-pressed': String(v === now),
+      onclick: () => { if (v === now) return; Object.assign(step, { lock_style: v === 'wheels' ? 'wheels' : '', question: '', answer: '', items: [], decoys: ['', '', ''], tested: false }); save(); drawForm(); drawSide(); } }, styles[v]))),
+      step.lock_style === 'wheels' ? el('p', { class: 'help', id: 'lock-style-blurb', style: 'margin:8px 0 0' }, TYPES.lock.blurb_wheels, ' ', el('strong', { text: TYPES.order.rule })) : null); }
   const pickLabel = text => el('label', { text });
   if (k === 'lock' || k === 'word') {
     const line = el('div', { class: 'count', id: 'answer-line' });
@@ -386,7 +392,7 @@ function drawForm() {
   const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
   mythSel.value = step.myth || '';
   // The kinds on offer now, and the kinds not on offer (opening later, or already used)
-  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
     el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
     Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
   typeSel.value = step.type || '';
@@ -444,7 +450,7 @@ function applyTrial() {
 let run = null;
 function drawPlay() {
   if (!run) run = { purse: HINT.purse, hinted: false, misses: 0, open: false };
-  const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = step.type;
+  const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = kindNow();
   const opened = () => { run.open = true; if (!step.tested) { step.tested = true; save(); } drawPlay(); };
   const miss = text => { run.misses++; msg.replaceChildren(el('div', { class: 'msg bad', text })); };
   const hintBox = el('div', { id: 'hint-box', style: 'margin-top:10px' }, run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
@@ -479,7 +485,7 @@ function drawPlay() {
   const left = el('div', {}, el('div', { class: 'card' }, el('div', { class: 'map', style: 'cursor:default' }, mapSvg(null))),
     el('div', { class: 'card' }, el('span', { class: 'purse', id: 'purse', text: `You have ${run.purse} ${HINT.unit}.` }), el('span', { class: 'help', text: ' A hint costs something, so read first.' })));
   const right = el('div', { class: 'card' }, el('h2', { id: 'play-place', text: step.place_name }), el('div', { class: 'page', id: 'play-story', style: 'margin-top:8px;white-space:pre-wrap', text: step.story }),
-    run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: k === 'lock' ? 'The lock opens.' : 'That is it. The way is open.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
+    run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: step.type === 'lock' ? 'The lock opens.' : 'That is it. The way is open.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
       el('p', { class: 'help', style: 'margin-top:10px', text: `You solved it with ${run.misses} wrong ${run.misses === 1 ? 'try' : 'tries'}${run.hinted ? ' and one hint' : ' and no hint'}.` }),
       el('p', {}, el('button', { class: 'btn', onclick: () => show('build') }, '← Back to building'), ' ', el('button', { class: 'btn', id: 'play-again', onclick: () => { run = null; drawPlay(); } }, 'Play again'))]
       : [...puzzle.flat().filter(Boolean), msg, hintBox]);

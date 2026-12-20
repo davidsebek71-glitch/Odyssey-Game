@@ -94,6 +94,8 @@
   function check(step, t, allowed) {
     var s = step || {}, out = [];
     var kind = allowed ? (allowed.indexOf(s.type) !== -1 ? s.type : '') : 'lock';
+    // A lock can open two ways: a word to type, or three wheels to turn. The wheels are checked as "things in order" are.
+    if (kind === 'lock' && s.lock_style === 'wheels') kind = 'order';
     var add = function (key, ok, need, done) { out.push({ key: key, ok: !!ok, text: ok ? done : need }); };
     var name = String(s.place_name || '').trim();
     add('place_name', name.length >= t.place_name.min_chars && name.length <= t.place_name.max_chars, 'Name this place. The name is yours to choose.', 'The place has a name.');

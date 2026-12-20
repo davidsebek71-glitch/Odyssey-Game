@@ -101,7 +101,12 @@
       "name": "A lock to open",
       "built": true,
       "blurb": "A question that only a careful reader can answer. The answer is a word in your story part.",
-      "rule": "The answer has to be in your story part, word for word."
+      "rule": "The answer has to be in your story part, word for word.",
+      "styles": {
+        "word": "A word to type",
+        "wheels": "Three wheels to turn"
+      },
+      "blurb_wheels": "Three wheels, each showing things your story part names. The player turns them until the right three line up in the right order."
     },
     "riddle": {
       "name": "A riddle to answer",

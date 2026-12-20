@@ -161,6 +161,29 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await t.fill('#play-answer', 'the river'); await t.click('#try-lock'); await t.waitForSelector('#carried');
   await t.click('#tab-build');
 
+  // ── A lock that opens with wheels: beaver, duck, turtle
+  await t.selectOption('#f-type', 'lock');
+  check((await t.locator('#lock-style button').count()) === 2 && (await t.getAttribute('#lock-style-word', 'aria-pressed')) === 'true' && (await t.locator('#pick').count()) === 1, 'a lock asks how it opens: a word to type (the usual way) or three wheels to turn');
+  await t.click('#lock-style-wheels');
+  await t.fill('#f-story', STORY + ' First a beaver came to the water, then a duck, and last a turtle. A heron, an otter and a frog only watched.');
+  check(/Three wheels/.test(await t.textContent('#lock-style-blurb')) && (await t.locator('#seq .slot').count()) === 3 && (await left('answer')), 'choosing wheels swaps in the wheel tools');
+  await t.fill('#f-question', 'Set the three wheels to the animals, in the order they came.');
+  for (const w of ['beaver', 'duck', 'turtle']) await t.locator('#pick .w', { hasText: new RegExp('^' + w + '\\W*$') }).first().click();
+  await t.fill('#f-decoy-0', 'heron'); await t.fill('#f-decoy-1', 'otter'); await t.fill('#f-decoy-2', 'frog');
+  check(!(await left('answer')) && !(await left('fair')) && !(await t.isDisabled('#go-play')), 'three animals tapped in order and three decoys from the story part pass');
+  await t.click('#go-play'); await t.waitForSelector('#wheel-0');
+  const spin = async (d, want) => { for (let i = 0; i < 6 && (await t.getAttribute('#wheel-' + d, 'data-key')) !== want; i++) await t.click(`[aria-label="Turn wheel ${d + 1} on"]`); };
+  await spin(0, 'duck'); await spin(1, 'beaver'); await spin(2, 'turtle');
+  await t.screenshot({ path: `${SC}/5e-lock-wheels-play.png` });
+  await t.click('#try-lock');
+  check(/The wheels grind and stop/.test(await t.textContent('#play-msg')), 'the right animals in the wrong order do not open it');
+  await spin(0, 'beaver'); await spin(1, 'duck'); await t.click('#try-lock'); await t.waitForSelector('#carried');
+  check(/The lock opens\./.test(await t.textContent('#lock-open')), 'beaver, duck, turtle opens the lock');
+  await t.screenshot({ path: `${SC}/5d-lock-wheels.png`, fullPage: true });
+  await t.click('#tab-build');
+  await t.reload(); await t.waitForSelector('#seq');
+  check((await t.getAttribute('#lock-style-wheels', 'aria-pressed')) === 'true', 'the wheel lock is kept on reload');
+
   // ── Later weeks: the trial bar opens more kinds, and a kind already used drops off the list
   check(/Trial settings \(students do not see this\)/.test(await t.textContent('#trial')), 'a bar above the form lets the teacher choose the week being tried');
   await t.selectOption('#trial-week', '2');

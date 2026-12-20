@@ -34,6 +34,11 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   const rf = (change, key) => R.check(Object.assign({}, rid, change), t, both).find(c => c.key === key);
   note(!rf({ story: done.story }, 'question').ok && /has to be asked in your story part, word for word/.test(rf({ story: done.story }, 'question').text), 'a riddle that is not in the story part is held back: the rules of the puzzle must be in the story');
   note(!rf({ question: 'What am I?' }, 'question').ok && !rf({ answer: '' }, 'answer').ok && !rf({ question: RIDDLE + ' A river?', story: rid.story + ' A river?' }, 'fair').ok && !rf({ hint_text: 'It is a river, obviously, look.' }, 'hint').ok, 'too short a riddle, no answer, a riddle that says its own answer, and a hint that says it are all held back');
+  // A lock that opens with three wheels in place of a typed word
+  const wl = Object.assign({}, done, { type: 'lock', lock_style: 'wheels', question: 'Set the three wheels to the animals, in the order they came.', answer: '', items: ['beaver', 'duck', 'turtle'], decoys: ['heron', 'otter', 'frog'],
+    story: done.story + ' First a beaver came to the water, then a duck, and last a turtle. A heron, an otter and a frog only watched.' });
+  note(types.lock.styles.wheels && R.ready(wl, t, both) && !R.check(Object.assign({}, wl, { items: ['beaver', 'duck'] }), t, both).find(c => c.key === 'answer').ok && !R.check(Object.assign({}, wl, { decoys: ['heron', 'otter', 'lion'] }), t, both).find(c => c.key === 'fair').ok && !R.ready(Object.assign({}, wl, { lock_style: '' }), t, both),
+    'a lock can open with three wheels: three things in order and three decoys, all named in the story part; it is on offer in week 1 as a lock');
   // The riddle workshop: clue shapes with gaps, model riddles to solve first, shared words, and coaching
   const W = types.riddle.workshop, fr = W.frames;
   note(W.models.length === 3 && W.models.every(m => m.riddle && m.answer && m.how && !R.holds(m.riddle, R.bare(m.answer))) && /four legs in the morning/.test(W.models[1].riddle) && fr.length === 7 && fr.every(f => f.label && f.tip && f.text.includes('{a}')) && W.lines.min === 3 && W.lines.max === 6 && ['first', 'thinking', 'never'].every(k => W.friend[k]) && !types.riddle.starters,
