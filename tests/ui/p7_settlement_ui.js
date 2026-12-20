@@ -1,6 +1,7 @@
 // Launch set P7 browser test: a student founds a settlement on the island (a name, a reason,
-// a spot on the map, 40 points), the teacher approves the name from the dashboard, a crewmate
-// and the world map show it, and it grows into a town by itself when the steps are met.
+// a spot on the map, 40 points), a crewmate and the world map show its name at once, the teacher
+// removes a name from the Toolbox and the student chooses another, and it grows into a town by
+// itself when the steps are met.
 const ENV = require('../lib/env');
 const { chromium } = require('playwright');
 const { loadQuizContent } = require(ENV.REPO + '/routes/quizzes');
@@ -62,7 +63,7 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   await a.click('#settlement-start'); await a.waitForSelector('#settlement-name');
   await a.click('#settlement-go');
   check(/name from the myths/i.test(await text(a, '#settlement-msg')), 'with nothing typed it asks for a name');
-  await a.fill('#settlement-name', 'Troy'); await a.fill('#settlement-reason', 'Because');
+  await a.fill('#settlement-name', 'Skibidi Island'); await a.fill('#settlement-reason', 'Because');
   await a.click('#settlement-go');
   check(/at least 3 words/.test(await text(a, '#settlement-msg')), 'a one-word reason is not enough');
   await a.fill('#settlement-reason', 'My islanders build walls as strong as the walls of Troy.');
@@ -78,49 +79,65 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   check(Math.abs(x1 - 25) < 1.5 && Math.abs(y1 - 60) < 1.5, `tapping the map moves the marker there (${x1}%, ${y1}%)`);
   await a.focus('#settlement-pin'); await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowDown');
   check(Math.abs((await leftOf()) - (x1 + 1)) < 0.01 && Math.abs((await topOf()) - (y1 + 1)) < 0.01, 'the arrow keys move it one step at a time');
-  check((await a.inputValue('#settlement-name')) === 'Troy' && /walls of Troy/.test(await a.inputValue('#settlement-reason')), 'what was typed is still in the form while placing');
+  check((await a.inputValue('#settlement-name')) === 'Skibidi Island' && /walls of Troy/.test(await a.inputValue('#settlement-reason')), 'what was typed is still in the form while placing');
   await a.screenshot({ path: `${SC}/2-placing.png` });
-  check(/Found it for 40 points/.test(await text(a, '#settlement-go')), 'the button says what it costs');
-  await a.click('#settlement-go'); await a.waitForSelector('#settlement-status');
-  check((await text(a, '#settlement-title')) === '🏕️ Settlement of Troy' && (await text(a, '#settlement-status')) === 'Name waiting for approval' && /walls of Troy/.test(await text(a, '#settlement-reason-text')), 'founded: "Settlement of Troy", its reason, and the name waiting for the teacher');
+  check(/Found it for 40 points/.test(await text(a, '#settlement-go')) && /Everyone can see the name/.test(await text(a, '#settlement-help')) && /does not change your grade/.test(await text(a, '#settlement-help')), 'the button says what it costs, and the form says everyone will see the name');
+  await a.click('#settlement-go'); await a.waitForSelector('#settlement-edit');
+  check((await text(a, '#settlement-title')) === '🏕️ Settlement of Skibidi Island' && (await a.locator('#settlement-status').count()) === 0 && /walls of Troy/.test(await text(a, '#settlement-reason-text')), 'founded: the name and its reason stand at once, with nothing waiting');
   await a.waitForFunction(() => /0 points/.test(document.getElementById('my-points').textContent));
   check(!/found your settlement/i.test(await text(a, '#next-step')) && /published/.test(await a.getAttribute('#settlement-pin', 'class')) && Math.abs((await leftOf()) - (x1 + 1)) < 0.01, 'the 40 points are spent, the Next line moves on, and the marker stays where it was put');
   check((await a.locator('#settlement-steps li[data-done="1"]').count()) === 3 && (await a.locator('#settlement-steps li').count()) === 5 && /by itself/.test(await text(a, '#settlement-auto')) && /To become a town/.test(await text(a, '#settlement-box')),
     'the box now lists the five steps to a town, three of them done, and says it happens by itself');
-  await a.evaluate(() => window.scrollTo(0, 0));
-  await a.screenshot({ path: `${SC}/3-founded.png` });
 
   // ── Opening a piece hides the box; the marker stays on the map
   await a.getByRole('button', { name: 'Start' }).first().click(); await a.waitForSelector('#f-title');
   check(!(await a.isVisible('#settlement')) && await a.isVisible('#settlement-pin'), 'the box is out of the way while a piece is open; the marker stays');
   await a.click('#back-btn'); await a.waitForSelector('#settlement-title');
 
-  // ── A crewmate sees a settlement with no name yet
+  // ── A crewmate and the world map show the name straight away
   const b = await open(Bt, 'student', '/island.html?student=' + idA);
   await b.waitForSelector('#settlement-title');
-  check((await text(b, '#settlement-title')) === '🏕️ Settlement' && await b.isVisible('#settlement-unnamed') && await b.isVisible('#settlement-pin') && !/Troy/.test(await text(b, 'body')), 'a crewmate sees a settlement on the map, but not its name before the teacher approves it');
+  check((await text(b, '#settlement-title')) === '🏕️ Settlement of Skibidi Island' && await b.isVisible('#settlement-pin') && (await b.locator('#settlement-edit').count()) === 0, 'a crewmate sees the settlement and its name at once, with nothing to edit');
 
-  // ── The teacher approves the name from the dashboard
+  // ── The teacher is not asked to approve it, and can remove it from the Toolbox
   const t = await open(T, 'teacher', '/teacher.html');
   await t.locator('.th-period[data-period="Test"]').click();
-  await t.waitForSelector('.th-wait[data-kind="name"]');
-  check(/^Settlement names\s*1$/.test(await text(t, '#th-count-names')) && /Student A · Settlement name: Troy/.test(await text(t, '.th-wait[data-kind="name"]')), 'the dashboard lists the name under "Waiting on you"');
-  await t.locator('.th-wait[data-kind="name"] .th-read').click();
-  check(/walls of Troy/.test(await text(t, '.th-wait[data-kind="name"] .th-text')), 'Read shows the name and its reason');
+  await t.waitForSelector('#th-tracker tr.th-student[data-student="Student A"]');
   const rowA = t.locator('#th-tracker tr.th-student[data-student="Student A"]');
+  check((await t.locator('.th-wait').count()) === 0 && (await t.locator('#th-count-names').count()) === 0 && await t.isVisible('#th-nothing'), 'nothing is waiting on the teacher: names are not approved one by one');
   check(/^40\s*\(0 to spend\)/.test(await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="points"]')) && /🏕️\s*3 of 5/.test(await rowA.locator('td[data-col="town"]').textContent()),
     'the tracker shows 40 points earned (0 to spend) and a settlement at 3 of 5 town steps');
-  check(/Settlement \(name not approved yet\)/.test(await rowA.locator('td[data-col="town"]').getAttribute('title')) && /✓ Settlement founded/.test(await rowA.locator('td[data-col="town"]').getAttribute('title')), 'hovering over the Town cell lists the steps');
-  await t.screenshot({ path: `${SC}/4-dashboard-name.png` });
-  await t.locator('.th-wait[data-kind="name"] .th-approve').click();
-  await t.waitForFunction(() => /Approved: Student A/.test(document.getElementById('th-flash').textContent));
-  check((await t.locator('.th-wait[data-kind="name"]').count()) === 0 && /^Settlement names\s*0$/.test(await text(t, '#th-count-names')), 'Approve clears it from the list');
+  check(/Settlement of Skibidi Island/.test(await rowA.locator('td[data-col="town"]').getAttribute('title')) && /✓ Settlement founded/.test(await rowA.locator('td[data-col="town"]').getAttribute('title')), 'hovering over the Town cell shows the name and lists the steps');
+  await t.click('#th-open-toolbox'); await t.waitForSelector('#th-names .th-name[data-student="Student A"]');
+  const nameA = t.locator('#th-names .th-name[data-student="Student A"]');
+  check(/Settlement names \(1\)/.test(await text(t, '#th-toolbox')) && /Skibidi Island · Student A/.test(await nameA.textContent()) && /walls of Troy/.test(await nameA.textContent()), 'the Toolbox lists every settlement name with its student and reason');
+  await nameA.locator('.th-name-remove').click();
+  check(/from the myths/.test(await nameA.locator('.th-name-note').inputValue()), 'Remove opens a note with a ready-made sentence that can be changed');
+  await t.screenshot({ path: `${SC}/4-toolbox-names.png`, fullPage: true });
+  await nameA.locator('.th-name-note').fill('That is not from the myths. Try again.');
+  await nameA.locator('.th-name-send').click();
+  await t.waitForFunction(() => /Removed "Skibidi Island"/.test((document.getElementById('th-name-msg') || {}).textContent || ''));
+  check(/Student A · name removed; waiting for a new one/.test(await text(t, '#th-names .th-name[data-student="Student A"]')) && (await t.locator('#th-names .th-name-remove').count()) === 0, 'the name is removed, and the list says a new one is awaited');
+  await t.click('#th-open-toolbox');
 
+  // ── The student is told, and chooses another name
   await a.evaluate(() => pulse());
-  await a.waitForFunction(() => /Name approved/.test((document.getElementById('settlement-status') || {}).textContent || ''));
-  check(/approved your settlement's name/.test(await text(a, '#island-news')), 'the student is told the name was approved, without reloading');
+  await a.waitForSelector('#settlement-note');
+  check(/removed your settlement's name/.test(await text(a, '#island-news')) && /That is not from the myths\. Try again\./.test(await text(a, '#settlement-note')) && (await text(a, '#settlement-status')) === 'Name removed — see note' && /removed your settlement's name/.test(await text(a, '#next-step')),
+    'without reloading, the student sees the teacher\'s note and is told to choose a new name');
   await b.reload(); await b.waitForSelector('#settlement-title');
-  check((await text(b, '#settlement-title')) === '🏕️ Settlement of Troy' && /walls of Troy/.test(await text(b, '#settlement-reason-text')) && (await b.locator('#settlement-edit').count()) === 0, 'the crewmate now sees "Settlement of Troy" and its reason, with nothing to edit');
+  check((await text(b, '#settlement-title')) === '🏕️ Settlement' && await b.isVisible('#settlement-unnamed') && !/Skibidi/.test(await text(b, 'body')), 'the crewmate now sees a settlement with no name');
+  await a.click('#settlement-edit'); await a.waitForSelector('#settlement-name');
+  await a.click('#settlement-go');
+  await a.waitForFunction(() => /different name/.test(document.getElementById('settlement-msg').textContent));
+  check(true, 'sending the same name again is refused');
+  await a.fill('#settlement-name', 'Troy');
+  await a.click('#settlement-go'); await a.waitForFunction(() => /Settlement of Troy/.test((document.getElementById('settlement-title') || {}).textContent || ''));
+  check((await a.locator('#settlement-note').count()) === 0 && (await a.locator('#settlement-status').count()) === 0 && / 0 points/.test(await text(a, '#my-points')), 'the new name, Troy, stands at once and costs nothing');
+  await a.evaluate(() => window.scrollTo(0, 0));
+  await a.screenshot({ path: `${SC}/3-founded.png` });
+  await b.reload(); await b.waitForSelector('#settlement-title');
+  check((await text(b, '#settlement-title')) === '🏕️ Settlement of Troy' && /walls of Troy/.test(await text(b, '#settlement-reason-text')), 'the crewmate now sees "Settlement of Troy" and its reason');
   const w = await open(Bt, 'student', '/world.html');
   await w.waitForSelector('#pantheon-card .god-line[data-student="Student A"] .place');
   check((await text(w, '#pantheon-card .god-line[data-student="Student A"] .place')) === '🏕️ Settlement of Troy' && (await text(w, '#pantheon-card .god-line[data-student="Student B"] .place')) === '', 'the world map shows A\'s settlement beside the gods, and nothing for B');
@@ -144,6 +161,7 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
 
   // ── The teacher gives a town by hand, and takes it back
   await t.click('#th-open-toolbox'); await t.waitForSelector('#th-grant-student');
+  check(/Troy · Student A/.test(await text(t, '#th-names .th-name[data-student="Student A"]')), 'the Toolbox list now shows Troy');
   const idB = (await call(Bt, 'GET', '/island/me')).student.student_id;
   await t.click('#th-grant-go');
   check(/Choose a student/.test(await text(t, '#th-grant-msg')), 'giving a town needs a student chosen');
@@ -158,13 +176,13 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   await t.waitForFunction(() => /nothing to take back/.test(document.getElementById('th-grant-msg').textContent));
   check((await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="town"]')) === '🏘️ Town', 'a town a student earned cannot be taken back');
 
-  // ── Renaming later: the new name waits, and typing is not interrupted by the page's own checks
+  // ── Renaming later, and typing is not interrupted by the page's own checks
   await a.click('#settlement-edit'); await a.waitForSelector('#settlement-name');
   await a.fill('#settlement-name', 'Sparta');
   await a.evaluate(() => pulse());
   check((await a.inputValue('#settlement-name')) === 'Sparta', 'the page checking for news does not wipe what is being typed');
-  await a.click('#settlement-go'); await a.waitForSelector('#settlement-waiting');
-  check((await text(a, '#settlement-title')) === '🏘️ Town of Sparta' && /Visitors still see: Troy/.test(await text(a, '#settlement-waiting')), 'a new name waits for the teacher, and visitors keep seeing the approved one');
+  await a.click('#settlement-go'); await a.waitForFunction(() => /Town of Sparta/.test((document.getElementById('settlement-title') || {}).textContent || ''));
+  check((await text(a, '#settlement-title')) === '🏘️ Town of Sparta' && (await a.locator('#settlement-waiting').count()) === 0, 'a rename shows at once');
   await a.click('#settlement-edit'); await a.waitForSelector('#settlement-cancel'); await a.click('#settlement-cancel');
   check((await a.locator('#settlement-name').count()) === 0 && (await text(a, '#settlement-title')) === '🏘️ Town of Sparta', 'Cancel closes the form and changes nothing');
 

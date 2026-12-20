@@ -1,7 +1,7 @@
 // Launch set P7, API test: the settlement and the town.
 //   One place per island (content/town.json). The settlement is founded by the student:
-//   a spot on the map, a name, a one-line reason and 40 points. The name reaches other
-//   people only after the teacher approves it. The town is automatic and free when every
+//   a spot on the map, a name, a one-line reason and 40 points. The name shows to everyone
+//   at once; the teacher can remove one with a note so the student tries again. The town is automatic and free when every
 //   step is met (map, founding trouble, 9 of 11 quizzes, 6 gods); the teacher can also
 //   grant it by hand. Spending never lowers the grade (points earned).
 const ENV = require('../lib/env');
@@ -42,6 +42,8 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   const nr = cfg.name_rule;
   note(rules.nameProblem('', nr) && rules.nameProblem('A', nr) && !rules.nameProblem('Ithaka', nr) && rules.nameProblem('x'.repeat(41), nr) && rules.reasonProblem('', nr) && rules.reasonProblem('Because', nr) && !rules.reasonProblem('Odysseus sailed home there', nr) && rules.reasonProblem(Array(31).fill('w').join(' '), nr),
     'a name is 2 to 40 letters; a reason is 3 to 30 words');
+  note(nr.approval === false && rules.readConfig({ levels: file.levels, name_rule: { approval: true } }).name_rule.approval === true && rules.readConfig({ levels: file.levels, name_rule: { approval: 'yes' } }).name_rule.approval === false,
+    'names do not wait for approval (David, December 19); only "approval": true in town.json switches approval on');
   note(rules.positionProblem(50, NaN) && rules.positionProblem(101, 5) && !rules.positionProblem(0, 100), 'a place is two numbers from 0 to 100');
   note(nextStep({ has_map: true, quests: [], settlement: { level: 0, can_found: true } }).key === 'settlement_found' && nextStep({ has_map: true, quests: [], settlement: { level: 0, can_found: false } }).key === 'caught_up' &&
     nextStep({ has_map: true, quests: [], quiz: { ready_count: 1, ready_title: 'Zeus' }, settlement: { level: 0, can_found: true } }).key === 'quiz_ready' &&
@@ -91,8 +93,8 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   note(allRefused && (await call(A, 'GET', '/points/me')).balance === 40, 'no name, a one-word reason, no place, or a place off the map are refused, and no points are taken');
   f = await call(A, 'POST', '/settlement/found', { ...PLACE, name: '  New   Ithaka ' });
   s = f.settlement;
-  note(f.status === 200 && f.spent === 40 && s.level === 1 && s.current.key === 'settlement' && s.name === 'New Ithaka' && s.name_status === 'submitted' && s.approved_name === null && s.x_pct === 41.5 && s.y_pct === 62.25 && s.balance === 0 && s.level_by === 'student',
-    'A founds New Ithaka: level 1, placed, 40 points spent, the name waiting for the teacher');
+  note(f.status === 200 && f.spent === 40 && s.level === 1 && s.current.key === 'settlement' && s.name === 'New Ithaka' && s.name_status === 'approved' && s.approved_name === 'New Ithaka' && s.name_rule.approval === false && s.x_pct === 41.5 && s.y_pct === 62.25 && s.balance === 0 && s.level_by === 'student',
+    'A founds New Ithaka: level 1, placed, 40 points spent, and the name stands at once');
   note(s.next.key === 'town' && s.next.how === 'automatic' && s.next.price === null && stepsDone(s.next) === 'previous,map,trouble' && s.next.steps.length === 5, 'the next level is the town: 3 of its 5 steps are met');
   const again = await call(A, 'POST', '/settlement/found', PLACE);
   note(again.status === 409 && (await call(A, 'GET', '/points/me')).balance === 0, 'founding twice is refused and costs nothing more');
@@ -101,47 +103,47 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
 
   console.log('== spending does not lower the grade');
   let d = await dash(), a = rowOf(d, idA);
-  note(a.points === 40 && a.to_spend === 0 && a.settlement && a.settlement.level === 1 && a.settlement.name === null && !a.town.is_town && a.town.total === 5 && a.town.done === 3 && a.town.steps[0].label === 'Settlement founded' && a.town.steps[0].done,
-    'the teacher sees 40 points earned (the grade), 0 left to spend, a settlement, and 3 of 5 town steps');
+  note(a.points === 40 && a.to_spend === 0 && a.settlement && a.settlement.level === 1 && a.settlement.name === 'New Ithaka' && /ten years/.test(a.settlement.reason) && a.settlement.named_minutes === 0 && !a.settlement.name_removed && d.names_need_approval === false && d.counts.names === 0 && d.waiting.length === 0 && !a.town.is_town && a.town.total === 5 && a.town.done === 3 && a.town.steps[0].label === 'Settlement founded' && a.town.steps[0].done,
+    'the teacher sees 40 points earned (the grade), 0 left to spend, the settlement with its name and reason, nothing waiting, and 3 of 5 town steps');
   note(rowOf(d, idC).town.total === 5 && rowOf(d, idC).settlement === null && rowOf(d, idC).points === 0, 'a student with nothing has five town steps and no settlement');
   me = await call(A, 'GET', '/island/me');
   note(me.points === 0 && me.settlement_state.level === 1 && me.settlement_state.placed && !me.settlement_state.can_found && me.next_step.key !== 'settlement_found', 'the student sees 0 points left to spend and is no longer told to found it');
 
-  console.log('== the name is checked before anyone else sees it');
+  console.log('== the name shows at once; the teacher can remove it');
   const viewAs = async t => call(t, 'GET', '/island/view/' + idA);
   let v = await viewAs(Bt);
-  note(v.settlement && v.settlement.level === 1 && v.settlement.current.name === 'Settlement' && v.settlement.name === null && v.settlement.reason === null && v.settlement.x_pct === 41.5 && v.settlement.name_status === undefined, 'a crewmate sees a settlement on the map, with no name or reason yet');
+  note(v.settlement && v.settlement.level === 1 && v.settlement.current.name === 'Settlement' && v.settlement.name === 'New Ithaka' && /ten years/.test(v.settlement.reason) && v.settlement.x_pct === 41.5 && v.settlement.name_status === undefined, 'a crewmate sees the settlement on the map with its name and reason straight away');
   let w = await call(Bt, 'GET', '/voyage/world');
   const inWorld = (world, id) => [...world.alliances.flatMap(al => al.members), ...(world.unassigned || [])].find(m => m.student_id === id);
-  note(inWorld(w, idA).settlement.level === 1 && inWorld(w, idA).settlement.level_name === 'Settlement' && inWorld(w, idA).settlement.name === null && inWorld(w, idB).settlement === null, 'the world map shows A has a settlement, unnamed, and B has none');
-  const wait = d.waiting.find(x => x.kind === 'name');
-  note(d.counts.names === 1 && wait && wait.id === idA && wait.student_id === idA && /New Ithaka/.test(wait.title) && /ten years/.test(wait.text) && wait.minutes === 0, 'the name and its reason are waiting on the teacher dashboard');
+  note(inWorld(w, idA).settlement.level === 1 && inWorld(w, idA).settlement.level_name === 'Settlement' && inWorld(w, idA).settlement.name === 'New Ithaka' && inWorld(w, idB).settlement === null, 'the world map shows A\'s settlement by name, and B has none');
   const tv = await viewAs(T);
-  note(tv.settlement.name === 'New Ithaka' && tv.settlement.name_status === 'submitted' && tv.settlement.next.key === 'town', 'the teacher, opening the island, sees the name, that it is waiting, and the steps to a town');
+  note(tv.settlement.name === 'New Ithaka' && tv.settlement.name_status === 'approved' && tv.settlement.next.key === 'town', 'the teacher, opening the island, sees the name and the steps to a town');
   const review = (id, b, t) => call(t || T, 'POST', `/teacher/settlement/${id}/review`, b);
-  note((await review(idA, { action: 'approve' }, A)).status === 403 && (await review(idC, { action: 'approve' })).status === 404 && (await review(idA, { action: 'maybe' })).status === 400 && (await review(idA, { action: 'return' })).status === 400,
-    'a student cannot review; a student with no name is not found; returning needs a note');
+  note((await review(idA, { action: 'return', note: 'no' }, A)).status === 403 && (await review(idC, { action: 'return', note: 'no' })).status === 404 && (await review(idA, { action: 'maybe' })).status === 400 && (await review(idA, { action: 'return' })).status === 400 && (await review(idA, { action: 'approve' })).already === true,
+    'a student cannot remove a name; a student with no name is not found; removing needs a note');
   let r = await review(idA, { action: 'return', note: 'Choose a name from our readings.' });
-  me = await call(A, 'GET', '/island/me');
-  note(r.settlement.name_status === 'returned' && me.settlement.teacher_note === 'Choose a name from our readings.' && me.next_step.key === 'settlement_rename' && me.settlement.level === 1 && (await viewAs(Bt)).settlement.name === null && (await dash()).counts.names === 0,
-    'returned with a note: the student is told, keeps the settlement, and visitors still see no name');
-  note((await review(idA, { action: 'approve' })).status === 409, 'a returned name cannot be approved until the student sends it again');
-  let p = await call(A, 'PATCH', '/settlement', { name: 'Olympia', reason: 'The gods of Olympus watch over my islanders.' });
-  note(p.status === 200 && p.settlement.name === 'Olympia' && p.settlement.name_status === 'submitted' && p.settlement.teacher_note === null && p.settlement.x_pct === 41.5 && p.settlement.balance === 0, 'the student renames it: waiting again, same place, no charge');
-  r = await review(idA, { action: 'approve' });
+  me = await call(A, 'GET', '/island/me'); v = await viewAs(Bt); w = await call(Bt, 'GET', '/voyage/world'); d = await dash();
+  note(r.settlement.name_status === 'returned' && r.settlement.approved_name === null && me.settlement.teacher_note === 'Choose a name from our readings.' && me.next_step.key === 'settlement_rename' && me.settlement.level === 1 && me.points === 0,
+    'the teacher removes the name with a note: the student is told to choose a new one and keeps the settlement and what was paid');
+  note(v.settlement.level === 1 && v.settlement.name === null && v.settlement.reason === null && inWorld(w, idA).settlement.name === null && rowOf(d, idA).settlement.name === null && rowOf(d, idA).settlement.name_removed === true,
+    'the removed name is gone for the crewmate, the world map and the dashboard, which shows that a new one is awaited');
+  note((await review(idA, { action: 'return', note: 'Again.' })).status === 409 && (await review(idA, { action: 'approve' })).status === 409, 'a name already removed cannot be removed or approved again');
+  let p = await call(A, 'PATCH', '/settlement', { name: 'new ithaka' });
+  const p2 = await call(A, 'PATCH', '/settlement', { reason: 'A different reason for the same old name.' });
+  note(p.status === 400 && /different name/.test(p.error) && p2.status === 400 && (await viewAs(Bt)).settlement.name === null, 'sending the removed name again, or only a new reason for it, is refused');
+  note((await call(A, 'PATCH', '/settlement', { x_pct: 41.5, y_pct: 62.25 })).status === 200 && (await mine(A)).name_status === 'returned', 'the settlement can still be moved while a new name is awaited');
+  p = await call(A, 'PATCH', '/settlement', { name: 'Olympia', reason: 'The gods of Olympus watch over my islanders.' });
   v = await viewAs(Bt); w = await call(Bt, 'GET', '/voyage/world');
-  note(r.settlement.name_status === 'approved' && r.settlement.approved_name === 'Olympia' && v.settlement.name === 'Olympia' && /Olympus/.test(v.settlement.reason) && inWorld(w, idA).settlement.name === 'Olympia' && (await review(idA, { action: 'approve' })).already === true,
-    'approved: the crewmate and the world map now show "Olympia"');
+  note(p.status === 200 && p.settlement.name === 'Olympia' && p.settlement.name_status === 'approved' && p.settlement.teacher_note === null && p.settlement.x_pct === 41.5 && p.settlement.balance === 0 && v.settlement.name === 'Olympia' && /Olympus/.test(v.settlement.reason) && inWorld(w, idA).settlement.name === 'Olympia',
+    'the student chooses "Olympia": it shows at once, in the same place, at no charge');
 
   console.log('== moving and renaming later');
   p = await call(A, 'PATCH', '/settlement', { x_pct: 10, y_pct: 90 });
-  note(p.settlement.x_pct === 10 && p.settlement.y_pct === 90 && p.settlement.name_status === 'approved' && (await viewAs(Bt)).settlement.x_pct === 10, 'moving it is immediate and needs no approval');
+  note(p.settlement.x_pct === 10 && p.settlement.y_pct === 90 && p.settlement.name === 'Olympia' && (await viewAs(Bt)).settlement.x_pct === 10, 'moving it is immediate');
   note((await call(A, 'PATCH', '/settlement', { x_pct: 10 })).status === 400 && (await call(A, 'PATCH', '/settlement', { name: 'O' })).status === 400, 'half a position or a one-letter name is refused');
   p = await call(A, 'PATCH', '/settlement', { name: 'Delphi' });
-  v = await viewAs(Bt);
-  note(p.settlement.name === 'Delphi' && p.settlement.name_status === 'submitted' && p.settlement.approved_name === 'Olympia' && v.settlement.name === 'Olympia', 'a new name waits for the teacher while visitors keep seeing the approved one');
-  p = await call(A, 'PATCH', '/settlement', { name: 'Olympia' });
-  note(p.settlement.name_status === 'approved' && (await dash()).counts.names === 0, 'changing it back to the approved wording needs no second approval');
+  note(p.settlement.name === 'Delphi' && p.settlement.name_status === 'approved' && (await viewAs(Bt)).settlement.name === 'Delphi' && (await call(A, 'GET', '/points/me')).balance === 0, 'a rename shows at once and costs nothing');
+  await call(A, 'PATCH', '/settlement', { name: 'Olympia' });
 
   console.log('== a town by hand');
   const grant = (id, b, t) => call(t || T, 'POST', `/teacher/settlement/${id}/grant`, b);
@@ -155,7 +157,7 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   note(bme.settlement.level === 2 && bme.settlement_state.placed === false && bme.settlement.name === '', 'B has a town with no name or place yet');
   note((await call(Bt, 'PATCH', '/settlement', { x_pct: 5, y_pct: 5 })).status === 400, 'the first time, B must give a name, a reason and a place together');
   p = await call(Bt, 'PATCH', '/settlement', { name: 'Thebes', reason: 'Cadmus founded Thebes after following a cow.', x_pct: 5, y_pct: 5 });
-  note(p.status === 200 && p.settlement.name === 'Thebes' && p.settlement.name_status === 'submitted' && p.settlement.level === 2, 'B names and places the town; the name goes to the teacher');
+  note(p.status === 200 && p.settlement.name === 'Thebes' && p.settlement.name_status === 'approved' && p.settlement.level === 2, 'B names and places the town at no cost');
   note((await grant(idB, { level: 'town' })).already === true && (await grant(idA, { level: 'town', undo: true })).status === 409, 'granting twice changes nothing; there is nothing to take back from A, who was not given one by hand');
   g = await grant(idB, { level: 'town', undo: true });
   d = await dash();

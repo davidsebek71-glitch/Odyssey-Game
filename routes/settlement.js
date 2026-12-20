@@ -8,9 +8,13 @@
 //
 // Level 1, the settlement: the student chooses the spot on their map, names it
 // from the myths, gives a one-line reason, and pays its price in their own
-// points (routes/points.js, spend). It is founded at once. The name and reason
-// are shown to other people only after the teacher approves them, like every
-// other thing a student writes; until then visitors see an unnamed settlement.
+// points (routes/points.js, spend). It is founded at once.
+//
+// Names (David, December 19, 2026): a name shows to everyone at once; the
+// teacher does not approve each one. The teacher can remove a name with a note
+// (Toolbox on the dashboard): visitors then see an unnamed settlement and the
+// student is told to try again. Setting name_rule.approval to true in
+// town.json brings back approval before a name is shown.
 //
 // Level 2, the town: this is how the Classical Age opens for a student
 // (David, December 19, 2026). It is judged for each student, never for a crew.
@@ -41,6 +45,7 @@ module.exports = function registerSettlementRoutes(app, deps) {
   catch (e) { console.error('❌ town.json could not be read:', e.message); cfg = rules.readConfig({}); }
   cfg.warnings.forEach(w => console.warn('⚠️  town.json:', w));
   const inPlay = cfg.levels.length > 0 && cfg.levels[0].how !== 'off';
+  const needApproval = cfg.name_rule.approval === true;
   console.log(`🏕️ Settlement levels: ${cfg.levels.filter(l => l.how !== 'off').map(l => `${l.name} (${l.how}${l.price ? ', ' + l.price + ' points' : ''})`).join(', ') || 'none switched on'}`);
 
   // The reading quizzes that count: the required ones, not the optional extra reading
@@ -138,8 +143,9 @@ module.exports = function registerSettlementRoutes(app, deps) {
   function levelsFor() {
     const out = {};
     if (!inPlay) return out;
-    query('SELECT student_id, level, approved_name, name, reason, name_status, submitted_at, level_by FROM island_settlements').forEach(r => {
-      out[r.student_id] = { level: r.level, current: face(rules.levelByNumber(cfg, r.level)), name: r.approved_name || null, level_by: r.level_by || null,
+    query('SELECT student_id, level, approved_name, approved_reason, name, reason, name_status, submitted_at, level_by FROM island_settlements').forEach(r => {
+      out[r.student_id] = { level: r.level, current: face(rules.levelByNumber(cfg, r.level)), name: r.approved_name || null, reason: r.approved_reason || null,
+        name_removed: r.name_status === 'returned', named_at: r.submitted_at || null, level_by: r.level_by || null,
         waiting: r.level >= 1 && r.name_status === 'submitted' ? { name: r.name, reason: r.reason, submitted_at: r.submitted_at } : null };
     });
     return out;
@@ -184,9 +190,9 @@ module.exports = function registerSettlementRoutes(app, deps) {
         if (!paid.ok) return res.status(400).json({ error: `You need ${paid.short_by} more point${paid.short_by === 1 ? '' : 's'} to found your ${first.name.toLowerCase()}.` });
       }
       ensureRow(me.student_id);
-      run(`UPDATE island_settlements SET level = ?, name = ?, reason = ?, name_status = 'submitted', teacher_note = NULL, x_pct = ?, y_pct = ?,
+      run(`UPDATE island_settlements SET level = ?, name = ?, reason = ?, name_status = ?, approved_name = ?, approved_reason = ?, teacher_note = NULL, x_pct = ?, y_pct = ?,
              founded_at = CURRENT_TIMESTAMP, submitted_at = CURRENT_TIMESTAMP, level_at = CURRENT_TIMESTAMP, level_by = 'student', updated_at = CURRENT_TIMESTAMP
-           WHERE student_id = ?`, [first.level, p.name, p.reason, p.x, p.y, me.student_id]);
+           WHERE student_id = ?`, [first.level, p.name, p.reason, needApproval ? 'submitted' : 'approved', needApproval ? null : p.name, needApproval ? null : p.reason, p.x, p.y, me.student_id]);
       res.json({ settlement: mine(me), spent: first.price || 0 });
     } catch (e) { console.error('settlement/found:', e); res.status(500).json({ error: 'Could not found your settlement. Try again.' }); }
   });
@@ -205,9 +211,13 @@ module.exports = function registerSettlementRoutes(app, deps) {
       const sets = [], vals = [];
       if (p.x !== undefined) { sets.push('x_pct = ?', 'y_pct = ?'); vals.push(p.x, p.y); }
       const name = p.name !== undefined ? p.name : row.name, reason = p.reason !== undefined ? p.reason : row.reason;
+      // A name the teacher removed has to change before it is sent again
+      if (row.name_status === 'returned' && (p.name !== undefined || p.reason !== undefined) && name.toLowerCase() === (row.name || '').toLowerCase()) return res.status(400).json({ error: 'Your teacher asked for a different name. Choose another one from the myths.' });
       if (name !== row.name || reason !== row.reason) {
         const same = name === row.approved_name && reason === row.approved_reason;   // changed back to what is already approved
-        sets.push('name = ?', 'reason = ?', 'name_status = ?', 'teacher_note = NULL'); vals.push(name, reason, same ? 'approved' : 'submitted');
+        const shown = same || !needApproval;                                         // names show at once unless approval is switched on
+        sets.push('name = ?', 'reason = ?', 'name_status = ?', 'teacher_note = NULL'); vals.push(name, reason, shown ? 'approved' : 'submitted');
+        if (shown) { sets.push('approved_name = ?', 'approved_reason = ?'); vals.push(name, reason); }
         if (!same) sets.push('submitted_at = CURRENT_TIMESTAMP');
       }
       if (sets.length) run(`UPDATE island_settlements SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE student_id = ?`, [...vals, me.student_id]);
@@ -232,7 +242,9 @@ module.exports = function registerSettlementRoutes(app, deps) {
     } catch (e) { console.error('settlement/upgrade:', e); res.status(500).json({ error: 'Could not do that. Try again.' }); }
   });
 
-  // ── TEACHER: approve or return a name and its reason ──────────────────────
+  // ── TEACHER: remove a name with a note (action "return"), so the student tries again.
+  //    Works on a name that is showing or one that is waiting. Visitors then see an unnamed
+  //    place. "approve" is only needed when name_rule.approval is switched on. ──
   app.post('/api/teacher/settlement/:studentId/review', authenticateToken, (req, res) => {
     if (!isTeacher(req)) return res.status(403).json({ error: 'Teacher access required' });
     try {
@@ -242,16 +254,17 @@ module.exports = function registerSettlementRoutes(app, deps) {
       const { action } = req.body || {};
       const note = typeof (req.body || {}).note === 'string' ? req.body.note.replace(/\u0000/g, '').trim().slice(0, MAX_NOTE) : '';
       if (action !== 'approve' && action !== 'return') return res.status(400).json({ error: 'action must be approve or return' });
-      if (row.name_status !== 'submitted') {
-        if (action === 'approve' && row.name_status === 'approved') return res.json({ settlement: mine(student), already: true });
+      if (action === 'approve' && row.name_status !== 'submitted') {
+        if (row.name_status === 'approved') return res.json({ settlement: mine(student), already: true });
         return res.status(409).json({ error: 'This name is not waiting for approval.' });
       }
+      if (action === 'return' && row.name_status === 'returned') return res.status(409).json({ error: 'This name has already been removed. The student has been asked for a new one.' });
       if (action === 'approve') {
         run(`UPDATE island_settlements SET name_status = 'approved', approved_name = name, approved_reason = reason, teacher_note = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
              WHERE student_id = ?`, [note || null, student.student_id]);
       } else {
         if (!note) return res.status(400).json({ error: 'Add a note telling the student what to change.' });
-        run(`UPDATE island_settlements SET name_status = 'returned', teacher_note = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE student_id = ?`, [note, student.student_id]);
+        run(`UPDATE island_settlements SET name_status = 'returned', approved_name = NULL, approved_reason = NULL, teacher_note = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE student_id = ?`, [note, student.student_id]);
       }
       res.json({ settlement: mine(student) });
     } catch (e) { console.error('settlement review:', e); res.status(500).json({ error: 'Could not save the review.' }); }
@@ -292,7 +305,7 @@ module.exports = function registerSettlementRoutes(app, deps) {
     return n;
   }
 
-  return { state, mine, publicView, levelsFor, refresh, resetPeriod, rules, config: cfg, inPlay,
+  return { state, mine, publicView, levelsFor, refresh, resetPeriod, rules, config: cfg, inPlay, needApproval,
     // For the teacher dashboard, which already has the facts for the whole class
     stepsToward: (key, facts) => rules.steps(cfg, rules.levelByKey(cfg, key), facts), ready: rules.ready };
 };

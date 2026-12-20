@@ -125,7 +125,7 @@
     };
     var tiles = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px' }, [
       tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
-      tile(c.names || 0, 'Settlement names', true, 'th-count-names'),
+      data.names_need_approval ? tile(c.names || 0, 'Settlement names', true, 'th-count-names') : null,
       tile(c.locked, 'Locked quizzes', true, 'th-count-locked'),
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
@@ -223,7 +223,7 @@
       var townCell = s.town.is_town
         ? el('span', { style: 'padding:2px 8px;border-radius:999px;background:rgba(110,231,160,0.15);color:#6ee7a0;font-weight:700', text: '🏘️ Town' + (s.town.by_hand ? ' (by hand)' : '') })
         : [s.settlement ? el('span', { title: 'Settlement founded', text: s.settlement.icon + ' ' }) : null, s.town.done + ' of ' + s.town.total];
-      cells.push(td(townCell, { 'data-col': 'town', title: (s.settlement ? s.settlement.level_name + (s.settlement.name ? ' of ' + s.settlement.name : ' (name not approved yet)') + '\n' : 'No settlement yet\n') + stepText }));
+      cells.push(td(townCell, { 'data-col': 'town', title: (s.settlement ? s.settlement.level_name + (s.settlement.name ? ' of ' + s.settlement.name : (s.settlement.name_removed ? ' (name removed; waiting for a new one)' : ' (no name)')) + '\n' : 'No settlement yet\n') + stepText }));
       return el('tr', { class: 'th-student', 'data-student': s.name }, cells);
     });
     return el('div', { id: 'th-tracker', style: S.card + 'overflow-x:auto' }, [
@@ -234,7 +234,7 @@
   }
 
   // ── Toolbox ────────────────────────────────────────────────────────────────
-  var adjustMsg = null, grantMsg = null;
+  var adjustMsg = null, grantMsg = null, nameMsg = null, removing = null;
   function toolboxPanel() {
     var who = el('select', { id: 'th-adjust-student', style: S.input + 'min-width:200px', 'aria-label': 'Student' },
       [el('option', { value: '', text: 'Choose a student…' })].concat(data.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
@@ -285,13 +285,42 @@
         el('button', { type: 'button', id: 'th-grant-go', style: S.go, onclick: function () { grant(false); } }, 'Give a town'),
         el('button', { type: 'button', id: 'th-grant-undo', style: S.btn, onclick: function () { grant(true); } }, 'Take it back'), gMsg]),
       el('p', { style: S.muted + 'margin:6px 0 0', text: 'A town comes by itself when a student meets every step. Use this only for an exception. "Take it back" undoes a town given by hand, never one a student earned.' })] : [];
+    // Settlement names: every name in view, newest first. Names show to everyone at once
+    // (David, December 19); Remove takes one down with a note so the student tries again.
+    var named = data.students.filter(function (s) { return s.settlement && (s.settlement.name || s.settlement.name_removed); })
+      .sort(function (a, b) { var x = a.settlement.named_minutes, y = b.settlement.named_minutes; return (x === null ? 1e9 : x) - (y === null ? 1e9 : y); });
+    var nameRows = named.map(function (s) {
+      var st = s.settlement, kids = [];
+      kids.push(el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, [
+        el('div', { style: 'flex:1;min-width:220px' }, st.name_removed
+          ? [el('span', { style: 'font-weight:600', text: s.name }), el('span', { style: 'color:#fca5a5', text: ' · name removed; waiting for a new one' })]
+          : [el('span', { style: 'font-weight:700;color:#f0c75e', text: st.name }), el('span', { style: 'font-weight:600', text: ' · ' + s.name + (period ? '' : ' (' + s.class_period + ')') }),
+             el('div', { style: S.muted, text: st.reason || '' })]),
+        st.name_removed ? null : el('button', { type: 'button', class: 'th-name-remove', style: S.btn, onclick: function () { removing = removing === s.student_id ? null : s.student_id; draw(); } }, 'Remove')]));
+      if (removing === s.student_id && !st.name_removed) {
+        var why = el('input', { type: 'text', class: 'th-name-note', maxlength: '300', style: S.input + 'flex:1;min-width:220px', 'aria-label': 'Note to the student', value: 'Choose a name that comes from the myths we have read.' });
+        kids.push(el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px' }, [why,
+          el('button', { type: 'button', class: 'th-name-send', style: S.go, onclick: function () {
+            if (!why.value.trim()) { nameMsg = { ok: false, text: 'Add a note telling the student what to change.' }; return draw(); }
+            api('POST', '/teacher/settlement/' + s.student_id + '/review', { action: 'return', note: why.value.trim() }).then(function () {
+              nameMsg = { ok: true, text: 'Removed "' + st.name + '". ' + s.name + ' has been told to choose a new name.' }; removing = null; lastJson = ''; return load(true);
+            }).catch(function (e) { nameMsg = { ok: false, text: e.message }; draw(); });
+          } }, 'Remove and tell the student')]));
+      }
+      return el('div', { class: 'th-name', 'data-student': s.name, style: 'padding:8px 0;border-top:1px solid rgba(255,255,255,0.1)' }, kids);
+    });
+    var namesBlock = data.town_rule ? [
+      el('div', { style: 'font-weight:600;margin:14px 0 6px', text: 'Settlement names (' + named.length + ')' }),
+      el('div', { id: 'th-names' }, nameRows.length ? nameRows : el('div', { style: S.muted, text: 'No student has named a settlement yet.' })),
+      nameMsg ? el('div', { id: 'th-name-msg', role: 'status', style: 'margin-top:6px;font-size:0.9rem;color:' + (nameMsg.ok ? '#6ee7a0' : '#fca5a5'), text: nameMsg.text }) : null,
+      el('p', { style: S.muted + 'margin:6px 0 0', text: 'Names show to everyone as soon as a student chooses one. Newest first. Remove takes a name down and tells the student to try again.' })] : [];
     var q = period ? '&period=' + encodeURIComponent(period) : '';
     var link = function (label, href) { return el('a', { style: S.btn + 'text-decoration:none;display:inline-block', href: href, text: label }); };
     var call = function (label, fn) { return typeof window[fn] === 'function' ? el('button', { type: 'button', style: S.btn, onclick: function () { window[fn](); } }, label) : null; };
     var panel = el('div', { id: 'th-toolbox', style: S.card }, [
       el('h2', { style: S.h, text: 'Toolbox' }),
       el('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Adjust a student\'s points (points are the grade)' }),
-      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [who, dir, amt, why, go]), msg].concat(grantRow, [
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [who, dir, amt, why, go]), msg].concat(grantRow, namesBlock, [
       el('div', { style: 'font-weight:600;margin:14px 0 6px', text: 'Other tools' }),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
         call('Alliance Doctor', 'openAllianceDoctor'), call('Manage students', 'openStudentManagementModal'),

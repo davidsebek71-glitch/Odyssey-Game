@@ -109,7 +109,8 @@ module.exports = function registerDashboardRoutes(app, deps) {
           has_map: !!s.has_map, trouble: t ? t.status : null,
           quizzes: weeks.map(w => pw[w.week] || 0), quiz_passed: quizPassed, quiz_locked: lockedBy[s.student_id] || 0,
           gods_won: godsWon, pieces: pc, points, to_spend: toSpend,
-          settlement: place && level ? { level, level_name: place.current.name, icon: place.current.icon, name: place.name, by_hand: place.level_by === 'teacher' } : null,
+          settlement: place && level ? { level, level_name: place.current.name, icon: place.current.icon, name: place.name, reason: place.reason, name_removed: place.name_removed,
+            named_minutes: minutesSince(place.named_at, now), by_hand: place.level_by === 'teacher' } : null,
           town: { is_town: isTown, by_hand: isTown && place.level_by === 'teacher', done: steps.filter(x => x.done).length, total: steps.length, ready: settlement ? settlement.ready(steps) : false, steps }
         };
       });
@@ -141,7 +142,7 @@ module.exports = function registerDashboardRoutes(app, deps) {
       waiting.sort((a, b) => (b.minutes === null ? -1 : b.minutes) - (a.minutes === null ? -1 : a.minutes) || a.student_name.localeCompare(b.student_name));
 
       res.json({
-        period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town,
+        period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town, names_need_approval: !!(settlement && settlement.needApproval),
         counts: {
           pieces: waiting.filter(w => w.kind === 'piece').length, troubles: waiting.filter(w => w.kind === 'trouble').length,
           names: waiting.filter(w => w.kind === 'name').length,

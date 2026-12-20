@@ -3,7 +3,8 @@
 // One place per island that grows: settlement, then town (content/town.json).
 // The owner founds it (a spot on the map, a name from the myths, a one-line
 // reason, and its price in points) and sees the steps to the next level.
-// Everyone else sees the level, and the name once the teacher has approved it.
+// Everyone else sees the level and its name. (The teacher can remove a name with a
+// note; if name_rule.approval is on in town.json, a name waits for approval first.)
 //   Settlement.render(box, { mode, data, ownerName, api, el, map, onChange })
 //     mode      'own' (the owner) or 'view' (a visitor or the teacher)
 //     data      own: the owner's full state; view: what a visitor may see
@@ -14,7 +15,7 @@
 //   Settlement.isEditing()   true while the owner has the form open
 // ============================================================================
 (function () {
-  var STATUS = { none: '', submitted: 'Name waiting for approval', approved: 'Name approved', returned: 'Name returned — see note' };
+  var STATUS = { none: '', submitted: 'Name waiting for approval', approved: 'Name approved', returned: 'Name removed — see note' };
   var CHIP = { submitted: 'submitted', approved: 'published', returned: 'returned' };
   var editing = false;
   var words = function (t) { return (t || '').trim().split(/\s+/).filter(Boolean).length; };
@@ -35,10 +36,11 @@
     var el = o.el, d = o.data;
     if (!d) { editing = false; box.style.display = 'none'; box.replaceChildren(); return; }
     var wrap = el('div', { class: 'box', id: 'settlement-box', style: 'border-color:var(--line);background:var(--panel)' });
+    var approval = !!(d.name_rule && d.name_rule.approval);   // false: names show at once, so "approved" is not worth a label
     var head = function (text, status) {
       return el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px' },
         el('h2', { id: 'settlement-title', style: 'margin:0;flex:1', text: text }),
-        status && STATUS[status] ? el('span', { class: 'chip ' + CHIP[status], id: 'settlement-status', text: STATUS[status] }) : null);
+        status && STATUS[status] && (approval || status !== 'approved') ? el('span', { class: 'chip ' + CHIP[status], id: 'settlement-status', text: STATUS[status] }) : null);
     };
     var quote = function (text) { return el('p', { id: 'settlement-reason-text', style: 'margin:0;line-height:1.5', text: text }); };
 
@@ -54,7 +56,7 @@
         wrap.append(head(title(full ? d : { current: d.current, name: d.name }), full ? d.name_status : null));
         var reason = full ? d.reason : d.reason;
         if (reason) wrap.append(quote(reason));
-        if (!full && !d.name) wrap.append(el('div', { class: 'muted', id: 'settlement-unnamed', style: 'font-size:0.9rem', text: 'Its name has not been approved yet.' }));
+        if (!full && !d.name) wrap.append(el('div', { class: 'muted', id: 'settlement-unnamed', style: 'font-size:0.9rem', text: 'It has no name yet.' }));
         if (full && d.next) wrap.append(el('div', { class: 'muted', style: 'margin-top:8px;font-size:0.9rem', text: 'To become a ' + d.next.name.toLowerCase() + ':' }), stepList(el, d.next, 'settlement-steps'));
       }
       box.style.display = ''; box.replaceChildren(wrap);
@@ -83,6 +85,7 @@
       function problem() {
         var n = name.value.trim().length, w = words(reason.value);
         if (n < rule.min_chars) return 'Give it a name from the myths.';
+        if (d.name_status === 'returned' && name.value.trim().toLowerCase() === (d.name || '').toLowerCase()) return 'Your teacher asked for a different name. Choose another one from the myths.';
         if (w < rule.reason_min_words) return 'Say in one line why you chose that name (at least ' + rule.reason_min_words + ' words).';
         if (w > rule.reason_max_words) return 'Keep the reason to one line: ' + rule.reason_max_words + ' words at most.';
         if (!pos) return 'Choose the place on your map.';
@@ -111,8 +114,8 @@
         el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px' }, go,
           unplaced ? null : el('button', { class: 'btn small', id: 'settlement-cancel', type: 'button', onclick: function () { close(null); } }, 'Cancel')),
         msg];
-      if (first && price) kids.push(el('div', { class: 'muted', style: 'font-size:0.85rem;margin-top:6px', text: 'Spending points does not change your grade. Your teacher will check the name before visitors see it.' }));
-      else kids.push(el('div', { class: 'muted', style: 'font-size:0.85rem;margin-top:6px', text: 'Your teacher will check a new name before visitors see it. Moving it needs no approval.' }));
+      var seen = approval ? 'Your teacher will check the name before visitors see it.' : 'Everyone can see the name, so choose one that belongs in the myths. Your teacher can remove a name that does not.';
+      kids.push(el('div', { class: 'muted', id: 'settlement-help', style: 'font-size:0.85rem;margin-top:6px', text: (first && price ? 'Spending points does not change your grade. ' : '') + seen }));
       showWhere();
       return el('div', { id: 'settlement-form' }, kids);
     }
@@ -137,7 +140,7 @@
       return;
     }
     if (editing) { wrap.append(form()); return; }
-    if (d.name_status === 'returned' && d.teacher_note) wrap.append(el('div', { class: 'banner bad', id: 'settlement-note' }, el('strong', { text: 'Note from your teacher: ' }), d.teacher_note));
+    if (d.name_status === 'returned') wrap.append(el('div', { class: 'banner bad', id: 'settlement-note' }, el('strong', { text: 'Your teacher removed this name. ' }), (d.teacher_note || '') + ' Choose a new one. Until you do, visitors see no name.'));
     if (d.reason) wrap.append(quote(d.reason));
     if (d.name_status === 'submitted') wrap.append(el('div', { class: 'muted', id: 'settlement-waiting', style: 'margin-top:6px;font-size:0.9rem',
       text: 'Your teacher will check the name before visitors see it.' + (d.approved_name ? ' Visitors still see: ' + d.approved_name + '.' : '') }));

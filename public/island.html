@@ -357,7 +357,7 @@ async function pulse() {
       try { island.settlement = (await api('GET', '/settlement/me')).settlement; renderSettlement(); renderMap(); } catch (e) { /* it catches up on the next check */ }
       if (now.level > was.level && island.settlement.current) news.push(`Your settlement has grown into a ${island.settlement.current.name.toLowerCase()}.`);
       if (was.name_status === 'submitted' && now.name_status === 'approved') news.push('Your teacher approved your settlement\'s name.');
-      if (was.name_status === 'submitted' && now.name_status === 'returned') news.push('Your teacher returned your settlement\'s name with a note.');
+      if (was.name_status !== 'returned' && now.name_status === 'returned') news.push('Your teacher removed your settlement\'s name. Read the note and choose a new one.');
     }
   }
   island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
