@@ -3,8 +3,9 @@
 // first: what is waiting on the teacher (approve, return and unlock right there) and the
 // class tracker (one row per student). Also a Toolbox (adjust a student's points, and
 // shortcuts to the other administrative tools) and one "Journey logs" button that holds
-// the four hero log cards, and one "Last year's panels" button that holds the five old
-// boxes from under the cards. Data: GET /api/teacher/dashboard (routes/dashboard.js).
+// the four hero log cards, and one "Last year's tools" button that holds every card this
+// year's unit does not use (KEEP_CARDS below lists the ones that stay on the page) and
+// the five old boxes from under the cards. Data: GET /api/teacher/dashboard (routes/dashboard.js).
 // It checks again about every 30 seconds while the page is on screen, redraws only when
 // something changed, and never while you are typing in one of its boxes.
 (function () {
@@ -59,7 +60,19 @@
     if (c) logs.append(c);
   });
 
-  // ── Last year's boxes under the cards go behind one button too (moved, not removed).
+  // ── Cards this year's unit does not use go behind one button (moved, not removed).
+  // David, December 19: with the new section on top, the cards it replaces made the page
+  // look busy. Only the cards named in KEEP_CARDS stay on the page. To bring one back,
+  // add a piece of its onclick text here. Manage Students and Alliance Doctor are also
+  // buttons in the Toolbox; Award and Deduct Points are replaced by the Toolbox adjuster.
+  var KEEP_CARDS = ['island_review.html', 'reading_admin.html', 'monsters_admin.html', 'openFateWheelModal'];
+  var oldCards = el('div', { id: 'old-cards', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px;' });
+  [].slice.call(grid.querySelectorAll('.action-card')).forEach(function (c) {
+    var on = c.getAttribute('onclick') || '';
+    if (!KEEP_CARDS.some(function (k) { return on.indexOf(k) >= 0; })) oldCards.append(c);
+  });
+
+  // ── Last year's boxes under the cards go behind the same button (moved, not removed).
   // They read the old alliance pool, buildings and side quests. Manage Alliances goes in
   // the Toolbox. This script runs before those boxes exist in the page, so it waits.
   var old = el('div', { id: 'old-panels', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start;' });
@@ -79,8 +92,9 @@
     if (data) draw();
   }
   var logsWrap = el('div', { id: 'th-logs', style: S.card + 'display:none' }, [el('h2', { style: S.h, text: 'Journey logs' }), logs]);
-  var oldWrap = el('div', { id: 'th-old', style: S.card + 'display:none' }, [el('h2', { style: S.h, text: 'Last year\'s panels' }),
-    el('p', { style: S.muted + 'margin:0 0 10px', text: 'These still read last year\'s alliance points, buildings and side quests. This year\'s approvals are in "Waiting on you".' }), old]);
+  var oldWrap = el('div', { id: 'th-old', style: S.card + 'display:none' }, [el('h2', { style: S.h, text: 'Last year\'s tools' }),
+    el('p', { style: S.muted + 'margin:0 0 10px', text: 'These still read last year\'s alliance points, buildings, grades and side quests, or belong to later ages. Nothing here has been removed. This year\'s approvals are in "Waiting on you", this year\'s progress is in the class tracker, and points are adjusted in the Toolbox.' }),
+    oldCards, old]);
   var alliWrap = el('div', { id: 'th-alliances', style: 'display:none' });
   slots.append(alliWrap, logsWrap, oldWrap);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tuck); else tuck();
@@ -256,7 +270,7 @@
         call('Alliance Doctor', 'openAllianceDoctor'), call('Manage students', 'openStudentManagementModal'),
         link('Open or close quizzes, unlock a quiz', '/island_review.html?tab=quizzes' + q), link('Gods and frames', '/island_review.html?tab=gods' + q),
         link('Crews', '/island_review.html?tab=crews' + q), link('Home screen and all islands', '/island_review.html?tab=students' + q)]),
-      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The Award Points and Deduct Points cards below still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]);
+      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The old Award Points and Deduct Points cards (now under "Last year\'s tools") still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]);
     show();
     return panel;
   }
@@ -272,7 +286,7 @@
     };
     var bar = el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px' }, [
       el('span', { style: S.muted, text: 'Period' }), tab('', 'All')].concat(data.periods.map(function (p) { return tab(p, p); }), [
-      el('span', { style: 'flex:1' }), toggle('toolbox', '🧰 Toolbox'), toggle('logs', '📜 Journey logs (' + logs.children.length + ')'), toggle('old', '🗄️ Last year\'s panels (' + old.children.length + ')')]));
+      el('span', { style: 'flex:1' }), toggle('toolbox', '🧰 Toolbox'), toggle('logs', '📜 Journey logs (' + logs.children.length + ')'), toggle('old', '🗄️ Last year\'s tools (' + (oldCards.children.length + old.children.length) + ')')]));
     top.replaceChildren.apply(top, openPanel === 'toolbox' ? [bar, toolboxPanel()] : [bar]);
     alliWrap.style.display = openPanel === 'toolbox' ? '' : 'none';
     logsWrap.style.display = openPanel === 'logs' ? '' : 'none';

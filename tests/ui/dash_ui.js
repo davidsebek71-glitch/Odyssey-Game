@@ -65,8 +65,16 @@ const take = async (tok, quizKey, right) => {
 
   // ── Last year's boxes are behind one button too; Manage Alliances is in the Toolbox
   check(!(await t.isVisible('#leaderboard-content')) && !(await t.isVisible('#pending-content')) && !(await t.isVisible('#building-requests-content')) && !(await t.isVisible('#transactions-content')) && !(await t.isVisible('#alliance-summary')) && !(await t.isVisible('.dashboard-grid'))
-    && /Last year's panels \(5\)/.test(await t.textContent('#th-open-old')), 'the five old boxes are off the page, behind "Last year\'s panels (5)"');
+    && /Last year's tools \(17\)/.test(await t.textContent('#th-open-old')), 'the five old boxes are off the page, behind "Last year\'s tools (17)"');
+  // Only the four cards this year's unit uses stay on the page; the other twelve are tucked away with the boxes (David, December 19)
+  const onGrid = await t.locator('.quick-actions .action-card .title').allTextContents();
+  check(onGrid.join('|') === 'Spin Fate Wheel|Gods & Monsters|Oracle & Labyrinth|Island Approvals' && !(await t.locator('.action-card[onclick*="openAwardModal"]').isVisible()) && !(await t.locator('.action-card[onclick*="openGradeOverviewModal"]').isVisible()),
+    `four cards are left on the page (${onGrid.join(', ')}); Award Points, Grade Overview and the rest are out of sight`);
   await t.click('#th-open-old');
+  check((await t.locator('#th-old .action-card').count()) === 12 && await t.locator('#th-old .action-card[onclick*="openAgeGateModal"]').isVisible() && await t.locator('#th-old .action-card[onclick*="openQuestBonusTrackerModal"]').isVisible(), 'the button shows the twelve tucked cards, none removed');
+  await t.locator('#th-old .action-card[onclick*="openGradeOverviewModal"]').click();
+  check(await t.locator('#grade-overview-modal').isVisible(), 'a tucked card still opens its screen (Grade Overview)');
+  await t.evaluate(() => closeGradeOverviewModal());
   check((await t.locator('#th-old .card').count()) === 5 && await t.isVisible('#leaderboard-content') && await t.isVisible('#pending-content') && await t.isVisible('#building-requests-content') && await t.isVisible('#transactions-content'), 'the button shows all five, still working');
   await t.locator('#th-old button', { hasText: 'Review Quests' }).click();
   check(await t.isVisible('#side-quest-modal'), 'the old Side Quest Approvals pop-up still opens from there');
