@@ -1,0 +1,146 @@
+{
+  "_readme": [
+    "The practice island: one finished island to play, with a founding trouble, three challenges and an ending. It is the model of what every student is building.",
+    "Served by routes/practice.js to public/practice_island.html. The answers in this file never leave the server.",
+    "open_to: 'teacher' = only the teacher can open it (from the Toolbox on the teacher dashboard). 'everyone' = students can open /practice_island.html too.",
+    "Each site has a story part (what the visitor reads), one puzzle whose answer is in that story part, and a relic the visitor carries to the ending.",
+    "Puzzle types: 'path' (a choice at each step; a wrong choice sends the visitor back to the beach), 'sum' (pick exactly `pick` stones that add up to `target`), 'dials' (set each wheel), 'order' (the ending: place the relics in order).",
+    "The puzzle forms follow David's own side quests: the choices of Hearth of Hestia and the log crossing of Panacea's Remedy."
+  ],
+  "open_to": "teacher",
+  "title": "The Sleeping Island",
+  "author": "A practice island",
+  "trouble": "The hearth fire in the middle of my island has gone out. Everyone who lives here fell asleep where they stood, and they will not wake until someone lights it again.",
+  "arrival": [
+    "Your boat scrapes onto a grey beach. No gulls. No voices.",
+    "A fishing net hangs half mended on its frame, the needle still pushed through it. A cup sits on a wall, full of rain.",
+    "Up the hill, where a fire should be, there is a ring of cold stones. Someone has cut words into the nearest one:",
+    "BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES."
+  ],
+  "sleep": "Your eyes grow heavy. You sit down for a moment, only a moment. When you wake you are lying on the grey beach beside your boat, and the tide has turned.",
+  "sites": [
+    {
+      "key": "yard",
+      "name": "The Potter's Yard",
+      "x": 24, "y": 62,
+      "story_title": "The potter's tablet",
+      "story": [
+        "The potter is asleep at her wheel with one hand still wet. A lump of clay has dried into the shape of her fingers.",
+        "Beside her lies a wax tablet, written in a hurry:",
+        "\"The fire bowl is finished. It is cooling on the drying rock on the far side of the reed marsh. If I am not the one to fetch it, remember what the marsh taught me.",
+        "Reeds that whisper are leaning toward deep water. Still water hides what bites. And nothing kind has ever called my name out of the fog.",
+        "Walk where the water moves and the ground is stony, and keep your eyes on your feet.\""
+      ],
+      "notes": "Puzzle type: choose your path. The story part gives three warnings, and each choice tests one of them. A careless reader ends up back on the beach.",
+      "puzzle": {
+        "type": "path",
+        "prompt": "Cross the reed marsh and bring back the bowl.",
+        "start": "edge",
+        "nodes": {
+          "edge": {
+            "text": "At the edge of the marsh the way splits. On the left, tall reeds lean together and whisper. On the right, a line of flat stones crosses a shallow stream that chatters as it runs.",
+            "choices": [
+              { "label": "Push through the whispering reeds", "to": "reeds" },
+              { "label": "Cross on the stones in the running stream", "to": "pool" }
+            ]
+          },
+          "reeds": { "fail": true, "text": "The reeds close behind you. The mud turns to water, the water climbs to your knees, then to your chest. The whispering sounds very much like a lullaby." },
+          "pool": {
+            "text": "The stream runs out into a wide pool, as still as glass. A plank bridge goes straight across the middle of it. A longer way goes around the edge, through quick, noisy shallows over gravel.",
+            "choices": [
+              { "label": "Take the bridge across the still pool", "to": "bridge" },
+              { "label": "Go the long way through the noisy shallows", "to": "fog" }
+            ]
+          },
+          "bridge": { "fail": true, "text": "Halfway across, the plank dips. Something in the still water brushes your ankle, cold and quick. Your leg goes numb, and then the rest of you." },
+          "fog": {
+            "text": "Fog comes in off the sea until you can see nothing but grey. From somewhere to your left a warm voice calls your name. It sounds like someone you know. Below you, you can just make out your own feet on stony ground.",
+            "choices": [
+              { "label": "Turn toward the voice", "to": "voice" },
+              { "label": "Watch your feet and keep walking", "to": "rock" }
+            ]
+          },
+          "voice": { "fail": true, "text": "You take three steps toward the voice. It calls again, farther off, and the ground under you is no longer stony." },
+          "rock": { "win": true, "text": "The fog thins. On a flat rock ahead of you sits a clay bowl, black inside and still faintly warm from the kiln." }
+        }
+      },
+      "relic": { "key": "bowl", "name": "The Ember Bowl", "line": "A black-glazed bowl made to carry a coal without burning the hand.", "icon": "🏺" }
+    },
+    {
+      "key": "stair",
+      "name": "The Olive Stair",
+      "x": 73, "y": 30,
+      "story_title": "The grove-keeper's list",
+      "story": [
+        "A stair of loose stones climbs the cliff to an old olive tree. At the bottom the grove-keeper lies asleep with a list crushed in his fist.",
+        "\"The tree gives her dry wood only to the one who arrives on the hundredth step. Not the ninety-ninth. Not the hundred and first.",
+        "The stair cheats. Some stones carry you up. Some slide you back down.",
+        "I use six stones, and I never stand on the same stone twice.\""
+      ],
+      "notes": "Puzzle type: reach the number. This is the log crossing from Panacea's Remedy with new numbers. The story part gives the three rules: six stones, each used once, exactly one hundred.",
+      "puzzle": {
+        "type": "sum",
+        "prompt": "Choose your stones. Each one moves you up or down the stair by the number cut into it.",
+        "stones": [38, -12, 52, 45, -20, -7, 9, 23, 31, -16, 13, 64],
+        "pick": 6,
+        "target": 100,
+        "miss": "You reach the top on the wrong step. The tree's branches stay shut, and the stones rattle back to the bottom."
+      },
+      "relic": { "key": "tinder", "name": "The Olive Tinder", "line": "A bundle of dry olive wood that catches from a single spark.", "icon": "🌿" }
+    },
+    {
+      "key": "tower",
+      "name": "The Lamp Tower",
+      "x": 58, "y": 76,
+      "story_title": "The lamp-keeper's journal",
+      "story": [
+        "The tower door is held shut by three bronze wheels, one above another, each ringed with small pictures. The lamp-keeper sleeps against the wall with her journal open on her knee.",
+        "\"First night. The hearth burned low. A grey owl sat on the tower roof and would not leave. The gulls were silent.",
+        "Second night. The hearth is lower. At noon a dolphin threw itself onto the rocks under the tower. We carried it back to the sea. No fish in the nets.",
+        "Third night. The hearth is only embers. I looked up and counted one star over the door, and nothing else in the whole sky. No moon.",
+        "I have set the wheels to what came to the tower, top to bottom, first night to last, so that someone who reads carefully can get in and take the striking stone. I am so tired.\""
+      ],
+      "notes": "Puzzle type: set the wheels. The answer is spread across three journal entries, and each entry also names something that did not come, to catch a reader who skims.",
+      "puzzle": {
+        "type": "dials",
+        "prompt": "Set the three wheels, top to bottom.",
+        "options": [
+          { "key": "owl", "label": "Owl", "icon": "🦉" },
+          { "key": "gull", "label": "Gull", "icon": "🕊️" },
+          { "key": "dolphin", "label": "Dolphin", "icon": "🐬" },
+          { "key": "fish", "label": "Fish", "icon": "🐟" },
+          { "key": "star", "label": "Star", "icon": "⭐" },
+          { "key": "moon", "label": "Moon", "icon": "🌙" }
+        ],
+        "dials": 3,
+        "answer": ["owl", "dolphin", "star"],
+        "miss": "The wheels grind and stop. The door does not move."
+      },
+      "relic": { "key": "flint", "name": "The Striking Stone", "line": "A flint from the lamp tower that throws a white spark.", "icon": "🪨" }
+    }
+  ],
+  "ending": {
+    "name": "The Cold Hearth",
+    "x": 46, "y": 44,
+    "locked": "The ring of stones is cold. You have nothing yet to put in it. The carving says: BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES.",
+    "story": [
+      "The ring of stones has three hollows worn into it, side by side, each one black with old smoke.",
+      "The carving runs above them: BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES."
+    ],
+    "notes": "The ending uses every relic. The order comes from the carving the visitor read on arrival, so the first thing they saw is the last thing they need.",
+    "puzzle": {
+      "type": "order",
+      "prompt": "Place what you carry into the three hollows, first to last.",
+      "answer": ["bowl", "tinder", "flint"],
+      "miss": "The spark falls on bare stone and dies. Read the carving again."
+    },
+    "resolution": [
+      "You set the bowl in the first hollow, lay the olive wood inside it, and strike the stone. One white spark. A thread of smoke. Then flame.",
+      "All over the island, people breathe in at the same moment. The potter's wheel begins to turn. The lamp-keeper opens her eyes and finishes writing her sentence.",
+      "The bowl has cracked in the heat. The wood is burning. The stone is too hot to lift. Nothing you brought here can leave with you.",
+      "The fire is small, and it will need feeding every night, by someone. The islanders look at one another, and then they begin to argue about whose turn it is, which is how it went out the first time.",
+      "You push your boat off the grey beach. Behind you, the island is noisy again."
+    ],
+    "cost": "What it cost: the three relics stay in the hearth."
+  }
+}

@@ -1,22 +1,41 @@
 {
   "_readme": [
-    "God powers. A student earns a god's power by writing an evidence card (a claim about the god + a quotation from the text) that the teacher approves.",
-    "Approved powers belong to the student; their whole alliance can use them in monster battles.",
-    "prompt: what the evidence card asks for. Replace these with the old god chart prompts if you prefer.",
-    "key must stay the same once students have cards (it links their cards to the god)."
+    "The 13 gods a student can win, and how (launch set P6). Read by routes/gods.js when the server starts; edit here and redeploy to change the rule.",
+    "rule.need: how many of a god's ways a student must do to win the god. David's rule (December 18, 2026) is two. A god can carry its own \"need\".",
+    "rule.must: ways that have to be among the ones done. David's rule (December 19, 2026, 4:09 pm) is the quiz plus one other item, so must is [\"quiz\"]. Take \"must\" out to go back to any two. A god that does not offer a must-way is not held to it.",
+    "ways (per god; left out, they are quiz, frame, work): quiz = the god's reading quiz passed (\"quiz\" is the quiz key in content/quizzes.json); frame = the god's Comprehension Connection frame marked done by the teacher (\"frame\" is a key from the frames list below); work = the god's side quest approved OR the god written into an approved site; side_quest = only the side quest; site = only an approved site the god is written into (the god's own side quest does not count as that site).",
+    "A god's side quest is any quest in content/island_quests.json with \"god\": \"<god key>\".",
+    "frames: David's Comprehension Connection frames. The teacher marks who has done one (Island Approvals, Gods tab). week is the reading week; with the period setting \"the weekly frame counts toward every god read that week\" a frame counts for every god with the same week.",
+    "To loosen or tighten the rule later, change need or a god's ways here. Nothing else has to change.",
+    "key must stay the same once students have work (it links their quizzes, frames and sites to the god). image is the picture shown in the row of gods.",
+    "power and prompt are from the November build (evidence cards and god powers). Evidence cards were dropped on December 18, 2026; the two fields are read only by the parked monster battles and the monster editor's list of gods."
+  ],
+  "rule": {"need": 2, "must": ["quiz"]},
+  "frames": [
+    {"key": "zeus", "title": "Zeus", "week": 1},
+    {"key": "hera", "title": "Hera", "week": 1},
+    {"key": "athena", "title": "Athena", "week": 1},
+    {"key": "prometheus", "title": "Prometheus", "week": 1},
+    {"key": "apollo_and_artemis", "title": "Apollo and Artemis", "week": 2},
+    {"key": "aphrodite", "title": "Aphrodite", "week": 2},
+    {"key": "hermes", "title": "Hermes", "week": 2},
+    {"key": "poseidon", "title": "Poseidon", "week": 3},
+    {"key": "demeter", "title": "Demeter", "week": 3},
+    {"key": "hephaestus", "title": "Hephaestus", "week": 3}
   ],
   "gods": [
-    { "key": "zeus", "name": "Zeus", "emoji": "⚡", "power": "Thunderbolt", "prompt": "Make a claim about how Zeus uses his power as king of the gods. Quote the text that proves it." },
-    { "key": "hera", "name": "Hera", "emoji": "👑", "power": "Queen's Command", "prompt": "Make a claim about what Hera values or how she treats those who wrong her. Quote the text that proves it." },
-    { "key": "poseidon", "name": "Poseidon", "emoji": "🔱", "power": "Earthshaker", "prompt": "Make a claim about Poseidon's temper or his rule over the sea. Quote the text that proves it." },
-    { "key": "demeter", "name": "Demeter", "emoji": "🌾", "power": "Harvest's Strength", "prompt": "Make a claim about how Demeter's feelings affect the world. Quote the text that proves it." },
-    { "key": "athena", "name": "Athena", "emoji": "🦉", "power": "Aegis of Wisdom", "prompt": "Make a claim about how Athena helps or tests heroes. Quote the text that proves it." },
-    { "key": "apollo", "name": "Apollo", "emoji": "☀️", "power": "Golden Arrow", "prompt": "Make a claim about Apollo's gifts (prophecy, music, light) and how he uses them. Quote the text that proves it." },
-    { "key": "artemis", "name": "Artemis", "emoji": "🏹", "power": "Hunter's Aim", "prompt": "Make a claim about what Artemis protects and how she punishes those who cross her. Quote the text that proves it." },
-    { "key": "ares", "name": "Ares", "emoji": "⚔️", "power": "War Fury", "prompt": "Make a claim about how the other gods see Ares, or how he fights. Quote the text that proves it." },
-    { "key": "aphrodite", "name": "Aphrodite", "emoji": "🌹", "power": "Enchantment", "prompt": "Make a claim about how Aphrodite's power changes what mortals or gods do. Quote the text that proves it." },
-    { "key": "hephaestus", "name": "Hephaestus", "emoji": "🔨", "power": "Forged Armor", "prompt": "Make a claim about how Hephaestus is treated, or what his craft makes possible. Quote the text that proves it." },
-    { "key": "hermes", "name": "Hermes", "emoji": "🪽", "power": "Winged Sandals", "prompt": "Make a claim about Hermes's cleverness or his role as messenger. Quote the text that proves it." },
-    { "key": "hades", "name": "Hades", "emoji": "💀", "power": "Helm of Darkness", "prompt": "Make a claim about how Hades rules the Underworld, or how he is different from the other gods. Quote the text that proves it." }
+    {"key": "zeus", "name": "Zeus", "emoji": "⚡", "image": "/zeus.svg", "week": 1, "quiz": "zeus", "frame": "zeus", "power": "Thunderbolt", "prompt": "Make a claim about how Zeus uses his power as king of the gods. Quote the text that proves it."},
+    {"key": "hera", "name": "Hera", "emoji": "👑", "image": "/hera.svg", "week": 1, "quiz": "hera", "frame": "hera", "power": "Queen's Command", "prompt": "Make a claim about what Hera values or how she treats those who wrong her. Quote the text that proves it."},
+    {"key": "athena", "name": "Athena", "emoji": "🦉", "image": "/athena.svg", "week": 1, "quiz": "athena", "frame": "athena", "power": "Aegis of Wisdom", "prompt": "Make a claim about how Athena helps or tests heroes. Quote the text that proves it."},
+    {"key": "prometheus", "name": "Prometheus", "emoji": "🔥", "image": "/prometheus.png", "week": 1, "quiz": "prometheus", "frame": "prometheus", "power": "Stolen Fire", "prompt": "Make a claim about why Prometheus helps mortals, or what it costs him. Quote the text that proves it."},
+    {"key": "apollo", "name": "Apollo", "emoji": "☀️", "image": "/apollo.svg", "week": 2, "quiz": "apollo_and_artemis", "frame": "apollo_and_artemis", "power": "Golden Arrow", "prompt": "Make a claim about Apollo's gifts (prophecy, music, light) and how he uses them. Quote the text that proves it."},
+    {"key": "artemis", "name": "Artemis", "emoji": "🏹", "image": "/artemis.svg", "week": 2, "quiz": "apollo_and_artemis", "frame": "apollo_and_artemis", "power": "Hunter's Aim", "prompt": "Make a claim about what Artemis protects and how she punishes those who cross her. Quote the text that proves it."},
+    {"key": "aphrodite", "name": "Aphrodite", "emoji": "🌹", "image": "/aphrodite.svg", "week": 2, "quiz": "aphrodite", "frame": "aphrodite", "power": "Enchantment", "prompt": "Make a claim about how Aphrodite's power changes what mortals or gods do. Quote the text that proves it."},
+    {"key": "hermes", "name": "Hermes", "emoji": "🪽", "image": "/hermes.svg", "week": 2, "quiz": "hermes", "frame": "hermes", "power": "Winged Sandals", "prompt": "Make a claim about Hermes's cleverness or his role as messenger. Quote the text that proves it."},
+    {"key": "poseidon", "name": "Poseidon", "emoji": "🔱", "image": "/poseidon.svg", "week": 3, "quiz": "poseidon", "frame": "poseidon", "power": "Earthshaker", "prompt": "Make a claim about Poseidon's temper or his rule over the sea. Quote the text that proves it."},
+    {"key": "demeter", "name": "Demeter", "emoji": "🌾", "image": "/demeter.svg", "week": 3, "quiz": "demeter", "frame": "demeter", "power": "Harvest's Strength", "prompt": "Make a claim about how Demeter's feelings affect the world. Quote the text that proves it."},
+    {"key": "hephaestus", "name": "Hephaestus", "emoji": "🔨", "image": "/hephaestus.svg", "week": 3, "quiz": "hephaestus", "frame": "hephaestus", "power": "Forged Armor", "prompt": "Make a claim about how Hephaestus is treated, or what his craft makes possible. Quote the text that proves it."},
+    {"key": "hades", "name": "Hades", "emoji": "💀", "image": "/hades.svg", "week": 3, "quiz": "hades", "ways": ["quiz", "side_quest"], "note": "Extra-credit god (David, December 19, 2026): the optional Hades quiz on the extra Underworld reading, plus the Underworld map side quest. No frame.", "power": "Helm of Darkness", "prompt": "Make a claim about how Hades rules the Underworld, or how he is different from the other gods. Quote the text that proves it."},
+    {"key": "ares", "name": "Ares", "emoji": "⚔️", "image": "/ares.svg", "week": null, "quiz": "ares", "ways": ["quiz", "side_quest"], "note": "Not a required reading and no frame (David, December 19, 2026): the optional Ares quiz on the extra reading \"Ares: The God of War\", plus his side quest on the four children of Aphrodite and Ares.", "power": "War Fury", "prompt": "Make a claim about how the other gods see Ares, or how he fights. Quote the text that proves it."}
   ]
 }
