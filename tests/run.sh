@@ -37,7 +37,7 @@ ln -s "$REPO/node_modules" "$WORK/app/node_modules"
 echo '[]' > "$RNG_FILE"
 
 start_server() {
-  (cd "$WORK/app" && ANTHROPIC_API_KEY=test-key ANTHROPIC_BASE_URL="http://localhost:$MOCK_PORT" PORT="$PORT" \
+  (cd "$WORK/app" && ANTHROPIC_API_KEY=test-key ANTHROPIC_BASE_URL="http://localhost:$MOCK_PORT" PORT="$PORT" SHOW_SAMPLE_QUESTS=1 \
     exec node -r "$REPO/tests/lib/rng-preload.js" server.js >> "$WORK/server.log" 2>&1) &
   SERVER_PID=$!
   for _ in $(seq 1 60); do
@@ -62,8 +62,8 @@ stop_server
 start_server
 
 # ── Which tests ──────────────────────────────────────────────────────────────
-API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api)
-UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui)
+API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api save_pacing_api p5_quizzes_api p6_gods_api dash_api p7_settlement_api p8_quests_api p9_relics_api)
+UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui p1_home_ui p2_crews_ui p3_trouble_ui p4_points_ui p5_quizzes_ui p6_gods_ui dash_ui p7_settlement_ui p8_quests_ui p9_relics_ui)
 FILES=()
 case "${1:-api}" in
   api) for t in "${API_TESTS[@]}"; do FILES+=("$REPO/tests/api/$t.js"); done ;;
