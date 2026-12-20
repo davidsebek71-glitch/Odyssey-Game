@@ -36,7 +36,8 @@ const take = async (tok, quizKey, right) => {
   note(d.weeks.map(w => w.week + ':' + w.total).join() === '1:4,2:4,3:3' && d.quiz_total === 11 && d.god_total === 13, 'the tracker counts the 11 required quizzes by week (4, 4, 3) and 13 gods; the optional Hades and Ares quizzes are left out');
   note(d.waiting.length === 0 && d.counts.pieces === 0 && d.counts.troubles === 0 && d.counts.locked === 0 && d.counts.longest_minutes === 0, 'nothing is waiting');
   let a = rowOf(d, idA);
-  note(!a.has_map && a.trouble === null && a.quizzes.join() === '0,0,0' && a.gods_won === 0 && a.points === 0 && a.pieces.published === 0 && a.town.done === 0 && a.town.total === 4 && !a.town.ready, 'student A starts with nothing: 0 of 4 town steps');
+  // (a map survives the Test Period reset, so A may already have one from an earlier test file)
+  note(a.trouble === null && a.quizzes.join() === '0,0,0' && a.gods_won === 0 && a.points === 0 && a.pieces.published === 0 && a.town.done === (a.has_map ? 1 : 0) && a.town.total === 4 && !a.town.ready, 'student A starts with no work done: four town steps, none met but the map if there is one');
   const all = await dash();
   note(all.period === null && all.students.some(s => s.class_period === '1st') && all.students.length > d.students.length && rowOf(all, idX).class_period === '1st', 'with no period chosen every period is listed');
 

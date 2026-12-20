@@ -55,11 +55,13 @@ const TEXT = 'The great bronze bell that kept the sea monsters asleep has been s
 
   // ── Teacher dashboard: the old Pending Approvals box points to Island Approvals
   const t = await open(T, 'teacher', '/teacher.html');
-  await t.locator('#island-pending').waitFor({ state: 'visible' });
-  check(/1 founding trouble waiting in Island Approvals/.test(await t.textContent('#island-pending')), `teacher dashboard: "${(await t.textContent('#island-pending')).trim()}"`);
+  // (since December 19 the old Pending Approvals box is behind "Last year's panels"; the count is at the top of the dashboard)
+  await t.locator('#th-count-troubles').waitFor({ state: 'visible' });
+  await t.waitForFunction(() => /waiting in Island Approvals/.test((document.getElementById('island-pending') || {}).textContent || ''));
+  check(/^Founding troubles1$/.test(await t.textContent('#th-count-troubles')) && /1 founding trouble waiting in Island Approvals/.test(await t.textContent('#island-pending')) && !(await t.isVisible('#island-pending')), `teacher dashboard: the count at the top says 1 founding trouble; the old box's line is tucked away`);
   check(await t.isVisible('#island-pending-badge') && (await t.textContent('#island-pending-badge')) === '1', 'and the Island Approvals card shows a count of 1');
   await t.screenshot({ path: `${SC}/2a-teacher-dashboard.png` });
-  await t.click('#island-pending'); await t.waitForURL('**/island_review.html');
+  await t.click('#island-pending-badge'); await t.waitForURL('**/island_review.html');
 
   // ── Teacher: same queue; return with a note
   await queueCard(t).waitFor();

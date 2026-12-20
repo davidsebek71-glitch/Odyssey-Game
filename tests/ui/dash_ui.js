@@ -63,6 +63,19 @@ const take = async (tok, quizKey, right) => {
   check((await t.locator('#th-logs .action-card').count()) === 4 && await t.locator('#th-logs .action-card[onclick*="openHerculesLogModal"]').isVisible(), 'the button shows the four cards');
   await t.click('#th-open-logs');
 
+  // ── Last year's boxes are behind one button too; Manage Alliances is in the Toolbox
+  check(!(await t.isVisible('#leaderboard-content')) && !(await t.isVisible('#pending-content')) && !(await t.isVisible('#building-requests-content')) && !(await t.isVisible('#transactions-content')) && !(await t.isVisible('#alliance-summary')) && !(await t.isVisible('.dashboard-grid'))
+    && /Last year's panels \(5\)/.test(await t.textContent('#th-open-old')), 'the five old boxes are off the page, behind "Last year\'s panels (5)"');
+  await t.click('#th-open-old');
+  check((await t.locator('#th-old .card').count()) === 5 && await t.isVisible('#leaderboard-content') && await t.isVisible('#pending-content') && await t.isVisible('#building-requests-content') && await t.isVisible('#transactions-content'), 'the button shows all five, still working');
+  await t.locator('#th-old button', { hasText: 'Review Quests' }).click();
+  check(await t.isVisible('#side-quest-modal'), 'the old Side Quest Approvals pop-up still opens from there');
+  await t.evaluate(() => { document.getElementById('side-quest-modal').style.display = 'none'; });
+  await t.click('#th-open-old');
+  await t.click('#th-open-toolbox');
+  check(await t.isVisible('#th-alliances #alliance-summary'), 'Manage Alliances is in the Toolbox');
+  await t.click('#th-open-toolbox');
+
   // ── One period; sort
   await t.click('.th-period[data-period="Test"]');
   await t.waitForFunction(() => /Test period/.test(document.querySelector('#th-tracker h2').textContent));
@@ -94,9 +107,9 @@ const take = async (tok, quizKey, right) => {
   await t.screenshot({ path: `${SC}/2-dashboard-clear.png`, fullPage: false });
 
   // ── It keeps itself up to date
-  await call(Bt, 'POST', '/student/upload-map', { map_image: MAP });
-  check((await t.evaluate(() => window.teacherHomeCheck())) === true && /✓/.test(await t.locator('.th-student[data-student="Student B"] td[data-col="map"]').textContent()) && (await t.evaluate(() => window.teacherHomeCheck())) === false,
-    "B's new map shows without a reload, and nothing is redrawn when nothing changed");
+  await call(T, 'POST', '/teacher/points/adjust', { student_id: idB, amount: 3, reason: 'Changed somewhere else' });
+  check((await t.evaluate(() => window.teacherHomeCheck())) === true && (await t.locator('.th-student[data-student="Student B"] td[data-col="points"]').textContent()) === '3' && (await t.evaluate(() => window.teacherHomeCheck())) === false,
+    "a change made elsewhere (3 points for B) shows without a reload, and nothing is redrawn when nothing changed");
 
   // ── Toolbox: adjust points, undo
   await t.click('#th-open-toolbox');

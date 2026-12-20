@@ -3,7 +3,8 @@
 // first: what is waiting on the teacher (approve, return and unlock right there) and the
 // class tracker (one row per student). Also a Toolbox (adjust a student's points, and
 // shortcuts to the other administrative tools) and one "Journey logs" button that holds
-// the four hero log cards. Data: GET /api/teacher/dashboard (routes/dashboard.js).
+// the four hero log cards, and one "Last year's panels" button that holds the five old
+// boxes from under the cards. Data: GET /api/teacher/dashboard (routes/dashboard.js).
 // It checks again about every 30 seconds while the page is on screen, redraws only when
 // something changed, and never while you are typing in one of its boxes.
 (function () {
@@ -45,6 +46,11 @@
   };
   var root = el('section', { id: 'teacher-home', 'aria-label': 'Class at a glance', style: 'margin:0 0 22px;color:#fff;text-align:left;' });
   grid.parentNode.insertBefore(root, grid);
+  // Three parts: the bar and the Toolbox (redrawn), the tucked-away boxes (never removed
+  // from the page, only shown or hidden, because the dashboard's own code keeps writing
+  // into them), and the waiting list and tracker (redrawn).
+  var top = el('div', { id: 'th-top' }), slots = el('div', { id: 'th-slots' }), main = el('div', { id: 'th-main' });
+  root.append(top, slots, main);
 
   // ── The four hero log cards go behind one button (moved, not removed) ──────
   var logs = el('div', { id: 'journey-logs', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;' });
@@ -52,6 +58,32 @@
     var c = grid.querySelector('.action-card[onclick*="' + fn + '"]');
     if (c) logs.append(c);
   });
+
+  // ── Last year's boxes under the cards go behind one button too (moved, not removed).
+  // They read the old alliance pool, buildings and side quests. Manage Alliances goes in
+  // the Toolbox. This script runs before those boxes exist in the page, so it waits.
+  var old = el('div', { id: 'old-panels', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start;' });
+  var alliCard = null;
+  function tuck() {
+    var cardOf = function (id) { var n = document.getElementById(id); return n ? n.closest('.card') : null; };
+    var modal = document.getElementById('side-quest-modal');
+    var side = modal && modal.previousElementSibling && modal.previousElementSibling.classList.contains('card') ? modal.previousElementSibling : null;
+    var lower = document.querySelector('.dashboard-grid');
+    if (modal) document.body.appendChild(modal);            // a full-screen pop-up: it must not sit inside a hidden box
+    [cardOf('leaderboard-content'), cardOf('pending-content'), side, cardOf('building-requests-content'), cardOf('transactions-content')].forEach(function (c) {
+      if (c) { c.style.marginBottom = '0'; old.append(c); }
+    });
+    alliCard = cardOf('alliance-summary');
+    if (alliCard) { alliCard.style.marginBottom = '14px'; alliWrap.append(alliCard); }
+    if (lower && !lower.querySelector('.card')) lower.style.display = 'none';
+    if (data) draw();
+  }
+  var logsWrap = el('div', { id: 'th-logs', style: S.card + 'display:none' }, [el('h2', { style: S.h, text: 'Journey logs' }), logs]);
+  var oldWrap = el('div', { id: 'th-old', style: S.card + 'display:none' }, [el('h2', { style: S.h, text: 'Last year\'s panels' }),
+    el('p', { style: S.muted + 'margin:0 0 10px', text: 'These still read last year\'s alliance points, buildings and side quests. This year\'s approvals are in "Waiting on you".' }), old]);
+  var alliWrap = el('div', { id: 'th-alliances', style: 'display:none' });
+  slots.append(alliWrap, logsWrap, oldWrap);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tuck); else tuck();
 
   function wait(m) { return m === null || m === undefined ? '' : m < 1 ? 'just now' : m < 60 ? 'waiting ' + m + ' min' : m < 1440 ? 'waiting ' + Math.round(m / 60) + ' hr' : 'waiting ' + Math.round(m / 1440) + ' days'; }
   function holding() {
@@ -224,7 +256,7 @@
         call('Alliance Doctor', 'openAllianceDoctor'), call('Manage students', 'openStudentManagementModal'),
         link('Open or close quizzes, unlock a quiz', '/island_review.html?tab=quizzes' + q), link('Gods and frames', '/island_review.html?tab=gods' + q),
         link('Crews', '/island_review.html?tab=crews' + q), link('Home screen and all islands', '/island_review.html?tab=students' + q)]),
-      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The Award Points and Deduct Points cards below still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points.' })]);
+      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The Award Points and Deduct Points cards below still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]);
     show();
     return panel;
   }
@@ -240,12 +272,12 @@
     };
     var bar = el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px' }, [
       el('span', { style: S.muted, text: 'Period' }), tab('', 'All')].concat(data.periods.map(function (p) { return tab(p, p); }), [
-      el('span', { style: 'flex:1' }), toggle('toolbox', '🧰 Toolbox'), toggle('logs', '📜 Journey logs (' + logs.children.length + ')')]));
-    var kids = [bar];
-    if (openPanel === 'toolbox') kids.push(toolboxPanel());
-    if (openPanel === 'logs') kids.push(el('div', { id: 'th-logs', style: S.card }, [el('h2', { style: S.h, text: 'Journey logs' }), logs]));
-    kids.push(waitingCard(), trackerCard());
-    root.replaceChildren.apply(root, kids);
+      el('span', { style: 'flex:1' }), toggle('toolbox', '🧰 Toolbox'), toggle('logs', '📜 Journey logs (' + logs.children.length + ')'), toggle('old', '🗄️ Last year\'s panels (' + old.children.length + ')')]));
+    top.replaceChildren.apply(top, openPanel === 'toolbox' ? [bar, toolboxPanel()] : [bar]);
+    alliWrap.style.display = openPanel === 'toolbox' ? '' : 'none';
+    logsWrap.style.display = openPanel === 'logs' ? '' : 'none';
+    oldWrap.style.display = openPanel === 'old' ? '' : 'none';
+    main.replaceChildren(waitingCard(), trackerCard());
     drawFlash();
     window.scrollTo(x, y);
   }
@@ -262,13 +294,13 @@
       return true;
     }).catch(function (e) {
       lastAt = Date.now(); gap = Math.min(gap * 2, MAX_GAP);
-      if (!data) root.replaceChildren(el('div', { style: S.card + S.muted, text: 'The class view could not load: ' + e.message }));
+      if (!data) main.replaceChildren(el('div', { style: S.card + S.muted, text: 'The class view could not load: ' + e.message }));
       return false;
     }).then(function (r) { busy = false; return r; });
   }
   // Returns true when the screen was redrawn. Also called by the tests.
   window.teacherHomeCheck = function () { if (document.hidden || holding()) return Promise.resolve(false); flash = null; return load(false); };
-  root.append(el('div', { style: S.card + S.muted, text: 'Loading the class view…' }));
+  main.append(el('div', { style: S.card + S.muted, text: 'Loading the class view…' }));
   load(true);
   setInterval(function () { if (!document.hidden && Date.now() - lastAt >= gap && !holding()) load(false); }, 5000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastAt > 10000 && !holding()) load(false); });
