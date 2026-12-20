@@ -39,6 +39,8 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
     story: done.story + ' First a beaver came to the water, then a duck, and last a turtle. A heron, an otter and a frog only watched.' });
   note(types.lock.styles.wheels && R.ready(wl, t, both) && !R.check(Object.assign({}, wl, { items: ['beaver', 'duck'] }), t, both).find(c => c.key === 'answer').ok && !R.check(Object.assign({}, wl, { decoys: ['heron', 'otter', 'lion'] }), t, both).find(c => c.key === 'fair').ok && !R.ready(Object.assign({}, wl, { lock_style: '' }), t, both),
     'a lock can open with three wheels: three things in order and three decoys, all named in the story part; it is on offer in week 1 as a lock');
+  const P = types.lock.pictures;
+  note(R.picture('beaver', P) === '🦫' && R.picture('The Turtles', P) === '🐢' && R.picture('a duck', P) === '🦆' && R.picture('minotaur', P) === '' && Object.keys(P).length >= 120, 'the game has a picture for common things on a wheel (a beaver, a duck, a turtle) and none for the rest');
   // The riddle workshop: clue shapes with gaps, model riddles to solve first, shared words, and coaching
   const W = types.riddle.workshop, fr = W.frames;
   note(W.models.length === 3 && W.models.every(m => m.riddle && m.answer && m.how && !R.holds(m.riddle, R.bare(m.answer))) && /four legs in the morning/.test(W.models[1].riddle) && fr.length === 7 && fr.every(f => f.label && f.tip && f.text.includes('{a}')) && W.lines.min === 3 && W.lines.max === 6 && ['first', 'thinking', 'never'].every(k => W.friend[k]) && !types.riddle.starters,

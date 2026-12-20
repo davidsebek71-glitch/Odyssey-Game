@@ -169,11 +169,20 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   check(/Three wheels/.test(await t.textContent('#lock-style-blurb')) && (await t.locator('#seq .slot').count()) === 3 && (await left('answer')), 'choosing wheels swaps in the wheel tools');
   await t.fill('#f-question', 'Set the three wheels to the animals, in the order they came.');
   for (const w of ['beaver', 'duck', 'turtle']) await t.locator('#pick .w', { hasText: new RegExp('^' + w + '\\W*$') }).first().click();
+  check(/spelling matters/.test(await t.textContent('#decoy-help')) && /Capital letters do not matter/.test(await t.textContent('#decoy-help')), 'the form says that typed decoys must be spelled as they are in the story part');
+  await t.fill('#f-decoy-0', 'Herron'); await t.fill('#f-decoy-1', 'OTTER'); await t.fill('#f-decoy-2', 'duck');
+  check(/"Herron" is not in your story part\. Check the spelling/.test(await t.textContent('#decoy-notes li[data-decoy="0"]')) && (await t.getAttribute('#decoy-notes li[data-decoy="1"]', 'class')) === 'ok' && /already on the wheels/.test(await t.textContent('#decoy-notes li[data-decoy="2"]')) && (await left('fair')),
+    'a misspelled decoy is named as it is typed, capitals are forgiven, and a decoy already on the wheels is refused');
   await t.fill('#f-decoy-0', 'heron'); await t.fill('#f-decoy-1', 'otter'); await t.fill('#f-decoy-2', 'frog');
+  check((await t.locator('#decoy-notes li.ok').count()) === 3 && (await t.locator('#wheel-pics .tile').count()) === 6 && (await t.textContent('#wheel-pics .tile[data-thing="beaver"] .wpic')) === '🦫' && (await t.textContent('#wheel-pics .tile[data-thing="turtle"] .wpic')) === '🐢',
+    'all three decoys are found, and the form shows the picture each of the six things will have on the wheels');
+  await t.selectOption('#wheel-pics select[data-thing="heron"]', '🐦');
+  check((await t.textContent('#wheel-pics .tile[data-thing="heron"] .wpic')) === '🐦', 'the author can change a picture');
   check(!(await left('answer')) && !(await left('fair')) && !(await t.isDisabled('#go-play')), 'three animals tapped in order and three decoys from the story part pass');
   await t.click('#go-play'); await t.waitForSelector('#wheel-0');
   const spin = async (d, want) => { for (let i = 0; i < 6 && (await t.getAttribute('#wheel-' + d, 'data-key')) !== want; i++) await t.click(`[aria-label="Turn wheel ${d + 1} on"]`); };
   await spin(0, 'duck'); await spin(1, 'beaver'); await spin(2, 'turtle');
+  check((await t.textContent('#wheel-0 .wpic')) === '🦆' && (await t.textContent('#wheel-0 .word')) === 'duck' && (await t.textContent('#wheel-2 .wpic')) === '🐢', 'each wheel shows a picture above the word');
   await t.screenshot({ path: `${SC}/5e-lock-wheels-play.png` });
   await t.click('#try-lock');
   check(/The wheels grind and stop/.test(await t.textContent('#play-msg')), 'the right animals in the wrong order do not open it');
@@ -224,7 +233,7 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   check(!(await left('fair')) && !(await t.isDisabled('#go-play')), 'three decoys from the story part pass');
   await t.click('#go-play');
   await t.waitForSelector('.wheel');
-  check((await t.locator('.wheel').count()) === 3 && (await t.textContent('#wheel-0')) === 'girl', 'the player gets three wheels, each starting on the first of six things in ABC order');
+  check((await t.locator('.wheel').count()) === 3 && (await t.textContent('#wheel-0 .word')) === 'girl', 'the player gets three wheels, each starting on the first of six things in ABC order');
   await t.click('#try-lock');
   check(/The wheels grind and stop/.test(await t.textContent('#play-msg')), 'three of the same: the wheels grind and stop');
   const turnTo = async (d, key) => { for (let i = 0; i < 7 && (await t.getAttribute('#wheel-' + d, 'data-key')) !== key; i++) await t.locator('.wheel').nth(d).locator('.next').click(); };

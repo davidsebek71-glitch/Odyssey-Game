@@ -74,6 +74,16 @@
   .wheel { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 6px; background: radial-gradient(circle at 50% 30%, #3b3320, #1c1a12); }
   .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; color: var(--ink); }
   .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.06em; }
+  .wheels.pics { max-width: 380px; }
+  .wheels.pics .wheel { border-radius: 22px; padding: 8px; }
+  .wheel .face .wpic { display: block; font-size: 3rem; line-height: 1.15; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
+  .tile { background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 6px; text-align: center; font-size: 0.88rem; }
+  .tile .wpic { display: block; font-size: 2.2rem; line-height: 1.2; min-height: 2.7rem; }
+  .tile select { margin-top: 4px; padding: 3px 4px; font-size: 0.8rem; }
+  .notes li { font-size: 0.86rem; }
+  .notes li.bad { color: #f0b3a6; }
+  .notes li.bad::before { content: '✗'; color: #f0b3a6; }
   /* The riddle workshop */
   .stage { border-left: 3px solid var(--bronze-dim); padding: 2px 0 6px 14px; margin: 18px 0 0; }
   .stage h3 { font-family: 'Cinzel', serif; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--lamp); margin: 0 0 4px; }
@@ -124,7 +134,7 @@ const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
 let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
 const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
   target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
-  lock_style: '', riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
+  lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
 let step = BLANK();
 try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
 // For the trial only: which week is being tried, and which kinds count as already used
@@ -231,6 +241,8 @@ function storyPicker(mode, max, empty) {
 let redrawChosen = () => {}, redrawStory = () => {};
 
 // A lock opens with a word or with three wheels; the wheels use the tools of "things in order"
+// The picture on a wheel for a thing: the author's choice if they made one, or the game's own for that word
+const picOf = w => { const k = StepRules.norm(w); return step.pics && k in step.pics ? step.pics[k] : StepRules.picture(k, (TYPES.lock || {}).pictures); };
 const kindNow = () => step.type === 'lock' && step.lock_style === 'wheels' ? 'order' : step.type;
 // Part 4: the boxes and tools for the kind of puzzle chosen
 function puzzleFields() {
@@ -260,10 +272,28 @@ function puzzleFields() {
   if (k === 'order') {
     const seq = el('div', { class: 'seq', id: 'seq' });
     redrawChosen = () => seq.replaceChildren(...[0, 1, 2].map(i => el('div', { class: 'slot' + ((step.items || [])[i] ? '' : ' empty') }, `${['First', 'Second', 'Third'][i]}: `, (step.items || [])[i] ? el('strong', { text: step.items[i] }) : 'tap a word')));
-    const decoy = i => { const inp = el('input', { type: 'text', id: 'f-decoy-' + i, maxlength: '30', placeholder: `Decoy ${i + 1}`, oninput: e => { const d = (step.decoys || ['', '', '']).slice(); d[i] = e.target.value; set('decoys', d); } }); inp.value = (step.decoys || [])[i] || ''; return inp; };
+    // Decoys are typed, so each one is checked against the story part as it is typed
+    const notes = el('ul', { class: 'list notes', id: 'decoy-notes' }), tiles = el('div', { class: 'tiles', id: 'wheel-pics' });
+    const PICS = (TYPES.lock || {}).pictures || {}, choices = [...new Set(Object.values(PICS))];
+    const decoyNotes = () => { const items = (step.items || []).map(StepRules.norm), seen = [];
+      notes.replaceChildren(...(step.decoys || []).map((raw, i) => { const d = StepRules.norm(raw); if (!d) return null;
+        const twice = items.indexOf(d) !== -1 || seen.indexOf(d) !== -1; seen.push(d);
+        const found = StepRules.holds(step.story, d);
+        return el('li', { class: found && !twice ? 'ok' : 'bad', 'data-decoy': String(i), text: twice ? `"${raw.trim()}" is already on the wheels. Choose a different decoy.` : found ? `"${raw.trim()}" is in your story part.` : `"${raw.trim()}" is not in your story part. Check the spelling: it has to match letter for letter.` }); }).filter(Boolean)); };
+    const drawPics = () => { const things = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter((w, i, a) => w && a.indexOf(w) === i);
+      tiles.replaceChildren(...things.map(w => { const now = picOf(w);
+        const sel = el('select', { 'aria-label': `Picture for ${w}`, 'data-thing': w, onchange: e => { step.pics = Object.assign({}, step.pics, { [w]: e.target.value }); step.tested = false; save(); drawPics(); drawSide(); } },
+          el('option', { value: '', text: 'No picture' }), choices.map(c => el('option', { value: c, text: c })));
+        sel.value = now;
+        return el('div', { class: 'tile', 'data-thing': w }, el('span', { class: 'wpic', text: now }), w, sel); })); };
+    const decoy = i => { const inp = el('input', { type: 'text', id: 'f-decoy-' + i, maxlength: '30', placeholder: `Decoy ${i + 1}`, autocapitalize: 'off', spellcheck: 'true', oninput: e => { const d = (step.decoys || ['', '', '']).slice(); d[i] = e.target.value; set('decoys', d); decoyNotes(); drawPics(); } }); inp.value = (step.decoys || [])[i] || ''; return inp; };
+    const drawSeq = redrawChosen; redrawChosen = () => { drawSeq(); decoyNotes(); drawPics(); }; redrawStory = decoyNotes;
     out.push(...field('question', 'What the player is told to do', { max: T.lead.max_chars, placeholder: 'e.g. Set the three wheels to what came to the tower, first night to last.' }),
       pickLabel('Tap three things in your story part, in the right order. Tap one again to take it out.'), storyPicker('multi', 3, 'Your story part will appear here. Then tap three things in order.'), seq,
-      el('label', { text: 'Three decoys: other things your story part names, to fill the wheels' }), el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' }, decoy(0), decoy(1), decoy(2)));
+      el('label', { text: 'Three decoys: other things your story part names, to fill the wheels' }),
+      el('p', { class: 'help', id: 'decoy-help', style: 'margin:0 0 6px', text: 'You type these, so spelling matters. Each decoy has to be spelled exactly as it is in your story part, or it will not count. Capital letters do not matter.' }),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' }, decoy(0), decoy(1), decoy(2)), notes,
+      el('label', { text: 'Pictures on the wheels' }), el('p', { class: 'help', style: 'margin:0 0 4px', text: 'The game puts a picture on a wheel when it has one for your word. You can change it or take it off.' }), tiles);
   }
   if (k === 'stones') {
     const tgt = el('input', { type: 'text', id: 'f-target', inputmode: 'numeric', maxlength: '5', placeholder: 'e.g. 100', oninput: e => { const n = StepRules.numbers(e.target.value); set('target', n.length === 1 && !isNaN(n[0]) ? n[0] : null); drawPreview(); } });
@@ -392,7 +422,7 @@ function drawForm() {
   const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
   mythSel.value = step.myth || '';
   // The kinds on offer now, and the kinds not on offer (opening later, or already used)
-  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
     el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
     Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
   typeSel.value = step.type || '';
@@ -459,7 +489,7 @@ function drawPlay() {
   if (k === 'order') {
     // Three wheels, each turning through the same six things (in ABC order, so the order gives nothing away)
     const opts = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter(Boolean).sort(), at = [0, 0, 0];
-    const wheels = el('div', { class: 'wheels' }, at.map((_, d) => { const face = el('div', { class: 'face', id: 'wheel-' + d }); const paint = () => { face.textContent = opts[at[d]]; face.dataset.key = opts[at[d]]; }; paint();
+    const wheels = el('div', { class: 'wheels' + (opts.some(o => picOf(o)) ? ' pics' : '') }, at.map((_, d) => { const face = el('div', { class: 'face', id: 'wheel-' + d }); const paint = () => { const pic = picOf(opts[at[d]]); face.replaceChildren(pic ? el('span', { class: 'wpic', 'aria-hidden': 'true', text: pic }) : '', el('span', { class: 'word', text: opts[at[d]] })); face.dataset.key = opts[at[d]]; }; paint();
       const turn = by => { at[d] = (at[d] + by + opts.length) % opts.length; paint(); msg.replaceChildren(); };
       return el('div', { class: 'wheel' }, el('button', { 'aria-label': `Turn wheel ${d + 1} back`, onclick: () => turn(-1) }, '◀'), face, el('button', { class: 'next', 'aria-label': `Turn wheel ${d + 1} on`, onclick: () => turn(1) }, '▶')); }));
     puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), wheels,

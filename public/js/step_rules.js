@@ -63,6 +63,11 @@
     var w = bare(answer).split(' ').pop() || '';
     return (dict && (dict[w] || dict[w.replace(/s$/, '')] || dict[w.replace(/es$/, '')])) || [];
   }
+  // A small picture for a thing on a wheel ("turtle" → 🐢), or '' when the game has none for it
+  function picture(word, dict) {
+    var w = bare(word).split(' ').pop() || '';
+    return (dict && (dict[w] || dict[w.replace(/s$/, '')] || dict[w.replace(/es$/, '')])) || '';
+  }
   // Coaching on a riddle. Nothing here stops a step; it is advice shown beside the riddle.
   function coach(text, answer, limits) {
     var lim = limits || { min: 3, max: 6 }, body = String(text || '').replace(/what am i\??\s*$/i, '');
@@ -157,5 +162,5 @@
   }
   var ready = function (step, t, allowed) { return check(step, t, allowed).every(function (c) { return c.ok; }); };
 
-  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, coach: coach, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
+  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, picture: picture, coach: coach, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
 });
