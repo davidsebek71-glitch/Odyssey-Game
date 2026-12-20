@@ -1,25 +1,26 @@
 // ============================================================================
-// Teacher dashboard home (December 19, 2026) — read only.
+// Teacher dashboard home (December 19, 2026).
 // ----------------------------------------------------------------------------
 // One answer for the top of teacher.html (drawn by public/js/teacher_home.js):
-//   waiting   what is waiting on the teacher, oldest first: island pieces and
-//             founding troubles to approve, and quizzes that are locked
+//   waiting   what is waiting on the teacher, oldest first: island pieces,
+//             founding troubles and settlement names to approve, and quizzes
+//             that are locked
 //   students  the class tracker: one row per student with map, founding
 //             trouble, required quizzes passed by week, gods won, pieces,
-//             points, and the steps toward a town (content/town.json)
-// Nothing here writes. Approving, returning and unlocking use the routes that
-// already exist (routes/island.js, routes/trouble.js, routes/quizzes.js).
+//             points earned (the grade) and points left to spend, the
+//             settlement, and the steps toward a town (content/town.json)
+// It writes one thing only: a town that is due is granted on the way through
+// (routes/settlement.js, refresh). Approving, returning and unlocking use the
+// routes that already exist (routes/island.js, routes/trouble.js,
+// routes/quizzes.js, routes/settlement.js).
 // ============================================================================
-const fs = require('fs');
-const path = require('path');
-
 module.exports = function registerDashboardRoutes(app, deps) {
-  const { authenticateToken, query, quizzes, gods } = deps;
+  const { authenticateToken, query, quizzes, gods, settlement } = deps;
   const isTeacher = req => req.user && req.user.type === 'teacher';
 
-  let town = { need_map: true, need_trouble: true, need_quizzes: 9, need_gods: 6, price: null, need_sites: null };
-  try { town = Object.assign(town, JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'town.json'), 'utf8')).town || {}); }
-  catch (e) { console.error('❌ town.json could not be read:', e.message); }
+  // The town's steps come from content/town.json through routes/settlement.js (launch set P7)
+  const townLevel = settlement && settlement.inPlay ? settlement.rules.levelByKey(settlement.config, 'town') : null;
+  const town = townLevel && townLevel.how !== 'off' ? townLevel : null;
 
   // Times are stored two ways: "YYYY-MM-DD HH:MM:SS" (the database's clock, UTC) and ISO strings
   const when = t => { if (!t) return null; const d = new Date(/[TZ]/.test(t) ? t : t.replace(' ', 'T') + 'Z'); return isNaN(d) ? null : d; };
@@ -43,7 +44,7 @@ module.exports = function registerDashboardRoutes(app, deps) {
 
       // Founding troubles
       const trouble = {};
-      query('SELECT student_id, status, body, submitted_at FROM island_troubles').forEach(t => { if (ids.has(t.student_id)) trouble[t.student_id] = t; });
+      query('SELECT student_id, status, body, approved_body, submitted_at FROM island_troubles').forEach(t => { if (ids.has(t.student_id)) trouble[t.student_id] = t; });
 
       // Island pieces (quest pins only), counted by status; the waiting ones are listed
       const quests = {};
@@ -76,27 +77,40 @@ module.exports = function registerDashboardRoutes(app, deps) {
       });
       const godTotal = gods.content.gods.length;
 
-      // Points: the sum of each student's ledger
-      const pts = {};
-      query('SELECT student_id, amount FROM student_point_ledger').forEach(r => { if (ids.has(r.student_id)) pts[r.student_id] = (pts[r.student_id] || 0) + r.amount; });
+      // Points. The grade is points EARNED (David, December 19): awards less any teacher corrections.
+      // What a student spends on a settlement lowers only what is left to spend.
+      const pts = {}, left = {};
+      query('SELECT student_id, amount, kind FROM student_point_ledger').forEach(r => {
+        if (!ids.has(r.student_id)) return;
+        left[r.student_id] = (left[r.student_id] || 0) + r.amount;
+        if (r.kind !== 'spend') pts[r.student_id] = (pts[r.student_id] || 0) + r.amount;
+      });
+
+      // Settlements (P7): each student's level, and any name waiting for approval
+      let places = settlement ? settlement.levelsFor() : {};
 
       const rows = students.map(s => {
         const t = trouble[s.student_id], pc = pieces[s.student_id] || { published: 0, waiting: 0, returned: 0, drafts: 0 };
         const pw = passed[s.student_id] || {}, quizPassed = weeks.reduce((n, w) => n + (pw[w.week] || 0), 0);
-        const godsWon = (won[s.student_id] || []).length, points = pts[s.student_id] || 0;
-        const steps = [];
-        if (town.need_map) steps.push({ label: 'Map uploaded', done: !!s.has_map });
-        if (town.need_trouble) steps.push({ label: 'Founding trouble approved', done: !!t && t.status === 'approved' });
-        if (town.need_quizzes) steps.push({ label: `${town.need_quizzes} of ${required.length} reading quizzes passed (has ${quizPassed})`, done: quizPassed >= town.need_quizzes });
-        if (town.need_gods) steps.push({ label: `${town.need_gods} gods won (has ${godsWon})`, done: godsWon >= town.need_gods });
-        if (town.need_sites) steps.push({ label: `${town.need_sites} sites published (has ${pc.published})`, done: pc.published >= town.need_sites });
-        if (town.price) steps.push({ label: `${town.price} points (has ${points})`, done: points >= town.price });
+        const godsWon = (won[s.student_id] || []).length, points = pts[s.student_id] || 0, toSpend = left[s.student_id] || 0;
+        let place = places[s.student_id] || null, level = place ? place.level : 0;
+        const facts = () => ({ level, has_map: !!s.has_map, trouble_approved: !!(t && t.approved_body), quizzes_passed: quizPassed, quizzes_total: required.length,
+          gods_won: godsWon, sites_published: pc.published, balance: toSpend });
+        let steps = town ? settlement.stepsToward('town', facts()) : [];
+        // An automatic town that is due is granted here too, so the teacher never sees "ready" for
+        // a student who simply has not opened their island since meeting the last step
+        if (town && town.how === 'automatic' && level < town.level && settlement.ready(steps) && settlement.refresh(s).length) {
+          places = settlement.levelsFor(); place = places[s.student_id]; level = place.level;
+          steps = settlement.stepsToward('town', facts());
+        }
+        const isTown = !!town && level >= town.level;
         return {
           student_id: s.student_id, name: s.name, class_period: s.class_period, crew_name: s.crew_name || null,
           has_map: !!s.has_map, trouble: t ? t.status : null,
           quizzes: weeks.map(w => pw[w.week] || 0), quiz_passed: quizPassed, quiz_locked: lockedBy[s.student_id] || 0,
-          gods_won: godsWon, pieces: pc, points,
-          town: { done: steps.filter(x => x.done).length, total: steps.length, ready: steps.length > 0 && steps.every(x => x.done), steps }
+          gods_won: godsWon, pieces: pc, points, to_spend: toSpend,
+          settlement: place && level ? { level, level_name: place.current.name, icon: place.current.icon, name: place.name, by_hand: place.level_by === 'teacher' } : null,
+          town: { is_town: isTown, by_hand: isTown && place.level_by === 'teacher', done: steps.filter(x => x.done).length, total: steps.length, ready: settlement ? settlement.ready(steps) : false, steps }
         };
       });
 
@@ -112,6 +126,13 @@ module.exports = function registerDashboardRoutes(app, deps) {
         waiting.push({ kind: 'trouble', id: t.student_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
           title: 'Founding trouble', text: cut(t.body, 600), minutes: minutesSince(t.submitted_at, now) });
       });
+      // A settlement's name and reason, waiting to be approved before anyone else sees them
+      Object.keys(places).forEach(id => {
+        const s = byId[id], w = places[id].waiting;
+        if (!s || !w) return;
+        waiting.push({ kind: 'name', id: s.student_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
+          title: `${places[id].current ? places[id].current.name : 'Settlement'} name: ${w.name}`, text: `${w.name}: ${cut(w.reason, 400)}`, minutes: minutesSince(w.submitted_at, now) });
+      });
       locks.filter(l => l.state === 'locked').forEach(l => {
         const s = byId[l.student_id];
         waiting.push({ kind: 'quiz', id: l.quiz_key, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
@@ -123,6 +144,7 @@ module.exports = function registerDashboardRoutes(app, deps) {
         period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town,
         counts: {
           pieces: waiting.filter(w => w.kind === 'piece').length, troubles: waiting.filter(w => w.kind === 'trouble').length,
+          names: waiting.filter(w => w.kind === 'name').length,
           locked: waiting.filter(w => w.kind === 'quiz').length, rereading: locks.filter(l => l.state === 'cooldown').length,
           longest_minutes: waiting.reduce((m, w) => Math.max(m, w.minutes || 0), 0), students: rows.length
         },

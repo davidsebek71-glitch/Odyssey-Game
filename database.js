@@ -1178,6 +1178,33 @@ function ensureLaunchSetTables() {
         updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    // island_settlements (P7): the one place on each island and the level it has reached
+    // (content/town.json). name and reason are what the student wrote; approved_name and
+    // approved_reason are what visitors see. level_by: student | auto | teacher.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_settlements (
+        student_id      INTEGER PRIMARY KEY,
+        level           INTEGER NOT NULL DEFAULT 0,
+        name            TEXT,
+        reason          TEXT,
+        name_status     TEXT NOT NULL DEFAULT 'none',
+        approved_name   TEXT,
+        approved_reason TEXT,
+        teacher_note    TEXT,
+        x_pct           REAL,
+        y_pct           REAL,
+        patron          TEXT,
+        founded_at      TEXT,
+        submitted_at    TEXT,
+        reviewed_at     TEXT,
+        level_at        TEXT,
+        level_by        TEXT,
+        granted_from    INTEGER,
+        granted_by      INTEGER,
+        updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
     console.log('✅ Launch-set tables ready');
   } catch (err) {
     console.error('❌ Launch-set tables failed:', err.message);

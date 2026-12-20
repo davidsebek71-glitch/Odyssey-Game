@@ -87,8 +87,8 @@ const take = async (tok, quizKey, right) => {
   // ── One period; sort
   await t.click('.th-period[data-period="Test"]');
   await t.waitForFunction(() => /Test period/.test(document.querySelector('#th-tracker h2').textContent));
-  check((await t.locator('#th-tracker th').count()) === 11 && (await cellA('w1').textContent()) === '1 of 4' && (await cellA('trouble').textContent()) === 'waiting' && (await cellA('points').textContent()) === '10' && (await cellA('town').textContent()) === '1 of 4' && /✓ Map uploaded/.test(await cellA('town').getAttribute('title')),
-    "choosing Test shows that period only; A's row: 1 of 4 quizzes, trouble waiting, 10 points, 1 of 4 town steps");
+  check((await t.locator('#th-tracker th').count()) === 11 && (await cellA('w1').textContent()) === '1 of 4' && (await cellA('trouble').textContent()) === 'waiting' && (await cellA('points').textContent()) === '10' && (await cellA('town').textContent()) === '1 of 5' && /✓ Map uploaded/.test(await cellA('town').getAttribute('title')),
+    "choosing Test shows that period only; A's row: 1 of 4 quizzes, trouble waiting, 10 points, 1 of 5 town steps");
   await t.click('.th-sort[data-key="points"]');
   check((await t.locator('#th-tracker .th-student').first().getAttribute('data-student')) === 'Student A', 'clicking Points sorts the most points first');
   await t.click('.th-sort[data-key="name"]');

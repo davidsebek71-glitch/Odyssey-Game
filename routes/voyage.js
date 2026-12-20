@@ -23,7 +23,7 @@ const SETTING_KEYS = ['tokens_per_publish', 'visit_cap', 'visitor_points', 'auth
 const MAX_RESPONSE = 3000;
 
 module.exports = function registerVoyageRoutes(app, deps) {
-  const { authenticateToken, query, run, island, monsters, points, gods } = deps;
+  const { authenticateToken, query, run, island, monsters, points, gods, settlement } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const { getPin, getStudent, getQuestion, pinOut } = island;
 
@@ -105,6 +105,15 @@ module.exports = function registerVoyageRoutes(app, deps) {
         const everyone = out.flatMap(a => a.members).concat(unassigned);
         const won = gods.wonBy(everyone.map(m => m.student_id), period);
         everyone.forEach(m => { m.gods_won = won[m.student_id] || []; });
+      }
+      // The level of each student's settlement, shown beside the gods (launch set P7).
+      // A name is shown only once the teacher has approved it.
+      if (settlement) {
+        const levels = settlement.levelsFor();
+        out.flatMap(a => a.members).concat(unassigned).forEach(m => {
+          const l = levels[m.student_id];
+          m.settlement = l && l.level ? { level: l.level, level_name: l.current.name, icon: l.current.icon, name: l.name } : null;
+        });
       }
       const open = me ? openVisitFor(me.student_id) : null;
       res.json({

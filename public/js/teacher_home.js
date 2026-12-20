@@ -111,7 +111,7 @@
       .catch(function (e) { flash = { ok: false, text: e.message }; draw(); });
   }
   function review(w, action, note) {
-    var url = w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
+    var url = w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
     return act(api('POST', url, { action: action, note: note || '' }),
       action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + '.' : 'Sent back to ' + w.student_name + ' with your note.');
   }
@@ -125,11 +125,12 @@
     };
     var tiles = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px' }, [
       tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
+      tile(c.names || 0, 'Settlement names', true, 'th-count-names'),
       tile(c.locked, 'Locked quizzes', true, 'th-count-locked'),
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
       var key = w.kind + ':' + w.id + ':' + w.student_id, kids = [];
-      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.side_quest_of ? 'side quest' : 'island piece') + (w.points ? ', ' + w.points + ' points' : '') : w.kind === 'trouble' ? 'founding trouble' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
+      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.side_quest_of ? 'side quest' : 'island piece') + (w.points ? ', ' + w.points + ' points' : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
         if (w.text) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
@@ -180,7 +181,7 @@
       name: function (s) { return s.name.toLowerCase(); }, period: function (s) { return s.class_period || ''; }, crew: function (s) { return (s.crew_name || '~').toLowerCase(); },
       map: function (s) { return s.has_map ? 1 : 0; }, trouble: function (s) { return { approved: 3, submitted: 2, returned: 1 }[s.trouble] || 0; },
       quizzes: function (s) { return s.quiz_passed; }, gods: function (s) { return s.gods_won; }, pieces: function (s) { return s.pieces.published; },
-      points: function (s) { return s.points; }, town: function (s) { return s.town.done; }
+      points: function (s) { return s.points; }, town: function (s) { return (s.town.is_town ? 100 : 0) + (s.settlement ? 50 : 0) + s.town.done; }
     };
     weeks.forEach(function (w, i) { val['w' + w.week] = function (s) { return s.quizzes[i]; }; });
     var f = val[sortKey] || val.name;
@@ -198,7 +199,7 @@
     if (!period) head.push(th('period', 'Period'));
     head.push(th('crew', 'Crew'), th('map', 'Map'), th('trouble', 'Trouble', 'Founding trouble'));
     weeks.forEach(function (w) { head.push(th('w' + w.week, 'Wk ' + w.week, 'Required reading quizzes passed in week ' + w.week)); });
-    head.push(th('gods', 'Gods'), th('pieces', 'Pieces', 'Published, with any waiting or returned'), th('points', 'Points', 'Points are the grade'), th('town', 'Town steps', 'Steps met toward a town (the Classical Age)'));
+    head.push(th('gods', 'Gods'), th('pieces', 'Pieces', 'Published, with any waiting or returned'), th('points', 'Points', 'Points earned. This is the grade. Spending on a settlement does not lower it.'), th('town', 'Town', 'The settlement, and the steps met toward a town (the Classical Age)'));
     var body = rows.map(function (s) {
       var cells = [el('td', { style: 'padding:6px 8px;border-top:1px solid rgba(255,255,255,0.08);white-space:nowrap' },
         el('a', { href: '/island.html?student=' + s.student_id, style: 'color:#fff;font-weight:600;text-decoration:none', target: '_blank', title: 'Open this student\'s island', text: s.name }))];
@@ -215,24 +216,29 @@
       if (s.pieces.waiting) pc.push(el('span', { style: 'color:#f0c75e', title: 'waiting for you', text: ' +' + s.pieces.waiting + ' waiting' }));
       if (s.pieces.returned) pc.push(el('span', { style: 'color:#fca5a5', title: 'returned to the student', text: ' ' + s.pieces.returned + ' returned' }));
       cells.push(td(pc, { 'data-col': 'pieces' }));
-      cells.push(td([String(s.points)].concat(s.quiz_locked ? [el('span', { style: 'color:#fca5a5', title: 'has a locked quiz', text: ' 🔒' })] : []), { 'data-col': 'points' }));
-      cells.push(td(s.town.ready ? el('span', { style: 'padding:2px 8px;border-radius:999px;background:rgba(110,231,160,0.15);color:#6ee7a0;font-weight:700', text: 'Ready' }) : s.town.done + ' of ' + s.town.total,
-        { 'data-col': 'town', title: s.town.steps.map(function (x) { return (x.done ? '✓ ' : '○ ') + x.label; }).join('\n') }));
+      cells.push(td([String(s.points)].concat(
+        s.to_spend !== s.points ? [el('span', { style: S.muted, title: 'Points left to spend. The grade is the first number.', text: ' (' + s.to_spend + ' to spend)' })] : [],
+        s.quiz_locked ? [el('span', { style: 'color:#fca5a5', title: 'has a locked quiz', text: ' 🔒' })] : []), { 'data-col': 'points' }));
+      var stepText = s.town.steps.map(function (x) { return (x.done ? '✓ ' : '○ ') + x.label; }).join('\n');
+      var townCell = s.town.is_town
+        ? el('span', { style: 'padding:2px 8px;border-radius:999px;background:rgba(110,231,160,0.15);color:#6ee7a0;font-weight:700', text: '🏘️ Town' + (s.town.by_hand ? ' (by hand)' : '') })
+        : [s.settlement ? el('span', { title: 'Settlement founded', text: s.settlement.icon + ' ' }) : null, s.town.done + ' of ' + s.town.total];
+      cells.push(td(townCell, { 'data-col': 'town', title: (s.settlement ? s.settlement.level_name + (s.settlement.name ? ' of ' + s.settlement.name : ' (name not approved yet)') + '\n' : 'No settlement yet\n') + stepText }));
       return el('tr', { class: 'th-student', 'data-student': s.name }, cells);
     });
     return el('div', { id: 'th-tracker', style: S.card + 'overflow-x:auto' }, [
       el('h2', { style: S.h, text: 'Class tracker' + (period ? ', ' + period + ' period' : ', all periods') + ' (' + rows.length + ' students)' }),
       rows.length ? el('table', { style: 'width:100%;border-collapse:collapse;font-size:0.9rem' }, [el('thead', {}, el('tr', {}, head)), el('tbody', {}, body)])
         : el('div', { style: S.muted, text: 'No students in this period.' }),
-      rows.length ? el('p', { style: S.muted + 'margin:10px 0 0', text: 'Click a column heading to sort. Hover over Town steps to see which steps are met. Click a name to open that student\'s island. Points are the grade.' }) : null]);
+      rows.length ? el('p', { style: S.muted + 'margin:10px 0 0', text: 'Click a column heading to sort. Hover over Town to see which steps are met; a town is granted by itself when all are. Click a name to open that student\'s island. Points earned are the grade; spending does not lower it.' }) : null]);
   }
 
   // ── Toolbox ────────────────────────────────────────────────────────────────
-  var adjustMsg = null;
+  var adjustMsg = null, grantMsg = null;
   function toolboxPanel() {
     var who = el('select', { id: 'th-adjust-student', style: S.input + 'min-width:200px', 'aria-label': 'Student' },
       [el('option', { value: '', text: 'Choose a student…' })].concat(data.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
-        .map(function (s) { return el('option', { value: s.student_id, text: s.name + (period ? '' : ' (' + s.class_period + ')') + ' · ' + s.points + ' points' }); })));
+        .map(function (s) { return el('option', { value: s.student_id, text: s.name + (period ? '' : ' (' + s.class_period + ')') + ' · ' + s.points + ' points' + (s.to_spend !== s.points ? ', ' + s.to_spend + ' to spend' : '') }); })));
     var dir = el('select', { id: 'th-adjust-dir', style: S.input, 'aria-label': 'Add or remove' }, [el('option', { value: '1', text: 'Add' }), el('option', { value: '-1', text: 'Remove' })]);
     var amt = el('input', { id: 'th-adjust-amount', type: 'number', min: '1', max: '500', step: '1', style: S.input + 'width:90px', placeholder: 'Points', 'aria-label': 'Points' });
     var why = el('input', { id: 'th-adjust-reason', type: 'text', maxlength: '300', style: S.input + 'flex:1;min-width:220px', placeholder: 'Reason (kept with the adjustment)', 'aria-label': 'Reason' });
@@ -258,20 +264,41 @@
       if (why.value.trim().length < 3) { adjustMsg = { ok: false, text: 'Add a short reason.' }; return show(); }
       send(parseInt(who.value), n * Number(dir.value), why.value.trim(), false);
     } }, 'Adjust');
+    // Grant a town by hand (or take a hand grant back). A town a student earned is never taken away.
+    var sorted = data.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var gWho = el('select', { id: 'th-grant-student', style: S.input + 'min-width:200px', 'aria-label': 'Student for the town' },
+      [el('option', { value: '', text: 'Choose a student…' })].concat(sorted.map(function (s) {
+        return el('option', { value: s.student_id, text: s.name + (period ? '' : ' (' + s.class_period + ')') + ' · ' + (s.town.is_town ? 'town' + (s.town.by_hand ? ', by hand' : '') : s.town.done + ' of ' + s.town.total + ' steps') });
+      })));
+    var gMsg = el('span', { id: 'th-grant-msg', role: 'status', style: 'font-size:0.9rem' });
+    var gShow = function () { gMsg.textContent = grantMsg ? grantMsg.text : ''; gMsg.style.color = grantMsg && !grantMsg.ok ? '#fca5a5' : '#6ee7a0'; };
+    var grant = function (undo) {
+      if (!gWho.value) { grantMsg = { ok: false, text: 'Choose a student.' }; return gShow(); }
+      api('POST', '/teacher/settlement/' + gWho.value + '/grant', { level: 'town', undo: !!undo }).then(function (r) {
+        grantMsg = { ok: true, text: r.undone ? 'Taken back from ' + r.student.name + '.' : r.already ? r.student.name + ' already has a town.' : r.student.name + ' now has a town.' };
+        lastJson = ''; return load(true);
+      }).catch(function (e) { grantMsg = { ok: false, text: e.message }; gShow(); });
+    };
+    var grantRow = data.town_rule ? [
+      el('div', { style: 'font-weight:600;margin:14px 0 6px', text: 'Give a student a town by hand (the Classical Age)' }),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [gWho,
+        el('button', { type: 'button', id: 'th-grant-go', style: S.go, onclick: function () { grant(false); } }, 'Give a town'),
+        el('button', { type: 'button', id: 'th-grant-undo', style: S.btn, onclick: function () { grant(true); } }, 'Take it back'), gMsg]),
+      el('p', { style: S.muted + 'margin:6px 0 0', text: 'A town comes by itself when a student meets every step. Use this only for an exception. "Take it back" undoes a town given by hand, never one a student earned.' })] : [];
     var q = period ? '&period=' + encodeURIComponent(period) : '';
     var link = function (label, href) { return el('a', { style: S.btn + 'text-decoration:none;display:inline-block', href: href, text: label }); };
     var call = function (label, fn) { return typeof window[fn] === 'function' ? el('button', { type: 'button', style: S.btn, onclick: function () { window[fn](); } }, label) : null; };
     var panel = el('div', { id: 'th-toolbox', style: S.card }, [
       el('h2', { style: S.h, text: 'Toolbox' }),
       el('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Adjust a student\'s points (points are the grade)' }),
-      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [who, dir, amt, why, go]), msg,
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [who, dir, amt, why, go]), msg].concat(grantRow, [
       el('div', { style: 'font-weight:600;margin:14px 0 6px', text: 'Other tools' }),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
         call('Alliance Doctor', 'openAllianceDoctor'), call('Manage students', 'openStudentManagementModal'),
         link('Open or close quizzes, unlock a quiz', '/island_review.html?tab=quizzes' + q), link('Gods and frames', '/island_review.html?tab=gods' + q),
         link('Crews', '/island_review.html?tab=crews' + q), link('Home screen and all islands', '/island_review.html?tab=students' + q)]),
-      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The old Award Points and Deduct Points cards (now under "Last year\'s tools") still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]);
-    show();
+      el('p', { style: S.muted + 'margin:10px 0 0', text: 'The old Award Points and Deduct Points cards (now under "Last year\'s tools") still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]));
+    show(); gShow();
     return panel;
   }
 

@@ -50,6 +50,9 @@
   .pin.submitted { border-color: var(--amber); }
   .pin.returned { border-color: var(--red); }
   .pin.published { border-color: var(--gold); background: rgba(60, 35, 5, 0.95); }
+  .pin.settlement { width: 44px; height: 44px; border-color: var(--green); background: rgba(8, 40, 24, 0.95); z-index: 3; }
+  .pin.settlement span { font-size: 22px; }
+  .pin.settlement.draft { border-style: dashed; opacity: 1; }
   .pin.current { border-width: 3px; box-shadow: 0 0 0 4px rgba(240,199,94,0.45), 0 3px 10px rgba(0,0,0,0.5); z-index: 4; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; margin-right: 5px; vertical-align: -2px; }
@@ -136,6 +139,7 @@
 <div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
 <div class="next-step" id="trouble" style="display:none;"></div>
+<div class="next-step" id="settlement" style="display:none;"></div>
 <div class="next-step" id="gods-row" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
@@ -156,6 +160,7 @@
 
 <script src="/js/trouble.js"></script>
 <script src="/js/gods.js"></script>
+<script src="/js/settlement.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -253,6 +258,7 @@ async function load() {
   if (mode === 'view') document.getElementById('terrain-link').style.display = 'none';
   document.getElementById('walk-link').href = '/walk.html' + (mode === 'view' ? '?student=' + island.owner.student_id : '');
   renderTrouble();
+  renderSettlement();
   renderGods();
   renderAll();
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
@@ -342,6 +348,18 @@ async function pulse() {
       if (fresh.length) news.push(`You won ${fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1]}. Look at your row of gods.`);
     }
   }
+  // The settlement (P7): a town reached, a name approved or returned, or a step met since the last look.
+  // Never redrawn while its form is open, so typing is not interrupted.
+  if (p.settlement_state && island.settlement && !Settlement.isEditing()) {
+    const was = island.settlement, now = p.settlement_state;
+    const moved = now.level !== was.level || now.name_status !== was.name_status || (was.level === 0 && !!(was.next && was.next.ready) !== !!now.can_found) || p.points !== island.points || news.length > 0;
+    if (moved) {
+      try { island.settlement = (await api('GET', '/settlement/me')).settlement; renderSettlement(); renderMap(); } catch (e) { /* it catches up on the next check */ }
+      if (now.level > was.level && island.settlement.current) news.push(`Your settlement has grown into a ${island.settlement.current.name.toLowerCase()}.`);
+      if (was.name_status === 'submitted' && now.name_status === 'approved') news.push('Your teacher approved your settlement\'s name.');
+      if (was.name_status === 'submitted' && now.name_status === 'returned') news.push('Your teacher returned your settlement\'s name with a note.');
+    }
+  }
   island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
   // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
   if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
@@ -361,6 +379,55 @@ function renderTrouble() {
   troubleShown = document.getElementById('trouble').style.display !== 'none';
 }
 let troubleShown = false;
+
+// ── The settlement (launch set P7): one place per island that grows into a town. The owner
+//    chooses its spot by tapping the map (or with the arrow keys on its marker) while the
+//    form is open; settleDraft is that spot before it is saved. ──
+let settlementShown = false, settlePlacing = false, settleDraft = null, settleMoved = null;
+function renderSettlement() {
+  const box = document.getElementById('settlement');
+  const show = island.settlement && (mode === 'view' || ISLAND_HOME);
+  Settlement.render(box, {
+    mode, el, api, data: show ? island.settlement : null, ownerName: island.owner ? island.owner.name : null,
+    map: {
+      begin(pos, onMove) {
+        settlePlacing = true; settleMoved = onMove; settleDraft = pos || { x: 50, y: 50 };
+        renderMap();
+        const area = document.getElementById('map-area'); if (area && area.scrollIntoView) area.scrollIntoView({ block: 'nearest' });
+      },
+      end() { settlePlacing = false; settleDraft = null; settleMoved = null; if (island.map_image) renderMap(); }
+    },
+    onChange: async s => {
+      island.settlement = s;
+      try { const fresh = await api('GET', '/island/pulse'); island.next_step = fresh.next_step; island.points = fresh.points; } catch (e) { /* the line updates on the next check */ }
+      renderMap(); renderHome();
+    } });
+  settlementShown = box.style.display !== 'none';
+}
+function setSettleDraft(x, y) {
+  settleDraft = { x: Math.round(Math.min(100, Math.max(0, x)) * 100) / 100, y: Math.round(Math.min(100, Math.max(0, y)) * 100) / 100 };
+  if (settleMoved) settleMoved(settleDraft.x, settleDraft.y);
+  renderMap();
+  const again = mapWrap && mapWrap.querySelector('.pin.settlement'); if (again && settlePlacing) again.focus();
+}
+// The settlement's marker on the map: where it is, or where the owner is about to put it
+function settlementMarker() {
+  const s = island.settlement;
+  const at = settlePlacing && settleDraft ? settleDraft : (s && s.level >= 1 && s.x_pct !== null && s.x_pct !== undefined ? { x: s.x_pct, y: s.y_pct } : null);
+  if (!s || !at || !settlementShown) return null;
+  const icon = s.current ? s.current.icon : '🏕️', label = s.current ? s.current.name : 'Settlement', name = s.name || s.approved_name;
+  return el('button', {
+    class: `pin settlement ${settlePlacing ? 'current draft' : 'published'}`, id: 'settlement-pin', style: `left:${at.x}%;top:${at.y}%;`,
+    'aria-label': settlePlacing ? 'Your settlement. Use the arrow keys to move it.' : `${label}${name ? ' of ' + name : ''}`, title: name ? `${label} of ${name}` : label,
+    onclick: e => { e.stopPropagation(); const b = document.getElementById('settlement'); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+    onkeydown: e => {
+      if (!settlePlacing) return;
+      const step = e.shiftKey ? 5 : 1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return;
+      e.preventDefault(); setSettleDraft(settleDraft.x + d[0], settleDraft.y + d[1]);
+    }
+  }, el('span', { text: icon }));
+}
 
 // ── The row of gods (launch set P6): thirteen gods, lit when won. The owner (and the teacher)
 //    can choose a god to see what it still needs; everyone else just sees lit or dim. ──
@@ -429,6 +496,7 @@ function renderHome() {
   }
   // The founding trouble sits at the top of the island, out of the way while a piece is open
   document.getElementById('trouble').style.display = (troubleShown && !current) ? '' : 'none';
+  document.getElementById('settlement').style.display = (settlementShown && !current) ? '' : 'none';
   document.getElementById('gods-row').style.display = (godsShown && !current) ? '' : 'none';
   const tools = document.getElementById('map-tools');
   if (mode === 'own' && island.map_image) {
@@ -504,9 +572,13 @@ function renderMap() {
     }, el('span', { text: ICONS[p.pin_type] || '📍' }));
     mapWrap.append(b);
   });
-  mapWrap.classList.toggle('placing', !!(current && editable(current)));
+  const marker = settlementMarker();
+  if (marker) mapWrap.append(marker);
+  mapWrap.classList.toggle('placing', !!(current && editable(current)) || settlePlacing);
   drawFog();
-  if (current && editable(current)) {
+  if (settlePlacing && !current) {
+    setHint('Tap your map where your settlement stands, or select its marker and use the arrow keys.', true);
+  } else if (current && editable(current)) {
     setHint(current.x_pct === null ? 'Tap your map where this belongs.' : 'Tap the map to move it, or select the pin and use the arrow keys.', true);
   } else if ((island.monsters || []).length) {
     setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your crew defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
@@ -549,10 +621,12 @@ function drawFog() {
 }
 
 function onMapClick(e) {
-  if (!current || !editable(current)) return;
+  const placingSettlement = settlePlacing && !current;
+  if (!placingSettlement && (!current || !editable(current))) return;
   const rect = mapImg.getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width * 100, y = (e.clientY - rect.top) / rect.height * 100;
   if (x < 0 || x > 100 || y < 0 || y > 100) return;
+  if (placingSettlement) return setSettleDraft(x, y);
   setPosition(x, y);
 }
 function nudgePin(e, p) {

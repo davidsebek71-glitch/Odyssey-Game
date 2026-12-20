@@ -503,13 +503,15 @@ const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, quer
 const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
 // Gods (launch set P6) — thirteen gods, personally won, shown lit or dim. See routes/gods.js.
 const godRoutes = require('./routes/gods')(app, { authenticateToken, query, run, quizzes: quizRoutes });
-// Teacher dashboard home: what is waiting on the teacher, and the class tracker (read only)
-require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes });
+// The settlement (launch set P7) — one place per island that grows: settlement, town. See routes/settlement.js.
+const settlementRoutes = require('./routes/settlement')(app, { authenticateToken, query, run, points: pointRoutes, trouble: troubleRoutes, quizzes: quizRoutes, gods: godRoutes });
+// Teacher dashboard home: what is waiting on the teacher, and the class tracker
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes });
+const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
-require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes, gods: godRoutes });
+require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes, gods: godRoutes, settlement: settlementRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.
 const terrainRoutes = require('./routes/terrain')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
 monsterRoutes.useTerrain(terrainRoutes);

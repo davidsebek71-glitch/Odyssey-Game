@@ -49,6 +49,7 @@
   .god-line { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap; }
   .god-line .who { min-width: 150px; font-weight: 600; }
   .god-line.me .who { color: var(--gold); }
+  .god-line .place { min-width: 210px; font-size: 0.9rem; color: #6ee7a0; }
 </style>
 </head>
 <body>
@@ -156,8 +157,12 @@ function render() {
 function renderPantheon() {
   const box = document.getElementById('pantheon'), w = world;
   if (!w.gods || !w.gods.length) { box.replaceChildren(); return; }
+  const anyPlace = [...w.alliances.flatMap(a => a.members), ...(w.unassigned || [])].some(m => m.settlement);
   const line = m => el('div', { class: 'god-line' + (m.student_id === w.my_student_id ? ' me' : ''), 'data-student': m.name },
     el('span', { class: 'who', text: m.name }),
+    // The settlement's level (launch set P7), with its name once the teacher has approved it
+    m.settlement ? el('span', { class: 'place', 'data-level': String(m.settlement.level), title: m.settlement.name ? `${m.settlement.level_name} of ${m.settlement.name}` : m.settlement.level_name,
+      text: `${m.settlement.icon} ${m.settlement.name ? m.settlement.level_name + ' of ' + m.settlement.name : m.settlement.level_name}` }) : anyPlace ? el('span', { class: 'place none', text: '' }) : null,
     GodsRow.coins(el, w.gods.map(g => Object.assign({}, g, { won: (m.gods_won || []).includes(g.key) })), { size: 'small' }));
   const groups = w.alliances.filter(a => a.members.length).map(a => el('div', { class: 'crew-gods', 'data-crew': a.alliance_name },
     el('h3', { text: a.alliance_name }), a.members.map(line)));
@@ -165,7 +170,8 @@ function renderPantheon() {
   if (!groups.length) { box.replaceChildren(); return; }
   box.replaceChildren(el('div', { class: 'card', id: 'pantheon-card' },
     el('h2', { text: 'The gods of this period' }),
-    el('p', { class: 'muted', style: 'margin:0 0 12px', text: `A god lights up when a student wins it. There are ${w.gods.length} to win.` }),
+    el('p', { class: 'muted', style: 'margin:0 0 12px', text: `A god lights up when a student wins it. There are ${w.gods.length} to win.` +
+      (anyPlace ? ' Beside each name is the place on that island: a settlement, or a town once it has grown.' : '') }),
     groups));
 }
 

@@ -37,7 +37,7 @@ const take = async (tok, quizKey, right) => {
   note(d.waiting.length === 0 && d.counts.pieces === 0 && d.counts.troubles === 0 && d.counts.locked === 0 && d.counts.longest_minutes === 0, 'nothing is waiting');
   let a = rowOf(d, idA);
   // (a map survives the Test Period reset, so A may already have one from an earlier test file)
-  note(a.trouble === null && a.quizzes.join() === '0,0,0' && a.gods_won === 0 && a.points === 0 && a.pieces.published === 0 && a.town.done === (a.has_map ? 1 : 0) && a.town.total === 4 && !a.town.ready, 'student A starts with no work done: four town steps, none met but the map if there is one');
+  note(a.trouble === null && a.quizzes.join() === '0,0,0' && a.gods_won === 0 && a.points === 0 && a.pieces.published === 0 && a.town.done === (a.has_map ? 1 : 0) && a.town.total === 5 && !a.town.ready && !a.town.is_town && a.settlement === null && a.to_spend === 0 && a.town.steps[0].label === 'Settlement founded', 'student A starts with no work done: five town steps (the settlement first), none met but the map if there is one');
   const all = await dash();
   note(all.period === null && all.students.some(s => s.class_period === '1st') && all.students.length > d.students.length && rowOf(all, idX).class_period === '1st', 'with no period chosen every period is listed');
 
@@ -54,7 +54,7 @@ const take = async (tok, quizKey, right) => {
   const pz = await take(A, 'zeus', true);
   d = await dash('Test'); a = rowOf(d, idA);
   note(pz.result.passed && d.waiting.length === 0 && a.trouble === 'approved' && a.quizzes.join() === '1,0,0' && a.quiz_passed === 1 && a.points === 10 && a.town.done === 2 && a.town.steps.filter(s => s.done).map(s => s.label).join('|') === 'Map uploaded|Founding trouble approved',
-    'after the approval and the Zeus quiz: trouble approved, 1 of 4 in week 1, 10 points, 2 of 4 town steps');
+    'after the approval and the Zeus quiz: trouble approved, 1 of 4 in week 1, 10 points, 2 of 5 town steps');
 
   console.log('== a piece to approve and a locked quiz');
   const zq = (await call(A, 'GET', '/island/me')).quests.find(q => q.god === 'zeus');
@@ -94,8 +94,8 @@ const take = async (tok, quizKey, right) => {
 
   console.log('== town steps');
   d = await dash('Test'); a = rowOf(d, idA);
-  note(d.town_rule.need_quizzes === 9 && d.town_rule.need_gods === 6 && d.town_rule.price === null && a.town.total === 4 && a.town.steps.some(s => /9 of 11 reading quizzes passed \(has 1\)/.test(s.label)) && a.town.steps.some(s => /6 gods won \(has 1\)/.test(s.label)),
-    'the town rule is 9 of 11 quizzes and 6 gods, with no price set; A is at 2 of 4');
+  note(d.town_rule.need_quizzes === 9 && d.town_rule.need_gods === 6 && d.town_rule.price === null && d.town_rule.how === 'automatic' && a.town.total === 5 && a.town.steps.some(s => /9 of 11 reading quizzes passed \(has 1\)/.test(s.label)) && a.town.steps.some(s => /6 gods won \(has 1\)/.test(s.label)),
+    'the town rule is 9 of 11 quizzes and 6 gods, automatic, with no price; A is at 2 of 5');
 
   console.log('== speed');
   const t0 = Date.now(); for (let i = 0; i < 10; i++) await dash(); const ms = (Date.now() - t0) / 10;

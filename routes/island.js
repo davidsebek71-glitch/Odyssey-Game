@@ -45,7 +45,7 @@ function cleanVideoUrl(v) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -303,12 +303,20 @@ module.exports = function registerIslandRoutes(app, deps) {
   function homeState(me, hasMap, quests) {
     const crew = crews ? crews.crewState(me.student_id) : null;
     const quiz = quizzes ? quizzes.quizState(me) : null;
+    const troubleNow = trouble ? trouble.troubleState(me.student_id) : null;
+    const balance = points ? points.balance(me.student_id) : null;
+    const godsWon = gods ? (gods.wonBy([me.student_id], me.class_period)[me.student_id] || []) : null;
+    // The settlement (P7): its level, and whether it can be founded now. This is also where an
+    // automatic level (the town) is granted. It is handed what is already known so it reads little more.
+    const place = settlement ? settlement.state(me, { has_map: hasMap, trouble_approved: troubleNow ? troubleNow.has_approved : undefined,
+      balance, gods_won: godsWon ? godsWon.length : undefined }) : null;
     return {
-      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: trouble ? trouble.troubleState(me.student_id) : null, quiz }),
+      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: troubleNow, quiz, settlement: place }),
       trouble: trouble ? trouble.mine(me.student_id) : null,
-      points: points ? points.balance(me.student_id) : null,
+      points: balance,
       // Keys only: small enough for the frequent check. The full row is in /api/island/me.
-      gods_won: gods ? (gods.wonBy([me.student_id], me.class_period)[me.student_id] || []) : null,
+      gods_won: godsWon,
+      settlement_state: place,
       crew, quiz
     };
   }
@@ -339,6 +347,7 @@ module.exports = function registerIslandRoutes(app, deps) {
         map_image: hasMap ? mapRow.map_image : null,
         ...homeState(me, hasMap, quests),
         gods: gods ? gods.mine(me) : null,
+        settlement: settlement ? settlement.mine(me) : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
@@ -379,6 +388,8 @@ module.exports = function registerIslandRoutes(app, deps) {
         trouble: trouble && isTeacher(req) ? trouble.mine(ownerId) : undefined,
         // The row of gods anyone may see: lit or dim. The teacher also sees what each one still needs.
         gods: gods ? (isTeacher(req) ? gods.mine(owner) : gods.displayFor(owner)) : null,
+        // The settlement: its level for anyone; a name and reason only once the teacher has approved them
+        settlement: settlement ? (isTeacher(req) ? settlement.mine(owner) : settlement.publicView(ownerId)) : null,
         pins: out,
         monsters: regions,
         access,
@@ -738,6 +749,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (points) cleared.student_point_ledger = points.resetPeriod(TEST_PERIOD);
       if (quizzes) cleared.quiz_attempts = quizzes.resetPeriod(TEST_PERIOD);
       if (gods) cleared.frame_marks = frameMarks;
+      if (settlement) cleared.island_settlements = settlement.resetPeriod(TEST_PERIOD);
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
