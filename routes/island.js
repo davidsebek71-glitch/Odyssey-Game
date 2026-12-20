@@ -52,6 +52,12 @@ function rubricParts(json) {
     .map((p, i) => ({ key: typeof p.key === 'string' && p.key ? p.key : `part${i + 1}`, label: p.label.trim().slice(0, 160), max: p.max }));
   return parts.length && parts.length === list.length ? parts : null;
 }
+// What a rubric score is worth in points. When the quest's points differ from the rubric's total the
+// score is scaled, rounded to the nearest whole point, halves up (30 of 44 on a 40-point quest is 27).
+function scaledPoints(sum, total, points) {
+  if (!(total > 0) || !(points > 0) || total === points) return sum;
+  return Math.floor(sum * points / total + 0.5);
+}
 // The teacher's scores for a rubric, checked: one whole number from 0 to each part's max.
 // Returns { scores, total } or { error }.
 function readScores(parts, given) {
@@ -110,7 +116,9 @@ module.exports = function registerIslandRoutes(app, deps) {
         else {
           rubric = JSON.stringify(parts);
           const total = parts.reduce((sum, p) => sum + p.max, 0);
-          if (vals[8] !== total) { console.warn(`island quest ${q.quest_key}: points set to ${total}, the total of its rubric (the file says ${vals[8]})`); vals[8] = total; }
+          // No points given: the quest is worth the rubric's total. Points that differ from the total are kept,
+          // and the rubric score is scaled to them (the poem's rubric adds to 44 and the poem is worth 40).
+          if (!(vals[8] > 0)) vals[8] = total;
         }
       }
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
@@ -239,7 +247,9 @@ module.exports = function registerIslandRoutes(app, deps) {
     let scores = null; try { scores = JSON.parse(pin.rubric_scores || 'null'); } catch (e) { scores = null; }
     const scored = Array.isArray(scores) && scores.length === parts.length;
     return { parts: parts.map((p, i) => ({ key: p.key, label: p.label, max: p.max, score: scored ? scores[i] : null })),
-      max: parts.reduce((sum, p) => sum + p.max, 0), total: scored ? scores.reduce((a, b) => a + b, 0) : null };
+      max: parts.reduce((sum, p) => sum + p.max, 0), total: scored ? scores.reduce((a, b) => a + b, 0) : null,
+      // what the quest is worth in points, and what this score came to (the same as max and total unless the quest is scaled)
+      points_max: quest.points, points: scored ? scaledPoints(scores.reduce((a, b) => a + b, 0), parts.reduce((sum, p) => sum + p.max, 0), quest.points) : null };
   }
   function pinOut(pin, includePrivate) {
     const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
@@ -744,7 +754,8 @@ module.exports = function registerIslandRoutes(app, deps) {
           if (scored.error) return res.status(400).json({ error: scored.error, needs_scores: true });
         }
         // Points go to the student who made the piece, once (routes/points.js)
-        const worth = scored ? scored.total : parts ? 0 : quest ? quest.points : 0;
+        const rubricMax = parts ? parts.reduce((sum, p) => sum + p.max, 0) : 0;
+        const worth = scored ? scaledPoints(scored.total, rubricMax, quest.points) : parts ? 0 : quest ? quest.points : 0;
         // A crew task pays every member of the maker's crew, each once (the ledger category is the record,
         // so a student who changes crews is never paid for the same task twice).
         let crewPaid = null;
@@ -761,7 +772,7 @@ module.exports = function registerIslandRoutes(app, deps) {
         } else
         if (worth > 0 && !pin.points_awarded && owner) {
           award = points.award(owner.student_id, worth, 'island_quest',
-            scored ? `Island quest approved: ${quest.title} (${scored.scores.join(' + ')})` : `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
+            scored ? `Island quest approved: ${quest.title} (${scored.scores.join(' + ')}${rubricMax !== quest.points ? ` = ${scored.total} of ${rubricMax}` : ''})` : `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
         }
         if (scored) run('UPDATE island_pins SET rubric_scores = ? WHERE pin_id = ?', [JSON.stringify(scored.scores), pin.pin_id]);
         // Voyage tokens for the alliance (Stage 2): once per published quest piece
@@ -859,5 +870,6 @@ module.exports = function registerIslandRoutes(app, deps) {
 
 module.exports.rubricParts = rubricParts;
 module.exports.readScores = readScores;
+module.exports.scaledPoints = scaledPoints;
 module.exports.countWords = countWords;
 module.exports.countLines = countLines;

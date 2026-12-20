@@ -753,14 +753,14 @@ function renderPinPanel(panel) {
       p.teacher_note ? el('div', { style: 'margin-top:6px' }, el('strong', { text: 'Teacher: ' }), p.teacher_note) : null));
     // P8: the scores the teacher gave each part of a rubric piece (shown to the author only)
     if (p.status === 'published' && p.rubric && p.rubric.total !== null) kids.push(el('div', { class: 'box', id: 'piece-scores', style: 'border-color:var(--line);background:var(--panel)' },
-      el('strong', { text: `Your score: ${p.rubric.total} of ${p.rubric.max} points` }),
+      el('strong', { text: p.rubric.points_max !== p.rubric.max ? `Your score: ${p.rubric.total} of ${p.rubric.max} on the rubric, which is ${p.rubric.points} of ${p.rubric.points_max} points` : `Your score: ${p.rubric.total} of ${p.rubric.max} points` }),
       el('ul', { style: 'margin:6px 0 0;padding-left:20px;line-height:1.6' }, p.rubric.parts.map(x => el('li', { text: `${x.label}: ${x.score} of ${x.max}` })))));
   }
   if (q && editable(p)) {
     kids.push(el('div', { class: 'directions', text: q.directions || '' }));
     // P8: what the teacher will score, so the student can check the piece against it before submitting
     if (q.rubric && q.rubric.length) kids.push(el('div', { class: 'directions', id: 'quest-rubric', style: 'margin-top:8px' },
-      el('strong', { text: `How it is scored (up to ${q.rubric.reduce((n, x) => n + x.max, 0)} points):` }),
+      el('strong', { text: q.rubric.reduce((n, x) => n + x.max, 0) !== q.points ? `How it is scored (${q.rubric.reduce((n, x) => n + x.max, 0)} on the rubric, counted as up to ${q.points} points):` : `How it is scored (up to ${q.points} points):` }),
       el('ul', { style: 'margin:4px 0 0;padding-left:20px' }, q.rubric.map(x => el('li', { text: `${x.label}: up to ${x.max}` })))));
     if (q.links && q.links.length) kids.push(el('ul', { class: 'quest-links', style: 'margin:8px 0;padding-left:20px;line-height:1.6' },
       q.links.map(l => el('li', {}, el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.label })))));

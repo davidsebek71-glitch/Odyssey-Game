@@ -284,16 +284,19 @@ function renderSubmission(p) {
   // Launch set P8: a rubric quest is scored part by part; the sum is what the student is paid.
   // A piece that was scored before (approved, then revised) keeps its scores and is not scored again.
   const toScore = p.rubric && p.rubric.total === null ? p.rubric.parts : null;
-  const scoreSum = el('strong', { class: 'rubric-sum', text: `0 of ${p.rubric ? p.rubric.max : 0}` });
+  // When the quest is worth a different number of points than the rubric adds up to, the total is scaled (halves up)
+  const scaled = p.rubric && p.rubric.points_max !== p.rubric.max;
+  const sumText = n => `${n} of ${p.rubric.max}` + (scaled ? `, which is ${Math.floor(n * p.rubric.points_max / p.rubric.max + 0.5)} of ${p.rubric.points_max}` : '');
+  const scoreSum = el('strong', { class: 'rubric-sum', text: p.rubric ? sumText(0) : '' });
   const scoreBoxes = toScore ? toScore.map((part, i) => el('input', { type: 'number', min: '0', max: String(part.max), step: '1', inputmode: 'numeric', class: 'rubric-score',
     'aria-label': `${part.label}, 0 to ${part.max}`, style: 'width:64px', oninput: () => {
-      scoreSum.textContent = `${scoreBoxes.reduce((n, b) => n + (parseInt(b.value) || 0), 0)} of ${p.rubric.max}`; } })) : null;
+      scoreSum.textContent = sumText(scoreBoxes.reduce((n, b) => n + (parseInt(b.value) || 0), 0)); } })) : null;
   const rubricBox = !p.rubric ? null : toScore ? el('div', { class: 'q rubric' },
     el('strong', { text: 'Score this piece' }), el('span', { class: 'muted', text: ' · the total is the points the student earns' }),
     el('div', { style: 'margin-top:6px;display:grid;gap:6px' }, toScore.map((part, i) =>
       el('label', { style: 'display:flex;gap:10px;align-items:center' }, scoreBoxes[i], el('span', { text: `${part.label} (0 to ${part.max})` })))),
     el('div', { style: 'margin-top:6px' }, 'Total: ', scoreSum, ' points'))
-    : el('div', { class: 'q rubric' }, el('strong', { text: `Already scored: ${p.rubric.total} of ${p.rubric.max}. ` }),
+    : el('div', { class: 'q rubric' }, el('strong', { text: `Already scored: ${sumText(p.rubric.total)} points. ` }),
       el('span', { class: 'muted', text: p.rubric.parts.map(x => `${x.label}: ${x.score}`).join(' · ') }));
   async function review(action) {
     msg.textContent = '';

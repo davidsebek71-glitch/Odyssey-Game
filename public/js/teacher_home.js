@@ -115,7 +115,8 @@
     var body = { action: action, note: note || '' };
     if (scores) body.scores = scores;
     return act(api('POST', url, body).then(function (r) { if (scores) { delete scoreDraft[w.kind + ':' + w.id + ':' + w.student_id]; scoring = null; } return r; }),
-      action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + (scores ? ' (' + scores.reduce(function (a, b) { return a + b; }, 0) + ' points).' : '.') : 'Sent back to ' + w.student_name + ' with your note.');
+      action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + (scores ? ' (' + (function () { var n = scores.reduce(function (a, b) { return a + b; }, 0), max = (w.rubric || []).reduce(function (a, p) { return a + p.max; }, 0);
+        return w.points && max && w.points !== max ? Math.floor(n * w.points / max + 0.5) : n; })() + ' points).' : '.') : 'Sent back to ' + w.student_name + ' with your note.');
   }
 
   // ── Waiting on you ─────────────────────────────────────────────────────────
@@ -158,7 +159,9 @@
         var draft = scoreDraft[key] || (scoreDraft[key] = w.rubric.map(function () { return ''; }));
         var max = w.rubric.reduce(function (n, p) { return n + p.max; }, 0);
         var sum = el('strong', { class: 'th-score-sum' });
-        var total = function () { sum.textContent = draft.reduce(function (n, v) { return n + (parseInt(v) || 0); }, 0) + ' of ' + max + ' points'; };
+        // A quest worth a different number of points than its rubric adds up to is scaled (halves up)
+        var total = function () { var n = draft.reduce(function (a, v) { return a + (parseInt(v) || 0); }, 0);
+          sum.textContent = n + ' of ' + max + (w.points && w.points !== max ? ', which is ' + Math.floor(n * w.points / max + 0.5) + ' of ' + w.points + ' points' : ' points'); };
         total();
         kids.push(el('div', { class: 'th-scores', style: 'display:grid;gap:6px;margin-top:8px' }, w.rubric.map(function (p, i) {
           var box = el('input', { type: 'number', min: '0', max: String(p.max), step: '1', class: 'th-score', style: S.input + 'width:70px', 'aria-label': p.label + ', 0 to ' + p.max,

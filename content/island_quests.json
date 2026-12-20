@@ -19,7 +19,8 @@
     "site1_apollo_poem is the first required site (week 2). Its directions are the Apollo inkblot poem from SIDE_QUEST_CATALOG. The quests whose quest_key begins with sample_ are no longer shown to anyone, Test Period included: the server leaves them switched off unless it is started with SHOW_SAMPLE_QUESTS=1, which only the automated tests do (tests/run.sh).",
     "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz.",
     "crew_task: true = a task a crew makes once. A student needs a crew to start it; one member places it on their island; when the teacher approves it every member of that crew is paid the quest's points, each once (the crew shield).",
-    "The poem rubric is David's \"Apollo and the Nine Muses Student Rubric\" (Grace Drive, January 2026): four parts worth 8, 8, 22 and 6. Its third part is the poetic elements menu in his \"Apollo and the Nine Muses\" document, which the directions list."
+    "The poem rubric is David's \"Apollo and the Nine Muses Student Rubric\" (Grace Drive, January 2026): four parts worth 8, 8, 22 and 6. Its third part is the poetic elements menu in his \"Apollo and the Nine Muses\" document, which the directions list.",
+    "A rubric quest whose points differ from its rubric's total is scaled: the poem's rubric adds to 44 and the poem is worth 40 (David, December 20, 2026), so a score of 30 of 44 pays 27. Rounded to the nearest point, halves up. Leave points out, or set them to the total, for no scaling."
   ],
   "milestones": {
     "map_and_trouble": {
@@ -92,7 +93,7 @@
       "images": [],
       "min_words": 0,
       "min_lines": 16,
-      "points": 44,
+      "points": 40,
       "pin_type": "poem",
       "sort_order": 5
     },

@@ -31,14 +31,17 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   note(site.length === 4 && site.every(p => p.max === 10) && site.reduce((n, p) => n + p.max, 0) === 40, 'the site rubric has four parts of 10 points: 40 in all');
   const poemParts = file.rubrics.poem.parts;
   note(poemParts.map(p => p.max).join() === '8,8,22,6' && /Brainstorming and Idea/.test(poemParts[0].label) && /Mini-Epic Structure/.test(poemParts[1].label) && /Poetic Elements/.test(poemParts[2].label) && /Language and Imagery/.test(poemParts[3].label), 'the poem rubric is David\'s Student Rubric: idea 8, structure 8, poetic elements 22, language 6 (44 in all)');
-  note(poemFile && poemFile.tier === 'core' && poemFile.god === 'apollo' && poemFile.rubric === 'poem' && poemFile.points === 44 && poemFile.min_lines === 16 && poemFile.pin_type === 'poem' && !poemFile.test_only &&
-    poemFile.unlock_quiz.join() === 'nine_muses,apollo_and_artemis' && !poemFile.unlock_cluster, 'site 1 is the inkblot poem: required, 16 lines, 44 points on the rubric, Apollo\'s, opened by the Nine Muses and Apollo and Artemis quizzes');
+  note(poemFile && poemFile.tier === 'core' && poemFile.god === 'apollo' && poemFile.rubric === 'poem' && poemFile.points === 40 && poemFile.min_lines === 16 && poemFile.pin_type === 'poem' && !poemFile.test_only &&
+    poemFile.unlock_quiz.join() === 'nine_muses,apollo_and_artemis' && !poemFile.unlock_cluster, 'site 1 is the inkblot poem: required, 16 lines, 40 points (its 44-point rubric is scaled), Apollo\'s, opened by the Nine Muses and Apollo and Artemis quizzes');
   note(/inspired by your inkblot/.test(poemFile.directions) && /four stanzas of four lines/.test(poemFile.directions) && /Stanza 1: Invocation \/ Introduction/.test(poemFile.directions) && /Stanza 4: Meaning or Lesson/.test(poemFile.directions) && /Metaphor: 3 points/.test(poemFile.directions) && /up to 22 points/.test(poemFile.directions) && !/founding trouble/.test(poemFile.directions),
     'its directions give the mythic category, the four stanzas and the poetic elements menu with its points');
   const myth = file.quests.find(q => q.quest_key === 'site2_origin_myth'), shield = file.quests.find(q => q.quest_key === 'crew_shield');
   note(myth && myth.tier === 'core' && myth.god === 'poseidon' && myth.unlock_cluster === 'week3' && myth.rubric === 'site' && myth.min_words === 350 && /350 to 400 words/.test(myth.directions) && /do not write about horses/.test(myth.directions) && /6\. The gods feel bad/.test(myth.directions),
     'site 2 is the pattern origin myth: required, 350 words, Poseidon\'s, opened by the three week 3 quizzes, scored on the site rubric');
   note(shield && shield.tier === 'optional' && shield.crew_task === true && shield.points === 15 && !shield.god && !shield.rubric && /shield emblem in color/.test(shield.directions), 'the crew shield is an optional crew task worth 15 points');
+  const { scaledPoints } = require(ENV.REPO + '/routes/island');
+  note(scaledPoints(44, 44, 40) === 40 && scaledPoints(30, 44, 40) === 27 && scaledPoints(35, 44, 40) === 32 && scaledPoints(0, 44, 40) === 0 && scaledPoints(11, 44, 40) === 10 && scaledPoints(34, 40, 40) === 34 && scaledPoints(1, 44, 40) === 1 && scaledPoints(6, 8, 4) === 3 && scaledPoints(5, 8, 4) === 3,
+    'a 44-point rubric on a 40-point quest: 44 pays 40, 30 pays 27, 35 pays 32; halves round up; an unscaled quest pays the sum');
   const parts = rubricParts(JSON.stringify(site));
   note(parts.length === 4 && parts[0].key === 'myth' && rubricParts(null) === null && rubricParts('[]') === null && rubricParts('not json') === null && rubricParts(JSON.stringify([{ label: 'x', max: 0 }])) === null, 'a rubric needs parts, each with a label and a whole-number max');
   note(readScores(parts, [9, 8, 7, 6]).total === 30 && readScores(parts, ['10', '0', '5', '5']).total === 20 && readScores(parts, [0, 0, 0, 0]).total === 0, 'four scores add up (30, 20, 0)');
@@ -89,7 +92,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
 
   console.log('== site 1 opens on two quizzes');
   const xq = await poem(X);
-  note(xq && xq.tier === 'core' && xq.points === 44 && xq.god === 'apollo' && xq.min_lines === 16 && xq.rubric.length === 4 && xq.rubric.map(p => p.max).join() === '8,8,22,6' && !xq.unlocked, 'a student in period 1st sees the Inkblot Poem: required, up to 44 points, four parts to score, locked');
+  note(xq && xq.tier === 'core' && xq.points === 40 && xq.god === 'apollo' && xq.min_lines === 16 && xq.rubric.length === 4 && xq.rubric.map(p => p.max).join() === '8,8,22,6' && !xq.unlocked, 'a student in period 1st sees the Inkblot Poem: required, up to 40 points, four parts to score, locked');
   let q = await poem(A);
   note(!q.unlocked && q.lock_reason === 'Pass these quizzes to unlock this quest: Nine Muses, Apollo and Artemis.', `before the quizzes: "${q.lock_reason}"`);
   note((await call(A, 'POST', '/island/pins', { quest_id: q.quest_id, x_pct: 50, y_pct: 50 })).status === 403, 'and it cannot be started');
@@ -115,34 +118,34 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   note(r.status === 400 && /at least 16 lines \(you have 15\)/.test(r.error), `fifteen lines are not enough: "${r.error}"`);
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { body: lines(16) });
   r = await call(A, 'POST', `/island/pins/${pin.pin_id}/submit`);
-  note(r.status === 200 && r.pin.status === 'submitted' && r.pin.rubric.total === null && r.pin.rubric.max === 44 && r.pin.rubric.parts.every(p => p.score === null), 'sixteen lines, a title and a question: submitted, not yet scored');
+  note(r.status === 200 && r.pin.status === 'submitted' && r.pin.rubric.total === null && r.pin.rubric.max === 44 && r.pin.rubric.points_max === 40 && r.pin.rubric.points === null && r.pin.rubric.parts.every(p => p.score === null), 'sixteen lines, a title and a question: submitted, not yet scored');
 
   console.log('== the teacher scores it');
   const queue = await call(T, 'GET', '/teacher/island/queue?period=Test');
   const inQueue = queue.pins.find(p => p.pin_id === pin.pin_id);
-  note(inQueue && inQueue.quest_points === 44 && inQueue.rubric.parts.length === 4 && inQueue.rubric.parts[2].max === 22 && /Language and Imagery/.test(inQueue.rubric.parts[3].label) && inQueue.side_quest_of === 'apollo' && inQueue.quest_required === true, 'Island Approvals lists it with its four parts, as a required piece that counts for Apollo');
+  note(inQueue && inQueue.quest_points === 40 && inQueue.rubric.parts.length === 4 && inQueue.rubric.parts[2].max === 22 && /Language and Imagery/.test(inQueue.rubric.parts[3].label) && inQueue.side_quest_of === 'apollo' && inQueue.quest_required === true, 'Island Approvals lists it with its four parts, as a required piece that counts for Apollo');
   let d = await call(T, 'GET', '/teacher/dashboard?period=Test');
   const waiting = d.waiting.find(w => w.kind === 'piece' && w.id === pin.pin_id);
-  note(waiting && waiting.points === 44 && waiting.required === true && waiting.rubric.length === 4 && waiting.rubric[0].max === 8, 'the dashboard\'s "Waiting on you" has it too, with the parts to score');
+  note(waiting && waiting.points === 40 && waiting.required === true && waiting.rubric.length === 4 && waiting.rubric[0].max === 8, 'the dashboard\'s "Waiting on you" has it too, with the parts to score');
   const review = (id, b, t) => call(t || T, 'POST', `/teacher/island/pins/${id}/review`, b);
   const before = await balance(A);
   const refused = [await review(pin.pin_id, { action: 'approve' }), await review(pin.pin_id, { action: 'approve', scores: [7, 8, 10] }), await review(pin.pin_id, { action: 'approve', scores: [9, 8, 10, 5] }), await review(pin.pin_id, { action: 'approve', scores: [7, 8, 23, 5] }), await review(pin.pin_id, { action: 'approve', scores: [7, 8, 10, 7] }), await review(pin.pin_id, { action: 'approve', scores: [7, 8, 7.5, 5] })];
   note(refused.every(x => x.status === 400 && x.needs_scores === true) && (await call(T, 'GET', `/island/pins/${pin.pin_id}`)).pin.status === 'submitted' && (await balance(A)) === before, 'approving with no scores, three scores, a score over its part\'s maximum (9 of 8, 23 of 22, 7 of 6) or a fraction is refused: nothing is published or paid');
   note((await review(pin.pin_id, { action: 'approve', scores: [7, 8, 10, 5] }, A)).status === 403, 'a student cannot score a piece');
   r = await review(pin.pin_id, { action: 'approve', scores: [7, 8, 10, 5], note: 'Strong imagery.' });
-  note(r.status === 200 && r.points_awarded === 30 && r.pin.status === 'published' && r.pin.points_awarded === 30 && r.pin.rubric.total === 30 && r.pin.rubric.parts.map(p => p.score).join() === '7,8,10,5' && (await balance(A)) === before + 30,
-    'scores of 7, 8, 10 and 5: published, and the student is paid 30 of 44');
+  note(r.status === 200 && r.points_awarded === 27 && r.pin.status === 'published' && r.pin.points_awarded === 27 && r.pin.rubric.total === 30 && r.pin.rubric.points === 27 && r.pin.rubric.parts.map(p => p.score).join() === '7,8,10,5' && (await balance(A)) === before + 27,
+    'scores of 7, 8, 10 and 5 make 30 of 44: published, and the student is paid 27 of 40');
   led = await call(T, 'GET', '/teacher/points/' + idA);
-  note(led.entries[0].category === 'island_quest' && led.entries[0].amount === 30 && /The Inkblot Poem \(7 \+ 8 \+ 10 \+ 5\)/.test(led.entries[0].reason), `the ledger keeps the four scores: "${led.entries[0].reason}"`);
+  note(led.entries[0].category === 'island_quest' && led.entries[0].amount === 27 && /The Inkblot Poem \(7 \+ 8 \+ 10 \+ 5 = 30 of 44\)/.test(led.entries[0].reason), `the ledger keeps the four scores: "${led.entries[0].reason}"`);
   r = await review(pin.pin_id, { action: 'approve', scores: [10, 10, 10, 10] });
-  note(r.already === true && (await balance(A)) === before + 30 && (await call(A, 'GET', `/island/pins/${pin.pin_id}`)).pin.rubric.total === 30, 'approving again with higher scores changes nothing');
+  note(r.already === true && (await balance(A)) === before + 27 && (await call(A, 'GET', `/island/pins/${pin.pin_id}`)).pin.rubric.total === 30, 'approving again with higher scores changes nothing');
   const own = (await call(A, 'GET', `/island/pins/${pin.pin_id}`)).pin, mate = (await call(Bt, 'GET', `/island/pins/${pin.pin_id}`)).pin;
   note(own.rubric.total === 30 && own.teacher_note === 'Strong imagery.' && mate && mate.title === 'The Thing in the Ink' && mate.rubric === undefined && mate.points_awarded === undefined, 'the author sees the scores; a crewmate reads the poem and sees no scores');
   const won = await godsOf(A);
   note(won.includes('apollo') && !won.includes('artemis'), 'with the quiz and the approved poem, A has won Apollo (and not Artemis)');
   d = await call(T, 'GET', '/teacher/dashboard?period=Test');
   const row = d.students.find(s => s.student_id === idA);
-  note(row.points === 30 + 10 + 10 + 30 && row.pieces.published === 1 && !d.waiting.some(w => w.kind === 'piece'), 'the tracker shows 80 points: 30 for the map and founding trouble, two quizzes, and 30 for the poem');
+  note(row.points === 30 + 10 + 10 + 27 && row.pieces.published === 1 && !d.waiting.some(w => w.kind === 'piece'), 'the tracker shows 77 points: 30 for the map and founding trouble, two quizzes, and 27 for the poem');
 
   console.log('== a poem scored at zero; a flat-points quest');
   await pass(Bt, 'nine_muses'); await pass(Bt, 'apollo_and_artemis');
