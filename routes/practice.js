@@ -108,6 +108,17 @@ module.exports = function registerPracticeRoutes(app, deps) {
     res.json({ ok: false, message: e.puzzle.miss });
   });
 
+  // ── The step template trial (content/step_templates.json): the fill-in form for one step of a student's island.
+  //    The page (public/step_builder.html) keeps the draft in the browser; this only hands over the template.
+  let templates = null;
+  try { templates = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'step_templates.json'), 'utf8')); }
+  catch (e) { console.error('❌ step_templates.json could not be read:', e.message); }
+  app.get('/api/practice/template', authenticateToken, (req, res) => {
+    if (!templates) return res.status(503).json({ error: 'The step template could not be loaded.' });
+    if (!(req.user && req.user.type === 'teacher') && templates.open_to !== 'everyone') return res.status(403).json({ error: 'The step builder is not open yet.' });
+    res.json({ open_to: templates.open_to, hint: templates.hint, template: templates.week1 });
+  });
+
   return { data, solved, puzzleOut };
 };
 module.exports.solved = solved;

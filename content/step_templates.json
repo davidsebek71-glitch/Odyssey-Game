@@ -1,0 +1,40 @@
+{
+  "_readme": [
+    "Step templates: the fill-in forms a student uses to build one step of their island. This file holds the week 1 template, for trying out (David, December 20, 2026).",
+    "A step is one place on the island: a story part, a lock that only a careful reader can open, and something the player carries forward to the island's final puzzle.",
+    "Week 1's lock is the simplest kind: the answer is a word (up to answer.max_words words) taken from the student's own story part.",
+    "hint: a player may buy the author's hint. cost is what it costs; purse is what a player starts with in this trial; unit is what the cost is called. In the real game the cost would come out of the player's own points.",
+    "open_to: 'teacher' = only the teacher can open the trial page (Toolbox on the teacher dashboard). 'everyone' = students can open /step_builder.html too.",
+    "Served by routes/practice.js. The checks are the pure functions in public/js/step_rules.js. Nothing is stored on the server: the trial page keeps the draft in the browser."
+  ],
+  "open_to": "teacher",
+  "hint": { "cost": 2, "purse": 10, "unit": "coins" },
+  "week1": {
+    "key": "week1_lock",
+    "title": "Week 1: a place with a lock",
+    "goal": "You are building an island that tells a story. Classmates will play it and try to get through. This week you build the first place they visit.",
+    "myths": ["Zeus", "Hera", "Athena", "Prometheus"],
+    "place_name": { "min_chars": 2, "max_chars": 40 },
+    "borrowed": { "min_words": 4, "max_words": 30 },
+    "story": { "min_words": 60, "max_words": 250 },
+    "question": { "min_chars": 10, "max_chars": 200 },
+    "answer": { "max_words": 3 },
+    "hint_text": { "min_words": 4, "max_words": 30 },
+    "carry_name": { "min_chars": 2, "max_chars": 40 },
+    "carry_line": { "min_words": 3, "max_words": 25 },
+    "plan": { "min_words": 4, "max_words": 40 },
+    "hint_starters": ["Look again at the sentence that begins", "Count the letters:", "It is something the story says about", "Read the part where"],
+    "example": {
+      "place_name": "The Ash Shelf",
+      "myth": "Prometheus",
+      "borrowed": "Someone carries fire down to people who need it, and pays a price for it.",
+      "story": "You climb to a shelf of black rock above the village. A shepherd's hut stands here with its door open and its hearth cold. On the table lies a hollow fennel stalk, burned at one end. Words are scratched into the tabletop: I carried the ember down in this, the way the old thief did. I knew the mountain would want something back. It took my flock, one sheep each night, until none were left. The ember is in the village now. I do not regret it.",
+      "question": "What did the mountain take from the shepherd in return for the ember?",
+      "answer": "flock",
+      "hint_text": "Look again at the sentence that begins \"It took.\"",
+      "carry_name": "The Fennel Stalk",
+      "carry_line": "A hollow stalk, burned at one end, that can hide an ember.",
+      "plan": "At the end of my island the player will need it to carry fire to the last place."
+    }
+  }
+}
