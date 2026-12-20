@@ -754,7 +754,14 @@ function renderVoyages(d) {
   main.replaceChildren(phase, tokens, students);
 }
 
-loadPeriods().then(refresh);
+// A link can name the tab and the period to open on: island_review.html?tab=quizzes&period=1st
+loadPeriods().then(() => {
+  const want = new URLSearchParams(location.search), sel = document.getElementById('period');
+  const p = want.get('period'), t = want.get('tab');
+  if (p && [...sel.options].some(o => o.value === p)) sel.value = p;
+  if (t && document.getElementById('tab-' + t)) return setTab(t);
+  refresh();
+});
 </script>
 </body>
 </html>

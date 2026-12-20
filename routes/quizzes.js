@@ -383,6 +383,29 @@ module.exports = function registerQuizRoutes(app, deps) {
     return n;
   }
 
-  return { clusterStatus, quizStatus, quizState, resetPeriod, content };
+  // For the teacher dashboard: every quiz these students cannot take right now because
+  // of failed attempts. state is 'locked' (waits on the teacher or the next school day)
+  // or 'cooldown' (rereading). Only students with a failed attempt are looked at.
+  //   students: [{ student_id, class_period }]
+  function locks(students) {
+    const out = [], now = new Date(), cool = {}, open = {};
+    const tried = new Set(query(`SELECT DISTINCT student_id FROM quiz_attempts WHERE status = 'finished' AND passed = 0`).map(r => r.student_id));
+    (students || []).filter(s => tried.has(s.student_id)).forEach(s => {
+      const p = s.class_period;
+      if (!(p in cool)) { cool[p] = cooldownMinutes(p); open[p] = openKeys(p); }
+      const rec = record(s.student_id);
+      content.quizzes.forEach(q => {
+        const done = rec.finished[q.key];
+        if (!done || !done.length) return;
+        const st = standing(q, rec, open[p].has(q.key), cool[p], now);
+        if (st.state === 'locked' || st.state === 'cooldown') {
+          out.push({ student_id: s.student_id, quiz_key: q.key, title: q.title, state: st.state, retry_at: st.retry_at, since: done[done.length - 1].finished_at, attempts: st.attempts });
+        }
+      });
+    });
+    return out;
+  }
+
+  return { clusterStatus, quizStatus, quizState, resetPeriod, content, locks };
 };
 module.exports.loadQuizContent = loadQuizContent;

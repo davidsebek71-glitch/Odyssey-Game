@@ -503,6 +503,8 @@ const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, quer
 const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
 // Gods (launch set P6) — thirteen gods, personally won, shown lit or dim. See routes/gods.js.
 const godRoutes = require('./routes/gods')(app, { authenticateToken, query, run, quizzes: quizRoutes });
+// Teacher dashboard home: what is waiting on the teacher, and the class tracker (read only)
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
 const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes });

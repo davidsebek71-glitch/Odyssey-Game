@@ -105,6 +105,27 @@ module.exports = function registerPointRoutes(app, deps) {
     } catch (e) { console.error('teacher points one:', e); res.status(500).json({ error: 'Could not load that ledger.' }); }
   });
 
+  // ── TEACHER: adjust one student's points by hand (dashboard Toolbox) ───────
+  // amount is a whole number, positive to add or negative to remove; a reason is
+  // required and is kept in the ledger. Removing never takes a balance below zero:
+  // the answer says how much was actually removed. Points are the grade for now
+  // (David, December 19, 2026), so this is also how a grade is corrected.
+  app.post('/api/teacher/points/adjust', authenticateToken, (req, res) => {
+    if (!isTeacher(req)) return res.status(403).json({ error: 'Teacher access required' });
+    try {
+      const b = req.body || {};
+      const id = parseInt(b.student_id), amount = Number(b.amount), reason = String(b.reason || '').trim();
+      const s = query('SELECT student_id, name, class_period FROM students WHERE student_id = ?', [id])[0];
+      if (!s) return res.status(404).json({ error: 'Student not found' });
+      if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 500) return res.status(400).json({ error: 'Enter a whole number of points, up to 500, to add or remove.' });
+      if (reason.length < 3) return res.status(400).json({ error: 'Add a short reason. It is kept with the adjustment.' });
+      const r = amount > 0
+        ? award(id, amount, 'teacher_adjust', reason, { teacherId: req.user.id || null })
+        : takeBack(id, -amount, 'teacher_adjust', reason, { teacherId: req.user.id || null });
+      res.json({ student: s, asked: amount, changed: amount > 0 ? r.amount : -r.amount, balance: r.balance });
+    } catch (e) { console.error('teacher points adjust:', e); res.status(500).json({ error: 'Could not adjust the points.' }); }
+  });
+
   // Test Period reset (called from routes/island.js)
   function resetPeriod(period) {
     const n = query('SELECT COUNT(*) AS n FROM student_point_ledger WHERE student_id IN (SELECT student_id FROM students WHERE class_period = ?)', [period])[0].n;
