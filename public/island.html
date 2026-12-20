@@ -691,7 +691,7 @@ function renderPanel() {
       kids.push(el('div', { class: `quest${q.unlocked ? '' : ' locked'}` },
         el('div', { class: 'row' }, el('span', { text: ICONS[q.pin_type] || '📍' }),
           el('span', { class: 'title' }, q.title), el('span', { class: `chip ${status}`, text: chipText })),
-        el('div', { class: 'meta', text: [q.points ? `${q.rubric ? 'up to ' : ''}${q.points} points` : null,
+        el('div', { class: 'meta', text: [q.points ? `${q.rubric ? 'up to ' : ''}${q.points} points${q.crew_task ? ' for each crew member' : ''}` : null,
           q.min_words ? `${q.min_words}+ words` : null, q.min_lines ? `${q.min_lines}+ lines` : null].filter(Boolean).join(' · ') }),
         !q.unlocked ? el('div', { class: 'meta', text: q.lock_reason }) :
           el('button', { class: 'btn small' + (q.pin_id ? '' : ' primary'), onclick: () => startQuest(q) }, btnText)));

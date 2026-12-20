@@ -30,7 +30,7 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   await a.waitForURL('**/island.html'); await a.waitForSelector('.quest');
   check(true, 'dashboard "Island Quests" button opens the island page');
   const chips = await a.$$eval('.quest .chip', cs => cs.map(c => c.textContent));
-  check(chips[0] === 'Locked' && chips[1] === 'Ready to start' && chips.filter(c => c === 'Locked').length === 14, `quest list (the Inkblot Poem comes first and is locked): ${chips.join(' | ')}`);
+  check(chips[0] === 'Locked' && chips[1] === 'Locked' && chips[2] === 'Ready to start' && chips.filter(c => c === 'Locked').length === 15, `quest list (the two required sites come first and are locked): ${chips.join(' | ')}`);
   await a.screenshot({ path: `${SC}/1-quest-list.png` });
 
   await a.getByRole('button', { name: 'Start' }).first().click();

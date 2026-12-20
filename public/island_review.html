@@ -289,7 +289,7 @@ function renderSubmission(p) {
     'aria-label': `${part.label}, 0 to ${part.max}`, style: 'width:64px', oninput: () => {
       scoreSum.textContent = `${scoreBoxes.reduce((n, b) => n + (parseInt(b.value) || 0), 0)} of ${p.rubric.max}`; } })) : null;
   const rubricBox = !p.rubric ? null : toScore ? el('div', { class: 'q rubric' },
-    el('strong', { text: 'Score this piece' }), el('span', { class: 'muted', text: ' · each part 0 to 10; the total is the points the student earns' }),
+    el('strong', { text: 'Score this piece' }), el('span', { class: 'muted', text: ' · the total is the points the student earns' }),
     el('div', { style: 'margin-top:6px;display:grid;gap:6px' }, toScore.map((part, i) =>
       el('label', { style: 'display:flex;gap:10px;align-items:center' }, scoreBoxes[i], el('span', { text: `${part.label} (0 to ${part.max})` })))),
     el('div', { style: 'margin-top:6px' }, 'Total: ', scoreSum, ' points'))
@@ -300,7 +300,7 @@ function renderSubmission(p) {
     let scores;
     if (action === 'approve' && scoreBoxes) {
       const blank = scoreBoxes.find(b => b.value.trim() === '');
-      if (blank) { msg.textContent = 'Give all four scores before approving.'; msg.style.color = 'var(--amber)'; blank.focus(); return; }
+      if (blank) { msg.textContent = `Give all ${scoreBoxes.length} scores before approving.`; msg.style.color = 'var(--amber)'; blank.focus(); return; }
       scores = scoreBoxes.map(b => Number(b.value));
     }
     card.querySelectorAll('button').forEach(b => b.disabled = true);
@@ -311,14 +311,14 @@ function renderSubmission(p) {
       const r = await api('POST', `/teacher/island/pins/${p.pin_id}/review`, body);
       card.replaceChildren(el('div', { class: 'sub-head' }, el('span', { class: 'who', text: p.student_name }), el('span', { text: p.title }),
         el('span', { style: `color:${action === 'approve' ? 'var(--green)' : 'var(--red)'}`,
-          text: action === 'approve' ? `✓ Published${r.points_awarded ? ` · +${r.points_awarded} points to ${p.student_name}` : ''}` : '↩ Returned to the student' })));
+          text: action === 'approve' ? `✓ Published${r.crew_paid ? ` · +${p.quest_points} points to each of ${r.crew_paid} crew member${r.crew_paid === 1 ? '' : 's'}` : r.points_awarded ? ` · +${r.points_awarded} points to ${p.student_name}` : ''}` : '↩ Returned to the student' })));
     } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--red)'; card.querySelectorAll('button').forEach(b => b.disabled = false); }
   }
   card.append(...[
     el('div', { class: 'sub-head' },
       el('span', { text: ICONS[p.pin_type] || '📍' }), el('span', { class: 'who', text: p.student_name }),
       el('span', { class: 'muted', text: `${p.alliance_name || 'No alliance'} · Period ${p.class_period}` }),
-      el('span', { class: 'muted', text: p.quest_title ? `Quest: ${p.quest_title}${p.quest_points ? ` (${p.rubric ? 'up to ' : ''}${p.quest_points} pts)` : ''}` : `Named ${p.pin_type}` })),
+      el('span', { class: 'muted', text: p.quest_title ? `Quest: ${p.quest_title}${p.quest_points ? ` (${p.rubric ? 'up to ' : ''}${p.quest_points} pts${p.crew_task ? ' for each crew member' : ''})` : ''}` : `Named ${p.pin_type}` })),
     el('h2', { style: 'font-family:Cinzel,serif;color:var(--gold);font-size:1.1rem;margin:10px 0 0', text: p.title || 'Untitled' }),
     el('div', { class: 'grid' },
       el('div', {},

@@ -17,18 +17,62 @@
     "rubric: the name of a list under \"rubrics\". On approval the teacher gives each part a whole-number score from 0 to its max, and the sum is what the student is paid. The quest's points are then the total of the parts (40 for \"site\"). To reword a part or change what it is worth, edit it under \"rubrics\" and redeploy; pieces already scored keep their scores.",
     "milestones.map_and_trouble.points: paid once to a student when the map is uploaded and the founding trouble is approved (routes/trouble.js). Set it to 0 to pay nothing.",
     "site1_apollo_poem is the first required site (week 2). Its directions are the Apollo inkblot poem from SIDE_QUEST_CATALOG. The quests whose quest_key begins with sample_ are no longer shown to anyone, Test Period included: the server leaves them switched off unless it is started with SHOW_SAMPLE_QUESTS=1, which only the automated tests do (tests/run.sh).",
-    "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz."
+    "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz.",
+    "crew_task: true = a task a crew makes once. A student needs a crew to start it; one member places it on their island; when the teacher approves it every member of that crew is paid the quest's points, each once (the crew shield).",
+    "The poem rubric is David's \"Apollo and the Nine Muses Student Rubric\" (Grace Drive, January 2026): four parts worth 8, 8, 22 and 6. Its third part is the poetic elements menu in his \"Apollo and the Nine Muses\" document, which the directions list."
   ],
   "milestones": {
-    "map_and_trouble": { "points": 30 }
+    "map_and_trouble": {
+      "points": 30
+    }
   },
   "rubrics": {
     "site": {
       "parts": [
-        { "key": "myth", "label": "It uses the source myth accurately", "max": 10 },
-        { "key": "form", "label": "The writing meets the form's requirements", "max": 10 },
-        { "key": "challenge", "label": "The question can only be answered by a careful reader", "max": 10 },
-        { "key": "trouble", "label": "It touches the island's founding trouble", "max": 10 }
+        {
+          "key": "myth",
+          "label": "It uses the source myth accurately",
+          "max": 10
+        },
+        {
+          "key": "form",
+          "label": "The writing meets the form's requirements",
+          "max": 10
+        },
+        {
+          "key": "challenge",
+          "label": "The question can only be answered by a careful reader",
+          "max": 10
+        },
+        {
+          "key": "trouble",
+          "label": "It touches the island's founding trouble",
+          "max": 10
+        }
+      ]
+    },
+    "poem": {
+      "parts": [
+        {
+          "key": "idea",
+          "label": "Brainstorming and Idea: one mythic category, inspired by details from the painting, explains what it could be in a myth",
+          "max": 8
+        },
+        {
+          "key": "structure",
+          "label": "Mini-Epic Structure: four stanzas, each with one clear idea and its own purpose",
+          "max": 8
+        },
+        {
+          "key": "elements",
+          "label": "Poetic Elements, from the menu, used on purpose",
+          "max": 22
+        },
+        {
+          "key": "language",
+          "label": "Language and Imagery: strong images, specific word choice, sounds mythic or epic",
+          "max": 6
+        }
       ]
     }
   },
@@ -39,15 +83,48 @@
       "age": "Archaic",
       "tier": "core",
       "god": "apollo",
-      "unlock_quiz": ["nine_muses", "apollo_and_artemis"],
-      "rubric": "site",
-      "directions": "Make an inkblot painting. Look at it until you see something in it, then write a poem about what you see.\n\nYour poem has four stanzas of four lines each:\n1. Invocation / Introduction\n2. Imagery and Description\n3. Action / Conflict\n4. Meaning / Theme\n\nUse the devices marked in the exemplar, \"The Thing That Woke Beneath the Ink\": simile, metaphor, personification, onomatopoeia, hyperbole and alliteration.\n\nWhat you see in the ink lives on your island. Connect it to your founding trouble.\n\nPhotograph your inkblot, place it on your island, type your poem, and add one question a visitor can answer from it.",
+      "unlock_quiz": [
+        "nine_muses",
+        "apollo_and_artemis"
+      ],
+      "rubric": "poem",
+      "directions": "Create a poem that is inspired by your inkblot. Peer into the colors and spaces of your picture and let the Muses inspire you.\n\nChoose one mythic category for what you see: a god, a monster, a setting, a force, an emotion or an object. Your poem explains what your painting could be in a myth.\n\nWrite four stanzas of four lines. Each stanza has one clear idea:\nStanza 1: Invocation / Introduction\nStanza 2: Description and Power\nStanza 3: Action or Conflict\nStanza 4: Meaning or Lesson\n\nPoetic elements menu (up to 22 points). Use them on purpose, not at random:\nStanza: 1 point each (four at most)\nRhyme: 2 points (your poem does not have to rhyme)\nSimile: 2 points\nMetaphor: 3 points\nPersonification: 2 points\nOnomatopoeia: 2 points\nHyperbole: 2 points\nAlliteration: 2 points\n\nPhotograph your inkblot, place it on your island, type your poem, and add one question a visitor can answer from it.",
       "images": [],
       "min_words": 0,
       "min_lines": 16,
-      "points": 40,
+      "points": 44,
       "pin_type": "poem",
       "sort_order": 5
+    },
+    {
+      "quest_key": "site2_origin_myth",
+      "title": "A New Origin Myth",
+      "age": "Archaic",
+      "tier": "core",
+      "god": "poseidon",
+      "unlock_cluster": "week3",
+      "rubric": "site",
+      "directions": "Write an origin myth for a new creature on your island. Use the myth of Poseidon and the horse as your template, but do not write about horses.\n\nFollow the six-step pattern:\n1. Introduce your character doing something.\n2. Share the setting using sensory details.\n3. Your character interacts with one of the gods.\n4. There is a misunderstanding, or your character does something wrong (bragging was a common crime).\n5. One of the gods overreacts and punishes them.\n6. The gods feel bad, and your character becomes a creature or landmark on your island.\n\nYour creature should be useful to early Greek civilization. Conclude with how it helped the Greeks.\n\nConnect your myth to your island's founding trouble.\n\nWrite 350 to 400 words. Place it on your island where the creature or landmark can be found, and add one question a visitor can answer from it.",
+      "images": [],
+      "min_words": 350,
+      "min_lines": 0,
+      "points": 40,
+      "pin_type": "creature",
+      "sort_order": 6
+    },
+    {
+      "quest_key": "crew_shield",
+      "title": "The Crew Shield",
+      "age": "Archaic",
+      "tier": "optional",
+      "crew_task": true,
+      "directions": "The Greeks of the myths marked their shields. With your crew, design a shield emblem in color with the symbol of a god or goddess your crew likes.\n\nOne member of the crew photographs the finished shield, places it on their island, says in a sentence or two which god or goddess you chose and why, and adds one question a visitor can answer from it.\n\nA crew makes one shield. Every member of the crew earns the points when it is approved.",
+      "images": [],
+      "min_words": 0,
+      "min_lines": 0,
+      "points": 15,
+      "pin_type": "landmark",
+      "sort_order": 95
     },
     {
       "quest_key": "sample_pandora_shrine",

@@ -1158,6 +1158,8 @@ function ensureLaunchSetTables() {
     // A quest can be scored in parts ("rubric" in content/island_quests.json); the parts are kept here as JSON.
     // A piece keeps the scores the teacher gave it, in the same order as the parts.
     if (questCols.length && !questCols.includes('rubric')) db.run('ALTER TABLE island_quests ADD COLUMN rubric TEXT');
+    // A crew task ("crew_task": true): one member makes it, and every member of that crew is paid when it is approved
+    if (questCols.length && !questCols.includes('crew_task')) db.run('ALTER TABLE island_quests ADD COLUMN crew_task INTEGER DEFAULT 0');
     const p8PinCols = (db.exec("PRAGMA table_info(island_pins)")[0] || { values: [] }).values.map(c => c[1]);
     if (p8PinCols.length && !p8PinCols.includes('rubric_scores')) db.run('ALTER TABLE island_pins ADD COLUMN rubric_scores TEXT');
     db.run(`

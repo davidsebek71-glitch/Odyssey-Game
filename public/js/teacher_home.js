@@ -132,7 +132,7 @@
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
       var key = w.kind + ':' + w.id + ':' + w.student_id, kids = [];
-      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
+      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
         if (w.text) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));

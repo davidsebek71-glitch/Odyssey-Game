@@ -116,12 +116,12 @@ module.exports = function registerIslandRoutes(app, deps) {
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, rubric=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, rubric=?, crew_task=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, rubric, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, rubric, crew_task, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, q.quest_key]);
       }
       n++;
     }
@@ -145,6 +145,17 @@ module.exports = function registerIslandRoutes(app, deps) {
   // cluster passed), on one quiz (unlock_quiz), on a myth portal's quiz (the
   // older nature-myth quizzes), or any mix of them.
   function questLockReason(quest, studentId) {
+    // A crew task (the crew shield): the student needs a crew, and a crew makes it once.
+    // The one who started it carries on; crewmates are told who has it.
+    if (quest.crew_task) {
+      const me = getStudent(studentId);
+      if (!me || !me.alliance_id) return 'Join a crew to start this quest. It is made together with your crew.';
+      const other = query(`SELECT s.name, p.status FROM island_pins p JOIN students s ON s.student_id = p.owner_student_id
+        WHERE p.quest_id = ? AND s.alliance_id = ? AND p.owner_student_id != ? ORDER BY p.pin_id LIMIT 1`, [quest.quest_id, me.alliance_id, studentId])[0];
+      if (other && !query('SELECT 1 FROM island_pins WHERE quest_id = ? AND owner_student_id = ?', [quest.quest_id, studentId]).length) {
+        return other.status === 'published' ? `Your crew's piece is done. It is on ${other.name}'s island.` : `${other.name} is placing this one for your crew. A crew makes it once.`;
+      }
+    }
     if (quest.unlock_cluster) {
       const c = quizzes ? quizzes.clusterStatus(studentId, quest.unlock_cluster) : { known: false, passed: false, remaining: [] };
       if (!c.passed) {
@@ -348,7 +359,7 @@ module.exports = function registerIslandRoutes(app, deps) {
           images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
           points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null, unlock_quiz: q.unlock_quiz || null, god: q.god || null,
           links: JSON.parse(q.links || '[]'),
-          rubric: rubricParts(q.rubric),
+          rubric: rubricParts(q.rubric), crew_task: !!q.crew_task,
           unlocked, lock_reason: lockReason,
           pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
         };
@@ -691,6 +702,7 @@ module.exports = function registerIslandRoutes(app, deps) {
           quest_points: r.quest_id ? (getQuest(r.quest_id) || {}).points || 0 : 0,
           side_quest_of: r.quest_id ? (getQuest(r.quest_id) || {}).god || null : null,
           quest_required: r.quest_id ? (getQuest(r.quest_id) || {}).tier === 'core' : false,
+          crew_task: r.quest_id ? !!(getQuest(r.quest_id) || {}).crew_task : false,
           gods: gods && r.quest_id ? gods.pinGods(r.pin_id) : [],
           submit_problem: submitProblem(r)
         })),
@@ -733,6 +745,20 @@ module.exports = function registerIslandRoutes(app, deps) {
         }
         // Points go to the student who made the piece, once (routes/points.js)
         const worth = scored ? scored.total : parts ? 0 : quest ? quest.points : 0;
+        // A crew task pays every member of the maker's crew, each once (the ledger category is the record,
+        // so a student who changes crews is never paid for the same task twice).
+        let crewPaid = null;
+        if (quest && quest.crew_task && worth > 0 && !pin.points_awarded && owner) {
+          const cat = `crew_task:${quest.quest_key}`;
+          const members = owner.alliance_id ? query('SELECT student_id FROM students WHERE alliance_id = ? AND (is_ghost = 0 OR is_ghost IS NULL)', [owner.alliance_id]).map(m => m.student_id) : [owner.student_id];
+          if (!members.includes(owner.student_id)) members.push(owner.student_id);
+          crewPaid = 0;
+          members.forEach(id => {
+            if (query('SELECT 1 FROM student_point_ledger WHERE student_id = ? AND category = ? LIMIT 1', [id, cat]).length) return;
+            const got = points.award(id, worth, cat, `Crew task approved: ${quest.title}`, { teacherId: req.user.id }).amount;
+            crewPaid++; if (id === owner.student_id) award = got;
+          });
+        } else
         if (worth > 0 && !pin.points_awarded && owner) {
           award = points.award(owner.student_id, worth, 'island_quest',
             scored ? `Island quest approved: ${quest.title} (${scored.scores.join(' + ')})` : `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
@@ -750,7 +776,7 @@ module.exports = function registerIslandRoutes(app, deps) {
              WHERE pin_id=?`, [note || null, award, tokens, pin.pin_id]);
         // Launch set P6: the gods the teacher ticked as written into this piece (one of the ways to win a god)
         const ticked = gods && quest && Array.isArray((req.body || {}).gods) ? gods.setPinGods(pin.pin_id, req.body.gods) : undefined;
-        return res.json({ pin: pinOut(getPin(pin.pin_id), true), points_awarded: award, tokens_awarded: tokens, gods: ticked });
+        return res.json({ pin: pinOut(getPin(pin.pin_id), true), points_awarded: award, tokens_awarded: tokens, gods: ticked, crew_paid: crewPaid === null ? undefined : crewPaid });
       }
       if (action === 'return') {
         if (!note) return res.status(400).json({ error: 'Add a note telling the student what to change.' });

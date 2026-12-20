@@ -80,8 +80,8 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   note(/Pass the Apollo and Artemis quiz/.test(god(d0, 'artemis').ways[0].text), 'Artemis points at the Apollo and Artemis quiz');
   note(god(d0, 'ares').ways.length === 2 && god(d0, 'ares').ways[0].text === 'Pass the Ares quiz.' && /Finish the side quest "Ares: The Children of Aphrodite and Ares"\./.test(god(d0, 'ares').ways[1].text) && d0.gods.every(g => g.ways[0].way === 'quiz' && g.ways[0].required && g.ways.slice(1).every(w => !w.required)), `Ares names his quiz and his side quest, and every god's quiz is marked required: "${god(d0, 'ares').ways.map(w => w.text).join(' | ')}"`);
   const dx = await call(X, 'GET', '/gods/display');
-  note(/"Hades: A Map of the Underworld"/.test(god(dx, 'hades').ways[1].text) && !/SAMPLE/.test(JSON.stringify(dx)) && ['artemis', 'poseidon'].every(k => /^Write \w+ into a piece your teacher approves\.$/.test(god(dx, k).ways[2].text)) && god(dx, 'apollo').ways[2].text === 'Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.',
-    'a student in period 1st sees the real side quests; Artemis and Poseidon have none yet, so theirs says to write the god into a piece; Apollo\'s names the required Inkblot Poem, not a side quest');
+  note(/"Hades: A Map of the Underworld"/.test(god(dx, 'hades').ways[1].text) && !/SAMPLE/.test(JSON.stringify(dx)) && /^Write Artemis into a piece your teacher approves\.$/.test(god(dx, 'artemis').ways[2].text) && god(dx, 'apollo').ways[2].text === 'Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.' && god(dx, 'poseidon').ways[2].text === 'Finish "A New Origin Myth", or write Poseidon into a piece your teacher approves.',
+    'a student in period 1st sees the real side quests; Artemis has none, so hers says to write the god into a piece; Apollo\'s and Poseidon\'s name their required pieces, not a side quest');
 
   console.log('== the side quests: David\'s bonus assignments');
   const q0 = (await call(A, 'GET', '/island/me')).quests.filter(q => q.god && q.tier === 'optional');
