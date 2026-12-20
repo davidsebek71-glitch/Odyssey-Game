@@ -144,6 +144,24 @@ const key = {}; loadQuizContent(ENV.REPO + '/content/quizzes.json').quizzes.forE
     const s = await call(A, 'POST', `/quizzes/${q}/start`); const ans = {}; s.attempt.questions.forEach(x => { ans[x.id] = key[x.id].correct_idx; });
     await call(A, 'POST', `/quizzes/attempts/${s.attempt.attempt_id}/submit`, { answers: ans });
   }
+  // ── The teacher's Quizzes tab picks the new scores up without a reload
+  await cell(t, 'zeus').locator('.quiz-grade').click(); await t.waitForSelector('#quiz-detail .q');
+  await t.waitForTimeout(800);   // let the smooth scroll to the attempts finish
+  await t.evaluate(() => { document.getElementById('quiz-grades').dataset.mark = 'old'; window.scrollTo(0, 200); });
+  const heraBefore = await cell(t, 'hera').textContent(), yBefore = await t.evaluate(() => window.scrollY);
+  const redrew = await t.evaluate(() => window.quietCheck());
+  check(!/pts/.test(heraBefore) && redrew === true && /10 pts · 100%/.test(await cell(t, 'hera').textContent()) && /10 pts/.test(await cell(t, 'athena').textContent()) && (await t.locator('.quiz-student[data-student="Student A"] .quiz-total').textContent()) === '27',
+    "the teacher's Quizzes tab shows A's Hera and Athena scores without a reload");
+  check((await t.locator('#quiz-detail .q').count()) === 3 && (await t.evaluate(() => window.scrollY)) === yBefore && !/Loading/.test(await t.textContent('#main')), `the open list of attempts and the scroll position are kept when it updates (${await t.locator('#quiz-detail .q').count()} attempts, scroll ${yBefore} → ${await t.evaluate(() => window.scrollY)})`);
+  await t.evaluate(() => { document.getElementById('quiz-grades').dataset.mark = 'new'; });
+  check((await t.evaluate(() => window.quietCheck())) === false && (await t.evaluate(() => document.getElementById('quiz-grades').dataset.mark)) === 'new', 'when nothing has changed the tab is not redrawn');
+  await t.focus('#quiz-cooldown');
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', quiz_key: 'nine_muses', open: true });
+  check((await t.evaluate(() => window.quietCheck())) === false && (await t.locator('.quiz-toggle[data-quiz="nine_muses"] .quiz-state').textContent()) === 'Closed', 'it does not redraw while the teacher is typing in a box');
+  await t.evaluate(() => document.activeElement.blur());
+  check((await t.evaluate(() => window.quietCheck())) === true && (await t.locator('.quiz-toggle[data-quiz="nine_muses"] .quiz-state').textContent()) === 'Open', 'and catches up once the teacher has left the box');
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', quiz_key: 'nine_muses', open: false });
+
   await a.reload(); await a.waitForSelector('.quiz-row');
   await row(a, 'prometheus').getByRole('button', { name: 'Start' }).click();
   await a.waitForSelector('fieldset.question');

@@ -122,6 +122,10 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
 
   // ── Back on the Gods tab: mark a frame for everyone, open a student's pieces, turn the setting on
   await t.click('#tab-gods'); await t.waitForSelector('#gods-table .gods-student');
+  // the tab keeps itself up to date: a frame marked elsewhere shows without a reload
+  await call(T, 'POST', '/teacher/gods/frames', { frame_key: 'hermes', done: true, student_id: idA });
+  check((await cellT('hermes').textContent()) === '·' && (await t.evaluate(() => window.quietCheck())) === true && (await cellT('hermes').textContent()) === '1/2' && (await t.evaluate(() => window.quietCheck())) === false,
+    'the Gods tab picks up a change without a reload, and does not redraw when nothing changed');
   check((await cellT('athena').textContent()) === '1/2' && (await cellT('zeus').textContent()) === '★' && /quiz \(required\) ✓/.test(await cellT('zeus').getAttribute('title')) && /side quest or a piece ✓/.test(await cellT('zeus').getAttribute('title')), "after the approval A's Athena is at 1/2, and Zeus shows the quiz (required) and the side quest done");
   await t.selectOption('#gods-frame', 'athena');
   await t.waitForFunction(() => /^0 of/.test(document.getElementById('gods-frame-count').textContent));
@@ -131,6 +135,8 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
     '"Tick everyone" marks the Athena frame for the period: A (frame + piece, no quiz) shows "quiz?" and has not won Athena; B is at 1/2');
   await t.locator('.gods-student[data-student="Student A"] button').click(); await t.waitForSelector('#gods-pieces .piece');
   check(/Three Zeus Stories/.test(await t.textContent('#gods-pieces')) && await t.locator('#gods-pieces .piece input[value="athena"]').isChecked() && !(await t.locator('#gods-pieces .piece input[value="zeus"]').isChecked()), "clicking A's name lists the approved piece with Athena ticked");
+  await call(T, 'POST', '/teacher/gods/frames', { frame_key: 'hermes', done: false, student_id: idA });
+  check((await t.evaluate(() => window.quietCheck())) === false && (await cellT('hermes').textContent()) === '1/2', "while a student's pieces are open the Gods tab waits, so unsaved ticks are not lost");
   await t.click('#gods-setting-btn');
   await t.waitForFunction(() => /ON$/.test((document.getElementById('gods-setting') || {}).textContent || ''));
   check((await call(T, 'GET', '/teacher/gods?period=Test')).frame_counts_for_week === true && (await cellT('hera').textContent()) === '1/2', 'the setting turns on: the week 1 frames now count toward Hera too (1/2)');
