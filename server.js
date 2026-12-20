@@ -513,6 +513,8 @@ const relicRoutes = require('./routes/relics')(app, { authenticateToken, query, 
 // Registered here, after requireDbReady, so requests wait for the database.
 const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
 relicRoutes.attach(islandRoutes);
+// The practice island — one finished island to play, the model of what students build. See routes/practice.js.
+require('./routes/practice')(app, { authenticateToken });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
 require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.

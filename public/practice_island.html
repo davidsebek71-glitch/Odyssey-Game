@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Practice Island — Odyssey to Olympus</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* A quiet, deserted place: deep sea greens, old bronze, lamp light. */
+  :root { --ink: #e9e4d4; --muted: rgba(233,228,212,0.66); --bronze: #c9a25a; --bronze-dim: rgba(201,162,90,0.38); --sea: #0b1f24; --sea2: #06141a;
+          --panel: #101d20; --line: rgba(201,162,90,0.22); --lamp: #f3d38a; --bad: #d98a7a; --good: #9ad3a6; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; color: var(--ink); background: var(--sea2); font-family: 'Inter', system-ui, sans-serif; }
+  button { font: inherit; color: inherit; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: #0a1719; flex-wrap: wrap; }
+  .top h1 { font-family: 'Cinzel', serif; font-weight: 600; font-size: 1.1rem; letter-spacing: 0.08em; color: var(--bronze); margin: 0; flex: 1; }
+  .btn { background: rgba(201,162,90,0.1); border: 1px solid var(--line); color: var(--ink); padding: 8px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn:hover:not([disabled]) { border-color: var(--bronze); }
+  .btn.go { background: var(--bronze); color: #1a1408; border-color: var(--bronze); font-weight: 600; }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+  .btn:focus-visible, .spot:focus-visible, .stone:focus-visible, .wheel button:focus-visible, .carry:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 0; min-height: calc(100vh - 58px - 74px); }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .map { position: relative; background: radial-gradient(ellipse at 40% 35%, #143039 0%, var(--sea) 55%, var(--sea2) 100%); overflow: hidden; min-height: 420px; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .spot { cursor: pointer; }
+  .spot circle.halo { fill: var(--lamp); opacity: 0.16; transition: opacity 0.3s; }
+  .spot:hover circle.halo, .spot.here circle.halo { opacity: 0.4; }
+  .spot circle.dot { fill: var(--lamp); stroke: #3a2c10; stroke-width: 0.3; }
+  .spot.done circle.dot { fill: var(--good); }
+  .spot.shut circle.dot { fill: #6f7b78; }
+  .spot text { font-family: 'Cinzel', serif; font-size: 2.6px; fill: var(--ink); paint-order: stroke; stroke: #08161a; stroke-width: 0.7px; letter-spacing: 0.04em; }
+  @keyframes drift { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
+  .fog { animation: drift 38s ease-in-out infinite alternate; opacity: 0.5; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .fog { animation: none; } }
+  .panel { background: var(--panel); border-left: 1px solid var(--line); padding: 22px 24px 30px; overflow-y: auto; }
+  .panel h2 { font-family: 'Cinzel', serif; font-weight: 600; color: var(--bronze); font-size: 1.3rem; letter-spacing: 0.06em; margin: 0 0 4px; }
+  .panel h3 { font-family: 'Cinzel', serif; font-weight: 600; font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
+  .story { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.22rem; line-height: 1.55; }
+  .story p { margin: 0 0 0.8em; }
+  .story p.quote { font-style: italic; padding-left: 14px; border-left: 2px solid var(--bronze-dim); color: #efe7cf; }
+  .carving { font-family: 'Cinzel', serif; letter-spacing: 0.12em; color: var(--lamp); text-align: center; margin: 14px 0; }
+  .trouble { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: rgba(201,162,90,0.06); margin: 12px 0 4px; }
+  .trouble .label, .tag { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bronze); font-weight: 600; }
+  .msg { margin: 12px 0; padding: 10px 12px; border-radius: 6px; line-height: 1.5; }
+  .msg.bad { border: 1px solid rgba(217,138,122,0.5); background: rgba(217,138,122,0.08); }
+  .msg.good { border: 1px solid rgba(154,211,166,0.5); background: rgba(154,211,166,0.08); }
+  .choices { display: grid; gap: 8px; margin-top: 10px; }
+  .choices .btn { text-align: left; }
+  .stones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stone { padding: 14px 4px; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: #2a3532; border: 1px solid #47544f; cursor: pointer; font-family: 'Cinzel', serif; font-size: 1.05rem; }
+  .stone[aria-pressed="true"] { background: #5b4a22; border-color: var(--lamp); color: var(--lamp); }
+  .tally { margin: 10px 0; color: var(--muted); }
+  .tally strong { color: var(--ink); }
+  .wheels { display: grid; gap: 10px; max-width: 320px; }
+  .wheel { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 6px; background: radial-gradient(circle at 50% 30%, #3b3320, #1c1a12); }
+  .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; }
+  .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.08em; }
+  .wheel .face .icon { font-size: 1.5rem; display: block; }
+  .hollows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+  .hollow { min-height: 86px; border: 1px dashed var(--bronze-dim); border-radius: 50% 50% 46% 54% / 60% 60% 40% 40%; background: #0b1113; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 0.82rem; padding: 8px; color: var(--muted); }
+  .hollow .icon { font-size: 1.6rem; }
+  .carry { border: 1px solid var(--line); background: rgba(201,162,90,0.08); border-radius: 8px; padding: 8px 10px; cursor: pointer; text-align: left; }
+  .carry[disabled] { opacity: 0.35; cursor: default; }
+  .relic { border: 1px solid var(--bronze-dim); border-radius: 8px; padding: 12px 14px; background: rgba(243,211,138,0.07); margin-top: 10px; }
+  .relic .name { font-family: 'Cinzel', serif; color: var(--lamp); letter-spacing: 0.05em; }
+  .notes { margin-top: 22px; border-top: 1px dashed var(--line); padding-top: 12px; font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
+  .notes summary { cursor: pointer; color: var(--bronze); }
+  .bag { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: #0a1719; min-height: 74px; flex-wrap: wrap; }
+  .bag .slot { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-width: 190px; min-height: 50px; }
+  .bag .slot.empty { border-style: dashed; color: var(--muted); }
+  .bag .slot .icon { font-size: 1.4rem; }
+  .veil { position: fixed; inset: 0; background: rgba(4,10,12,0.93); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 20; }
+  .veil .card { max-width: 620px; }
+  .veil h2 { font-family: 'Cinzel', serif; color: var(--bronze); letter-spacing: 0.1em; font-weight: 600; margin: 0 0 14px; }
+  .err { max-width: 560px; margin: 80px auto; padding: 0 20px; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 id="title">The Practice Island</h1>
+  <button class="btn" id="restart" style="display:none">Start over</button>
+  <a class="btn" id="leave" href="/teacher.html">← Back</a>
+</div>
+<div class="stage" id="stage" style="display:none">
+  <div class="map" id="map"></div>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+<div class="bag" id="bag" style="display:none" aria-label="What you carry"></div>
+<div id="veil"></div>
+<div id="fatal" class="err" style="display:none"></div>
+
+<script>
+// ── The practice island: a finished island to play (routes/practice.js, content/practice_island.json).
+//    The browser keeps only what the visitor carries; every answer is checked by the server. ──
+const token = localStorage.getItem('token');
+const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+const SAVE = 'practice-island-v1';
+let island = null, here = null;          // here: a site key, 'ending', or null (the beach)
+let state = { arrived: false, relics: {}, ended: false };
+try { state = Object.assign(state, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) {} };
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(k => { if (k !== null && k !== undefined && k !== false) n.append(k); });
+  return n;
+}
+async function api(method, url, body) {
+  const r = await fetch('/api' + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  if (!r.ok) { const err = new Error(data.error || 'Something went wrong. Try again.'); err.status = r.status; throw err; }
+  return data;
+}
+const held = () => Object.keys(state.relics).length;
+// A story part: lines in capitals are carvings; everything from an opening quotation mark to its closing one is a found text
+function story(lines) {
+  let quoting = false;
+  return el('div', { class: 'story' }, lines.map(t => {
+    if (/^[A-Z ,.]+$/.test(t)) return el('div', { class: 'carving', text: t });
+    if (t.startsWith('"')) quoting = true;
+    const p = el('p', { class: quoting ? 'quote' : null, text: t });
+    if (t.endsWith('"')) quoting = false;
+    return p;
+  }));
+}
+const notesBox = text => text ? el('details', { class: 'notes' }, el('summary', { text: 'Builder\'s notes (teacher only)' }), el('p', { text })) : null;
+const relicCard = (r, lead) => el('div', { class: 'relic', id: 'relic-card' }, el('div', { class: 'tag', text: lead || 'You carry' }), el('div', { class: 'name', text: `${r.icon} ${r.name}` }), el('div', { text: r.line }));
+
+// ── The map ──────────────────────────────────────────────────────────────────
+function drawMap() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); kids.forEach(k => n.append(k)); return n; };
+  const svg = s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid meet', role: 'group', 'aria-label': 'Map of the island' });
+  const defs = s('defs', {});
+  defs.innerHTML = `<radialGradient id="land" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#55604a"/><stop offset="55%" stop-color="#3a4638"/><stop offset="100%" stop-color="#232e2a"/></radialGradient>
+    <radialGradient id="mist"><stop offset="0%" stop-color="#cfd8d3" stop-opacity="0.26"/><stop offset="100%" stop-color="#cfd8d3" stop-opacity="0"/></radialGradient>`;
+  svg.append(defs);
+  // The shore, the land, the marsh, the cliff and the paths between the places
+  svg.append(s('path', { d: 'M14 70 C6 52 16 30 34 22 C50 12 74 12 86 26 C96 38 92 58 82 72 C72 88 50 94 34 88 C24 86 18 80 14 70 Z', fill: '#16292c', opacity: '0.9' }));
+  svg.append(s('path', { d: 'M17 69 C10 53 19 33 36 25 C51 16 72 16 83 28 C92 39 88 57 79 70 C70 84 50 90 35 85 C26 83 20 78 17 69 Z', fill: 'url(#land)' }));
+  svg.append(s('path', { d: 'M18 62 C22 54 32 54 36 62 C38 70 30 76 22 72 Z', fill: '#2c4a44', opacity: '0.85' }));
+  svg.append(s('path', { d: 'M62 24 C70 18 82 22 84 32 C80 36 70 36 64 32 Z', fill: '#5c5a4c', opacity: '0.8' }));
+  svg.append(s('path', { d: 'M12 82 L24 62 M24 62 L46 44 M46 44 L73 30 M46 44 L58 76 M12 82 L58 76', fill: 'none', stroke: '#c9a25a', 'stroke-opacity': '0.35', 'stroke-width': '0.45', 'stroke-dasharray': '1.2 1.4' }));
+  // The boat on the grey beach
+  svg.append(s('path', { d: 'M8 82 q3 3 7 0 l-1 2.2 h-5 z', fill: '#8a7a5c' }), s('line', { x1: '11.5', y1: '82', x2: '11.5', y2: '77.5', stroke: '#8a7a5c', 'stroke-width': '0.4' }));
+  const spot = (key, x, y, name, cls) => {
+    const g = s('g', { class: 'spot ' + cls, tabindex: '0', role: 'button', 'aria-label': name, 'data-site': key, transform: `translate(${x} ${y})` },
+      s('circle', { class: 'halo', r: '5.2' }), s('circle', { class: 'dot', r: '1.5' }), s('text', { y: '-4', 'text-anchor': 'middle' }));
+    g.querySelector('text').textContent = name;
+    const go = () => { here = key; draw(); };
+    g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    return g;
+  };
+  island.sites.forEach(x => svg.append(spot(x.key, x.x, x.y, x.name, (state.relics[x.relic.key] ? 'done' : '') + (here === x.key ? ' here' : ''))));
+  const e = island.ending;
+  svg.append(spot('ending', e.x, e.y, e.name, (state.ended ? 'done' : held() < island.sites.length ? 'shut' : '') + (here === 'ending' ? ' here' : '')));
+  svg.append(s('ellipse', { class: 'fog', cx: '40', cy: '40', rx: '60', ry: '11', fill: 'url(#mist)' }), s('ellipse', { class: 'fog', cx: '62', cy: '74', rx: '55', ry: '8', fill: 'url(#mist)', style: 'animation-duration:52s' }));
+  document.getElementById('map').replaceChildren(svg);
+}
+
+// ── What the visitor carries ─────────────────────────────────────────────────
+function drawBag() {
+  const bag = document.getElementById('bag');
+  bag.replaceChildren(el('span', { class: 'tag', text: 'You carry' }), ...island.sites.map(s => {
+    const r = state.relics[s.relic.key];
+    if (r && state.ended) return el('div', { class: 'slot empty', 'data-relic': s.relic.key }, el('span', { class: 'icon', text: r.icon }), 'Left in the hearth');
+    return r ? el('div', { class: 'slot', 'data-relic': s.relic.key }, el('span', { class: 'icon', text: r.icon }), el('div', {}, el('div', { style: 'font-weight:600', text: r.name }), el('div', { style: 'font-size:0.8rem;color:var(--muted)', text: r.line })))
+      : el('div', { class: 'slot empty' }, 'Nothing yet');
+  }));
+}
+
+// ── The panel ────────────────────────────────────────────────────────────────
+function draw() { drawMap(); drawBag(); const p = document.getElementById('panel'); p.scrollTop = 0;
+  if (!here) return drawBeach(p); if (here === 'ending') return drawEnding(p); drawSite(p, island.sites.find(s => s.key === here)); }
+
+function drawBeach(p) {
+  const left = island.sites.length - held();
+  p.replaceChildren(el('h2', { text: island.title }),
+    el('div', { class: 'trouble', id: 'trouble' }, el('div', { class: 'label', text: 'The trouble on this island' }), el('div', { class: 'story', style: 'margin-top:4px' }, el('p', { style: 'margin:0', text: island.trouble }))),
+    el('h3', { text: 'The grey beach' }), story(island.arrival),
+    el('p', { id: 'beach-next', style: 'color:var(--muted);line-height:1.5', text: state.ended ? 'The island is awake. You can start over to play it again.'
+      : left === 0 ? 'You carry three things. The cold hearth is waiting.' : `Choose a place on the map. ${left === island.sites.length ? 'Three places' : left === 1 ? 'One place' : 'Two places'} still hold${left === 1 ? 's' : ''} something you need.` }));
+}
+
+function drawSite(p, s) {
+  const have = state.relics[s.relic.key];
+  const kids = [el('button', { class: 'btn', onclick: () => { here = null; draw(); } }, '← The beach'), el('h2', { style: 'margin-top:14px', text: s.name }),
+    el('h3', { text: s.story_title }), story(s.story)];
+  if (have) kids.push(el('div', { class: 'msg good', text: 'You have already taken what this place held.' }), relicCard(have, state.ended ? 'Now in the hearth' : 'You carry'));
+  else { kids.push(el('h3', { text: s.puzzle.prompt })); const box = el('div', { id: 'puzzle' }); kids.push(box); PUZZLES[s.puzzle.type](box, s); }
+  kids.push(notesBox(s.notes));
+  p.replaceChildren(...kids.filter(Boolean));
+}
+function win(s, relic, lead) {
+  state.relics[relic.key] = relic; save(); drawMap(); drawBag();
+  document.getElementById('puzzle').replaceChildren(lead ? el('div', { class: 'story' }, el('p', { text: lead })) : '', relicCard(relic, 'You take'),
+    el('p', { style: 'margin-top:14px' }, el('button', { class: 'btn go', id: 'onward', onclick: () => { here = null; draw(); } }, held() === island.sites.length ? 'Go to the cold hearth' : 'Back to the beach')));
+  if (held() === island.sites.length) document.getElementById('onward').onclick = () => { here = 'ending'; draw(); };
+}
+
+const PUZZLES = {
+  // Choose your path: one choice at a time; a wrong one sends the visitor back to the start of the path
+  path(box, s) {
+    const show = (step, extra) => {
+      const kids = [el('div', { class: 'story' }, el('p', { id: 'path-text', text: step.text }))];
+      if (step.fail) kids.push(el('div', { class: 'msg bad', id: 'path-fail', text: extra }), el('button', { class: 'btn go', id: 'path-again', onclick: () => show(s.puzzle.first) }, 'Wake up and try again'));
+      else kids.push(el('div', { class: 'choices' }, step.choices.map((c, i) => el('button', { class: 'btn choice', onclick: async e => {
+        box.querySelectorAll('.choice').forEach(b => b.disabled = true);
+        try { const r = await api('POST', '/practice/step', { site: s.key, at: step.at, choice: i });
+          if (r.ok === true) return win(s, r.relic, r.step.text);
+          show(r.step, r.message);
+        } catch (err) { box.append(el('div', { class: 'msg bad', text: err.message })); box.querySelectorAll('.choice').forEach(b => b.disabled = false); }
+      } }, c))));
+      box.replaceChildren(...kids);
+    };
+    show(s.puzzle.first);
+  },
+  // Reach the number: choose exactly `pick` stones that add up to `target`
+  sum(box, s) {
+    const chosen = new Set(), pz = s.puzzle;
+    const tally = el('div', { class: 'tally', id: 'tally' }), msg = el('div', { id: 'sum-msg' });
+    const go = el('button', { class: 'btn go', id: 'climb', disabled: true, onclick: async () => {
+      go.disabled = true;
+      try { const r = await api('POST', '/practice/solve', { site: s.key, answer: [...chosen] });
+        if (r.ok) return win(s, r.relic, 'You arrive under the olive tree on the hundredth step. A branch lowers itself into your hands.');
+        msg.replaceChildren(el('div', { class: 'msg bad', text: r.message })); chosen.clear(); paint();
+      } catch (err) { msg.replaceChildren(el('div', { class: 'msg bad', text: err.message })); go.disabled = false; }
+    } }, 'Climb the stair');
+    const stones = el('div', { class: 'stones' }, pz.stones.map((n, i) => el('button', { class: 'stone', 'aria-pressed': 'false', 'data-i': i, onclick: e => {
+      if (chosen.has(i)) chosen.delete(i); else if (chosen.size < pz.pick) chosen.add(i);
+      msg.replaceChildren(); paint();
+    } }, (n > 0 ? '+' : '−') + Math.abs(n))));
+    function paint() {
+      stones.querySelectorAll('.stone').forEach(b => b.setAttribute('aria-pressed', chosen.has(Number(b.dataset.i)) ? 'true' : 'false'));
+      const total = [...chosen].reduce((sum, i) => sum + pz.stones[i], 0);
+      tally.replaceChildren('Stones chosen: ', el('strong', { text: `${chosen.size} of ${pz.pick}` }), ' · You would arrive on step ', el('strong', { id: 'sum-total', text: String(total) }));
+      go.disabled = chosen.size !== pz.pick;
+    }
+    box.replaceChildren(stones, tally, go, msg); paint();
+  },
+  // Set the wheels: each wheel turns through the same ring of pictures
+  dials(box, s) {
+    const pz = s.puzzle, at = Array.from({ length: pz.dials }, () => 0), msg = el('div', { id: 'dial-msg' });
+    const wheels = el('div', { class: 'wheels' }, at.map((_, d) => {
+      const face = el('div', { class: 'face', id: 'wheel-' + d, 'aria-live': 'polite' });
+      const turn = by => { at[d] = (at[d] + by + pz.options.length) % pz.options.length; paint(); msg.replaceChildren(); };
+      const paint = () => { const o = pz.options[at[d]]; face.dataset.key = o.key; face.replaceChildren(el('span', { class: 'icon', text: o.icon }), o.label); };
+      paint();
+      return el('div', { class: 'wheel' }, el('button', { 'aria-label': `Turn wheel ${d + 1} back`, onclick: () => turn(-1) }, '◀'), face, el('button', { class: 'next', 'aria-label': `Turn wheel ${d + 1} on`, onclick: () => turn(1) }, '▶'));
+    }));
+    const go = el('button', { class: 'btn go', id: 'try-door', style: 'margin-top:12px', onclick: async () => {
+      go.disabled = true;
+      try { const r = await api('POST', '/practice/solve', { site: s.key, answer: at.map(i => pz.options[i].key) });
+        if (r.ok) return win(s, r.relic, 'The wheels settle with a low note, like a struck bell, and the door swings inward. On a shelf inside lies a single dark stone.');
+        msg.replaceChildren(el('div', { class: 'msg bad', text: r.message }));
+      } catch (err) { msg.replaceChildren(el('div', { class: 'msg bad', text: err.message })); }
+      go.disabled = false;
+    } }, 'Try the door');
+    box.replaceChildren(wheels, go, msg);
+  }
+};
+
+// ── The ending: every relic, in the order the carving gives ──────────────────
+function drawEnding(p) {
+  const e = island.ending, back = el('button', { class: 'btn', onclick: () => { here = null; draw(); } }, '← The beach');
+  if (state.ended) return p.replaceChildren(back, el('h2', { style: 'margin-top:14px', text: e.name }), story(state.ended.resolution),
+    el('div', { class: 'msg good', id: 'cost', text: state.ended.cost }), el('p', { class: 'carving', text: 'THE ISLAND IS AWAKE' }), notesBox(e.notes) || '');
+  if (held() < island.sites.length) return p.replaceChildren(back, el('h2', { style: 'margin-top:14px', text: e.name }), el('div', { class: 'story', id: 'hearth-locked' }, el('p', { text: e.locked })), notesBox(e.notes) || '');
+  const order = [], msg = el('div', { id: 'end-msg' });
+  const hollows = el('div', { class: 'hollows' }), carried = el('div', { class: 'choices' });
+  const go = el('button', { class: 'btn go', id: 'strike', disabled: true, onclick: async () => {
+    go.disabled = true;
+    try { const r = await api('POST', '/practice/ending', { order });
+      if (r.ok) { state.ended = { resolution: r.resolution, cost: r.cost }; save(); return draw(); }
+      msg.replaceChildren(el('div', { class: 'msg bad', text: r.message })); order.length = 0; paint();
+    } catch (err) { msg.replaceChildren(el('div', { class: 'msg bad', text: err.message })); go.disabled = false; }
+  } }, 'Light the hearth');
+  function paint() {
+    hollows.replaceChildren(...[0, 1, 2].map(i => { const r = state.relics[order[i]];
+      return el('div', { class: 'hollow', 'data-slot': i }, r ? [el('span', { class: 'icon', text: r.icon }), r.name] : ['First', 'Second', 'Third'][i] + ' hollow'); }));
+    carried.replaceChildren(...Object.values(state.relics).map(r => el('button', { class: 'carry', 'data-relic': r.key, disabled: order.includes(r.key), onclick: () => { order.push(r.key); msg.replaceChildren(); paint(); } }, `${r.icon} ${r.name}`)));
+    go.disabled = order.length !== 3;
+  }
+  paint();
+  p.replaceChildren(back, el('h2', { style: 'margin-top:14px', text: e.name }), story(e.story), el('h3', { text: e.puzzle.prompt }), hollows, carried,
+    el('p', {}, go, ' ', el('button', { class: 'btn', id: 'clear-hollows', onclick: () => { order.length = 0; msg.replaceChildren(); paint(); } }, 'Take them back out')), msg, notesBox(e.notes) || '');
+}
+
+// ── Arrival ──────────────────────────────────────────────────────────────────
+function arrive() {
+  const veil = document.getElementById('veil');
+  if (state.arrived) { veil.replaceChildren(); return; }
+  veil.replaceChildren(el('div', { class: 'veil', id: 'arrival' }, el('div', { class: 'card' }, el('h2', { text: island.title }),
+    el('div', { class: 'story' }, el('p', { text: 'This is an island someone built for you to play. Something is wrong here. Explore it, read what its people left behind, and find what you need to put it right.' }),
+      el('p', { style: 'color:var(--muted)', text: 'Every answer is in something you can read. If you guess, the island will send you back to the beach.' })),
+    el('button', { class: 'btn go', id: 'step-ashore', onclick: () => { state.arrived = true; save(); arrive(); } }, 'Step ashore'))));
+}
+
+(async () => {
+  if (!token) { location.href = '/index.html'; return; }
+  if (localStorage.getItem('userType') !== 'teacher') document.getElementById('leave').href = '/island.html';
+  try { island = await api('GET', '/practice/island'); }
+  catch (e) { const f = document.getElementById('fatal'); f.style.display = ''; f.textContent = e.message; return; }
+  // Relics saved from an older version of the island are dropped
+  Object.keys(state.relics).forEach(k => { if (!island.sites.some(s => s.relic.key === k)) delete state.relics[k]; });
+  document.getElementById('title').textContent = 'The Practice Island';
+  document.getElementById('stage').style.display = ''; document.getElementById('bag').style.display = '';
+  const restart = document.getElementById('restart'); restart.style.display = '';
+  restart.onclick = () => { if (!confirm('Start the island over? You will put back everything you carry.')) return; state = { arrived: false, relics: {}, ended: false }; save(); here = null; draw(); arrive(); };
+  draw(); arrive();
+})();
+</script>
+</body>
+</html>
