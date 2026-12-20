@@ -19,7 +19,8 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
 
   console.log('== kinds of puzzle, and which are offered when');
   const { types, opens } = file;
-  note(opens['1'].join() === 'lock,riddle' && types.lock.built && types.riddle.built && ['word', 'order', 'stones', 'picture'].every(k => types[k] && types[k].built === false), 'week 1 opens two kinds, a lock and a riddle; four more kinds are planned and not yet built');
+  note(opens['1'].join() === 'lock,riddle' && Object.keys(types).join() === 'lock,riddle,word,order,stones,picture' && Object.values(types).every(x => x.built && x.name && x.blurb && x.rule) && [opens['2'], opens['3'], opens['4'], opens['5']].join() === 'word,order,stones,picture',
+    'week 1 opens two kinds, a lock and a riddle; then a word puzzle, things in order, stepping stones and a picture puzzle open one a week; every kind has a rule');
   note(R.choices(opens, types, 1, []).join() === 'lock,riddle' && R.choices(opens, types, 1, ['lock']).join() === 'riddle' && R.choices(opens, types, 1, ['lock', 'riddle']).length === 0, 'week 1 offers both; a kind already used is not offered again');
   const allBuilt = JSON.parse(JSON.stringify(types)); Object.values(allBuilt).forEach(x => { x.built = true; });
   note(R.choices(opens, allBuilt, 2, ['lock']).join() === 'riddle,word' && R.choices(opens, allBuilt, 3, ['lock', 'riddle']).join() === 'word,order' && R.choices(opens, allBuilt, 5, ['lock', 'riddle', 'word', 'order']).join() === 'stones,picture' && R.choices(opens, allBuilt, 0, []).length === 0,
@@ -49,6 +50,39 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
   note(/Think ahead/.test(fails({ plan: '' }, 'plan')), 'the author must say how it will be needed at the end');
   note(/open your own lock/.test(fails({ tested: false }, 'tested')) && !R.ready(Object.assign({}, done, { tested: false }), t), 'a step is not ready until its author has opened the lock');
   note(R.matches(' FLOCK. ', 'flock') && R.matches('the Flock', 'The flock') && !R.matches('flocks', 'flock') && !R.matches('', 'flock') && !R.matches('anything', ''), 'a player\'s answer is matched without capitals or punctuation, and must be the whole answer');
+
+  console.log('== a word puzzle: the game writes the secret word in code');
+  note(R.encode('Olive wood', 'morse') === '---  .-..  ..  ...-  .   /   .--  ---  ---  -..' && R.encode('olive wood', 'atbash') === 'LOREV DLLW' && R.encode('chariot', 'numbers') === '3 8 1 18 9 15 20' && R.encode('flock', 'pigpen') === 'flock',
+    'Morse, atbash and numbers-for-letters come out right (atbash and A=1 match David\'s own puzzles); pigpen is drawn from the plain letters');
+  const sc = R.encode('grapes', 'scramble');
+  note(sc !== 'GRAPES' && sc.split('').sort().join('') === 'AEGPRS' && sc === R.encode('grapes', 'scramble'), `a scramble keeps every letter, changes the order, and is the same every time (${sc})`);
+  const word = Object.assign({}, done, { type: 'word', question: 'Scratched into the doorpost in dots and dashes:', answer: 'flock', code: 'morse' }), six = ['lock', 'riddle', 'word', 'order', 'stones', 'picture'];
+  const wf = (change, key) => R.check(Object.assign({}, word, change), t, six).find(c => c.key === key);
+  note(R.ready(word, t, six) && !wf({ code: '' }, 'answer').ok && /Choose which code/.test(wf({ code: '' }, 'answer').text) && /has to be in your story part/.test(wf({ answer: 'goats' }, 'answer').text) && !wf({ question: 'It says flock in code here:' }, 'fair').ok,
+    'a word puzzle needs a secret word from the story part and a code, and what the player is told may not give the word away');
+
+  console.log('== things in order: three from the story part, and three decoys from it');
+  const ord = Object.assign({}, done, { type: 'order', question: 'Set the wheels to what the shepherd lost, in the order he lost them.', items: ['flock', 'ember', 'hut'], decoys: ['village', 'table', 'mountain'] });
+  const of = (change, key) => R.check(Object.assign({}, ord, change), t, six).find(c => c.key === key);
+  note(R.ready(ord, t, six) && /2 of 3 chosen/.test(of({ items: ['flock', 'ember'] }, 'answer').text) && !of({ items: ['flock', 'ember', 'goats'] }, 'answer').ok, 'three things, each in the story part');
+  note(/named in your story part too/.test(of({ decoys: ['village', 'table', 'dragon'] }, 'fair').text) && /cannot be the same/.test(of({ decoys: ['village', 'table', 'flock'] }, 'fair').text) && /1 of 3/.test(of({ decoys: ['village', '', ''] }, 'fair').text), 'a decoy must be in the story part too, and may not repeat a choice');
+  note(R.check(Object.assign({}, ord, { hint_text: 'Look at the order the flock and ember are named.' }), t, six).find(c => c.key === 'hint').ok, 'a hint for this kind may name the things (there is no single answer word to give away)');
+
+  console.log('== stepping stones: a bit of math, with the number in the story part');
+  const stn = Object.assign({}, done, { type: 'stones', question: 'Choose six stones and arrive on exactly the hundredth step.', target: 100, stones: [38, -12, 45, -7, 23, 13], story: done.story + ' The path down has 100 steps, no more.' });
+  const sf = (change, key) => R.check(Object.assign({}, stn, change), t, six).find(c => c.key === key);
+  note(R.ready(stn, t, six) && /add up to 107, not 100/.test(sf({ stones: [38, -12, 45, 23, 13] }, 'answer').text) && !sf({ stones: [50, 50] }, 'answer').ok && !sf({ stones: [50, 50, 0] }, 'answer').ok && !sf({ stones: [25, 25, 50] }, 'answer').ok && !sf({ target: null }, 'answer').ok,
+    'the stones must be 3 to 6 different whole numbers that add up to the number; the game says what they add up to');
+  note(/has to be in your story part, written in digits/.test(sf({ story: done.story }, 'fair').text), 'the number to reach must be in the story part: the rules of the puzzle are in the story');
+  const st = R.stair(100, stn.stones, 12);
+  note(st.length === 12 && new Set(st).size === 12 && stn.stones.every(n => st.includes(n)) && !st.includes(0) && JSON.stringify(st) === JSON.stringify(R.stair(100, stn.stones, 12)) && JSON.stringify(st.slice(0, 6)) !== JSON.stringify(stn.stones),
+    'the game adds stones to make twelve different ones, keeps the author\'s six, mixes them, and gives the same stair every time');
+  note(JSON.stringify(R.numbers('38, -12,45 −7')) === '[38,-12,45,-7]' && isNaN(R.numbers('3.5')[0]) && isNaN(R.numbers('ten')[0]), 'stones are typed with commas; a typed minus sign of either kind works; fractions and words do not');
+
+  console.log('== a picture puzzle: the story part names what the picture shows');
+  const pic = Object.assign({}, done, { type: 'picture', question: 'How many sheep are left in the drawing?', answer: '3', image: 'data:image/jpeg;base64,AAAA', subject: 'flock' });
+  const pf = (change, key) => R.check(Object.assign({}, pic, change), t, six).find(c => c.key === key);
+  note(R.ready(pic, t, six) && /Add a photo/.test(pf({ image: '' }, 'answer').text) && /has to name what the picture shows/.test(pf({ subject: 'dragon' }, 'fair').text) && /Say what your picture shows/.test(pf({ subject: '' }, 'fair').text), 'a picture, a question, an exact answer, and a subject the story part names');
 
   console.log('== who can open it');
   const T = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local');

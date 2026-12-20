@@ -55,6 +55,26 @@
   .purse { font-weight: 600; color: var(--lamp); }
   .err { max-width: 560px; margin: 80px auto; padding: 0 20px; text-align: center; }
   details.example summary { cursor: pointer; color: var(--bronze); font-weight: 600; }
+  .trial { max-width: 1280px; margin: 12px auto 0; padding: 0 16px; }
+  .trial div { border: 1px dashed var(--bronze-dim); border-radius: 10px; padding: 8px 14px; font-size: 0.88rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .trial select { width: auto; padding: 4px 8px; }
+  .trial label { display: inline; margin: 0; font-weight: 500; }
+  .seq { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .seq .slot { border: 1px solid var(--bronze-dim); border-radius: 8px; padding: 6px 10px; min-width: 110px; font-size: 0.92rem; }
+  .seq .slot.empty { border-style: dashed; color: var(--muted); }
+  .coded { background: #ffffff; color: #111111; border-radius: 8px; padding: 14px; font-family: 'Courier New', monospace; font-size: 1.25rem; letter-spacing: 0.08em; text-align: center; word-break: break-word; }
+  .coded svg { width: 34px; height: 34px; margin: 2px 3px; vertical-align: middle; }
+  .key { background: #ffffff; color: #111111; border-radius: 8px; padding: 10px; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px 8px; font-family: 'Courier New', monospace; font-size: 0.86rem; }
+  .key span { white-space: nowrap; }
+  .key svg { width: 20px; height: 20px; vertical-align: middle; }
+  .stones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stone { padding: 12px 4px; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: #2a3532; border: 1px solid #47544f; cursor: pointer; font-family: 'Cinzel', serif; color: var(--ink); }
+  .stone[aria-pressed="true"] { background: #5b4a22; border-color: var(--lamp); color: var(--lamp); }
+  .wheels { display: grid; gap: 10px; max-width: 340px; }
+  .wheel { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 6px; background: radial-gradient(circle at 50% 30%, #3b3320, #1c1a12); }
+  .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; color: var(--ink); }
+  .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.06em; }
+  .pic { max-width: 100%; border-radius: 8px; display: block; background: #fff; }
 </style>
 </head>
 <body>
@@ -66,6 +86,7 @@
   <a class="btn" id="leave" href="/teacher.html">← Back</a>
 </div>
 <div class="goal" id="goal" style="display:none"></div>
+<div class="trial" id="trial" style="display:none"></div>
 <div class="wrap" id="build" style="display:none">
   <div id="form"></div>
   <aside class="side" id="side"></aside>
@@ -75,15 +96,21 @@
 
 <script src="/js/step_rules.js"></script>
 <script>
-// ── The week 1 step template, as a trial (content/step_templates.json, routes/practice.js).
-//    The draft lives in this browser only. Nothing is sent to the server or seen by anyone else. ──
+// ── The step template, as a trial (content/step_templates.json, routes/practice.js, public/js/step_rules.js).
+//    One step of a student's island: a named place, a story part, one puzzle, a hint, and what the player
+//    carries forward. The draft lives in this browser only. Nothing is sent to the server. ──
 const token = localStorage.getItem('token');
 const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
-const SAVE = 'step-builder-week1-v1';
+const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
 let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
-let step = { type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false };
+const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
+  target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false });
+let step = BLANK();
 try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(step)); } catch (e) {} };
+// For the trial only: which week is being tried, and which kinds count as already used
+let trial = { week: 1, used: [] };
+try { trial = Object.assign(trial, JSON.parse(localStorage.getItem(TRIAL) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -110,6 +137,35 @@ function mapSvg(onTap) {
   return svg;
 }
 
+// ── Pigpen: each letter is the piece of a grid (or of an X) it sits in; the second set of each has a dot ──
+function pigpen(letter) {
+  const i = letter.charCodeAt(0) - 97, svg = svgEl('svg', { viewBox: '0 0 24 24', role: 'img', 'aria-label': 'a pigpen sign' });
+  const line = (x1, y1, x2, y2) => svg.append(svgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': '2.4', 'stroke-linecap': 'round' }));
+  if (i < 18) {
+    const pos = i % 9, col = pos % 3, row = Math.floor(pos / 3);
+    if (row > 0) line(4, 4, 20, 4); if (row < 2) line(4, 20, 20, 20); if (col > 0) line(4, 4, 4, 20); if (col < 2) line(20, 4, 20, 20);
+    if (i >= 9) svg.append(svgEl('circle', { cx: 12, cy: 12, r: 2, fill: '#111' }));
+  } else {
+    const q = (i - 18) % 4;   // 0 top (a V), 1 left (>), 2 right (<), 3 bottom (^)
+    if (q === 0) { line(4, 5, 12, 19); line(20, 5, 12, 19); } if (q === 1) { line(5, 4, 19, 12); line(5, 20, 19, 12); }
+    if (q === 2) { line(19, 4, 5, 12); line(19, 20, 5, 12); } if (q === 3) { line(4, 19, 12, 5); line(20, 19, 12, 5); }
+    if (i >= 22) svg.append(svgEl('circle', { cx: 12, cy: q === 0 ? 8 : q === 3 ? 16 : 12, r: 1.8, fill: '#111', ...(q === 1 ? { cx: 9 } : q === 2 ? { cx: 15 } : {}) }));
+  }
+  return svg;
+}
+const ALPHA = 'abcdefghijklmnopqrstuvwxyz'.split('');
+// The secret word as the player sees it, and the key that goes with the code
+function codedView(word, code) {
+  const w = StepRules.letters(word);
+  if (code === 'pigpen') return el('div', { class: 'coded', id: 'coded' }, w.split('').map(c => c === ' ' ? el('span', { style: 'display:inline-block;width:22px' }) : pigpen(c)));
+  return el('div', { class: 'coded', id: 'coded', text: StepRules.encode(w, code) });
+}
+function keyView(code) {
+  if (code === 'scramble') return el('div', { class: 'help', id: 'code-key', style: 'margin-top:8px', text: 'The letters are all there. Put them in the right order.' });
+  return el('div', { class: 'key', id: 'code-key' }, ALPHA.map(c => el('span', {}, c.toUpperCase() + ' ',
+    code === 'pigpen' ? pigpen(c) : code === 'morse' ? StepRules.MORSE[c] : code === 'atbash' ? '→ ' + String.fromCharCode(219 - c.charCodeAt(0)).toUpperCase() : '= ' + (c.charCodeAt(0) - 96))));
+}
+
 // ── Build ────────────────────────────────────────────────────────────────────
 const set = (key, value) => { if (step[key] === value) return; step[key] = value; if (key !== 'tested') step.tested = false; save(); drawSide(); };
 function field(key, labelText, opts = {}) {
@@ -119,49 +175,121 @@ function field(key, labelText, opts = {}) {
   return [el('label', { for: 'f-' + key, text: labelText }), input];
 }
 const card = (num, title, help, ...kids) => el('section', { class: 'card', id: 'card-' + num }, el('h2', {}, el('span', { class: 'num', text: String(num) }), title), help ? el('p', { class: 'help', text: help }) : null, ...kids);
+const storyCountText = () => `${StepRules.count(step.story)} words (at least ${T.story.min_words}, at most ${T.story.max_words})`;
+
+// The story part as words to tap. mode 'range': one answer of up to max words in a row. mode 'multi': up to max separate words, in the order tapped.
+let redrawPick = () => {};
+function storyPicker(mode, max, empty) {
+  const box = el('div', { class: 'page pick', id: 'pick' });
+  redrawPick = () => {
+    const parts = String(step.story || '').split(/(\s+)/), wordIdx = []; parts.forEach((p, i) => { if (p.trim()) wordIdx.push(i); });
+    const word = i => StepRules.norm(parts[wordIdx[i]]);
+    let start = -1, len = 0; const picked = new Set();
+    if (mode === 'range') { const chosen = StepRules.norm(step.answer).split(' ').filter(Boolean); len = chosen.length;
+      if (len) for (let i = 0; i + len <= wordIdx.length; i++) { if (chosen.every((c, j) => word(i + j) === c)) { start = i; break; } }
+      for (let i = start; start >= 0 && i < start + len; i++) picked.add(i);
+    } else (step.items || []).forEach(it => { for (let i = 0; i < wordIdx.length; i++) if (word(i) === StepRules.norm(it)) { picked.add(i); break; } });
+    const tap = at => {
+      if (!word(at)) return;
+      if (mode === 'range') { let from = at, to = at;
+        if (start >= 0 && at === start + len && len < max) from = start; else if (start >= 0 && at === start - 1 && len < max) to = start + len - 1;
+        const ans = []; for (let i = from; i <= to; i++) if (word(i)) ans.push(word(i));
+        set('answer', ans.join(' '));
+      } else { const w = word(at), items = (step.items || []).slice(), had = items.indexOf(w);
+        if (had !== -1) items.splice(had, 1); else if (items.length < max) items.push(w);
+        set('items', items);
+      }
+      redrawPick(); redrawChosen();
+    };
+    box.replaceChildren(...(wordIdx.length ? parts.map((p, i) => { if (!p.trim()) return document.createTextNode(p); const at = wordIdx.indexOf(i);
+      return el('span', { class: 'w' + (picked.has(at) ? ' sel' : ''), tabindex: '0', role: 'button', onclick: () => tap(at), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(at); } } }, p); })
+      : [el('span', { style: 'color:#666', text: empty })]));
+  };
+  redrawPick();
+  return box;
+}
+let redrawChosen = () => {};
+
+// Part 4: the boxes and tools for the kind of puzzle chosen
+function puzzleFields() {
+  const k = step.type, out = [];
+  if (!k) return out;
+  const pickLabel = text => el('label', { text });
+  if (k === 'lock' || k === 'word') {
+    const line = el('div', { class: 'count', id: 'answer-line' });
+    redrawChosen = () => line.replaceChildren(step.answer ? (k === 'lock' ? 'The lock opens with: ' : 'The secret word: ') : (k === 'lock' ? 'No answer chosen yet.' : 'No secret word chosen yet.'),
+      step.answer ? el('strong', { id: 'answer-shown', style: 'color:var(--lamp)', text: step.answer }) : '',
+      step.answer ? el('button', { class: 'chip', id: 'answer-clear', style: 'margin-left:10px', onclick: () => { set('answer', ''); redrawPick(); redrawChosen(); drawPreview(); } }, 'Clear') : '');
+    if (k === 'lock') out.push(...field('question', 'The question', { max: T.question.max_chars, placeholder: 'A question only a careful reader of your story part can answer.' }),
+      pickLabel(`Tap the answer in your story part (up to ${T.answer.max_words} words in a row)`), storyPicker('range', T.answer.max_words, 'Your story part will appear here. Then tap the word that opens the lock.'), line);
+    else {
+      const codeSel = el('select', { id: 'f-code', onchange: e => { set('code', e.target.value); drawPreview(); } }, el('option', { value: '', text: 'Choose a code…' }), Object.entries(TYPES.word.codes).map(([v, t]) => el('option', { value: v, text: t })));
+      codeSel.value = step.code || '';
+      out.push(...field('question', 'What the player is told (where the coded message is, or who left it)', { max: T.lead.max_chars, placeholder: 'e.g. Scratched under the windowsill, in signs you half remember:' }),
+        pickLabel(`Tap the secret word in your story part (up to ${T.answer.max_words} words in a row)`), storyPicker('range', T.answer.max_words, 'Your story part will appear here. Then tap the secret word.'), line,
+        el('label', { for: 'f-code', text: 'Which code? The game writes your word in it.' }), codeSel, el('div', { id: 'preview' }));
+    }
+  }
+  if (k === 'riddle') out.push(el('div', { class: 'chips', style: 'margin-top:10px' }, (TYPES.riddle.starters || []).map(st => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-question'); if (!f.value.trim()) { f.value = st; set('question', f.value); } f.focus(); } }, st))),
+    ...field('question', 'Your riddle (it must also be in your story part, exactly as you write it here)', { max: 400, placeholder: 'Write the riddle, then copy it into your story part where someone asks it.' }),
+    ...field('answer', `The answer (up to ${T.answer.max_words} words)`, { max: 60, placeholder: 'What is it?' }));
+  if (k === 'order') {
+    const seq = el('div', { class: 'seq', id: 'seq' });
+    redrawChosen = () => seq.replaceChildren(...[0, 1, 2].map(i => el('div', { class: 'slot' + ((step.items || [])[i] ? '' : ' empty') }, `${['First', 'Second', 'Third'][i]}: `, (step.items || [])[i] ? el('strong', { text: step.items[i] }) : 'tap a word')));
+    const decoy = i => { const inp = el('input', { type: 'text', id: 'f-decoy-' + i, maxlength: '30', placeholder: `Decoy ${i + 1}`, oninput: e => { const d = (step.decoys || ['', '', '']).slice(); d[i] = e.target.value; set('decoys', d); } }); inp.value = (step.decoys || [])[i] || ''; return inp; };
+    out.push(...field('question', 'What the player is told to do', { max: T.lead.max_chars, placeholder: 'e.g. Set the three wheels to what came to the tower, first night to last.' }),
+      pickLabel('Tap three things in your story part, in the right order. Tap one again to take it out.'), storyPicker('multi', 3, 'Your story part will appear here. Then tap three things in order.'), seq,
+      el('label', { text: 'Three decoys: other things your story part names, to fill the wheels' }), el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' }, decoy(0), decoy(1), decoy(2)));
+  }
+  if (k === 'stones') {
+    const tgt = el('input', { type: 'text', id: 'f-target', inputmode: 'numeric', maxlength: '5', placeholder: 'e.g. 100', oninput: e => { const n = StepRules.numbers(e.target.value); set('target', n.length === 1 && !isNaN(n[0]) ? n[0] : null); drawPreview(); } });
+    tgt.value = typeof step.target === 'number' ? String(step.target) : '';
+    const mine = el('input', { type: 'text', id: 'f-stones', maxlength: '80', placeholder: 'e.g. 38, -12, 45, -7, 23, 13', oninput: e => { step.stones_text = e.target.value; set('stones', StepRules.numbers(e.target.value)); drawPreview(); } });
+    mine.value = step.stones_text || '';
+    out.push(...field('question', 'What the player is told to do', { max: T.lead.max_chars, placeholder: 'e.g. Choose six stones. You must arrive on exactly the hundredth step.' }),
+      el('label', { for: 'f-target', text: 'The number the player has to reach (it must be in your story part, in digits)' }), tgt,
+      el('label', { for: 'f-stones', text: `Your stones that reach it: ${T.stones.min} to ${T.stones.max} whole numbers with commas between. A stone that slides the player back is a minus number.` }), mine, el('div', { id: 'preview' }));
+  }
+  if (k === 'picture') {
+    const holder = el('div', { id: 'pic-holder' });
+    const showPic = () => holder.replaceChildren(step.image ? el('img', { class: 'pic', id: 'pic', src: step.image, alt: 'Your drawing' }) : el('div', { class: 'help', text: 'No picture yet.' }));
+    const file = el('input', { type: 'file', id: 'f-image', accept: 'image/*', style: 'color:var(--ink)', onchange: e => { const f = e.target.files[0]; if (!f) return; const img = new Image();
+      img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height); set('image', c.toDataURL('image/jpeg', 0.82)); showPic(); URL.revokeObjectURL(img.src); };
+      img.src = URL.createObjectURL(f); } });
+    showPic();
+    out.push(el('label', { for: 'f-image', text: 'A photo of your own drawing' }), file, holder,
+      ...field('subject', 'What does your picture show? (a word or two that are in your story part)', { max: 40, placeholder: 'e.g. keys' }),
+      ...field('question', 'The question the player answers from the picture', { max: T.question.max_chars, placeholder: 'e.g. Put the keys in order from smallest to largest. What number do they make?' }),
+      ...field('answer', `The exact answer (up to ${T.answer.max_words} words, or a number)`, { max: 60 }));
+  }
+  return out;
+}
+// What the game makes from the student's choices: the word in code, or the full stair
+function drawPreview() {
+  const box = document.getElementById('preview'); if (!box) return;
+  if (step.type === 'word') box.replaceChildren(...(step.answer && step.code ? [el('label', { text: 'What the player will see' }), codedView(step.answer, step.code), keyView(step.code)] : []));
+  if (step.type === 'stones') { const ok = typeof step.target === 'number' && (step.stones || []).length && step.stones.every(n => !isNaN(n));
+    const sum = (step.stones || []).reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
+    box.replaceChildren(...(ok ? [el('div', { class: 'count', id: 'stones-sum', text: `Your stones add up to ${sum}. The game adds more stones so the player has ${T.stones.total} to choose from:` }),
+      el('div', { class: 'stones', style: 'margin-top:6px' }, StepRules.stair(step.target, step.stones, T.stones.total).map(n => el('div', { class: 'stone', style: 'text-align:center;cursor:default', text: (n > 0 ? '+' : '−') + Math.abs(n) })))] : [])); }
+}
 
 function drawForm() {
   const form = document.getElementById('form');
-  const storyCount = el('div', { class: 'count', id: 'story-count' });
-  const pick = el('div', { class: 'page pick', id: 'pick' });
-  const answerLine = el('div', { class: 'count', id: 'answer-line' });
-  function drawPick() {
-    const n = StepRules.count(step.story);
-    storyCount.textContent = `${n} words (at least ${T.story.min_words}, at most ${T.story.max_words})`;
-    const parts = String(step.story || '').split(/(\s+)/), chosen = StepRules.norm(step.answer).split(' ').filter(Boolean);
-    // Mark the first place the chosen words appear, in order
-    const wordIdx = []; parts.forEach((p, i) => { if (p.trim()) wordIdx.push(i); });
-    let start = -1;
-    if (chosen.length) for (let i = 0; i + chosen.length <= wordIdx.length; i++) { if (chosen.every((c, j) => StepRules.norm(parts[wordIdx[i + j]]) === c)) { start = i; break; } }
-    pick.replaceChildren(...(n ? parts.map((p, i) => { if (!p.trim()) return document.createTextNode(p);
-      const at = wordIdx.indexOf(i), sel = start >= 0 && at >= start && at < start + chosen.length;
-      return el('span', { class: 'w' + (sel ? ' sel' : ''), tabindex: '0', role: 'button', 'data-at': at, onclick: () => tapWord(at, wordIdx, parts, start, chosen.length),
-        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapWord(at, wordIdx, parts, start, chosen.length); } } }, p); })
-      : [el('span', { style: 'color:#666', text: 'Your story part will appear here. Then tap the word that opens the lock.' })]));
-    answerLine.replaceChildren(step.answer ? 'The lock opens with: ' : 'No answer chosen yet.', step.answer ? el('strong', { id: 'answer-shown', style: 'color:var(--lamp)', text: step.answer }) : '',
-      step.answer ? el('button', { class: 'chip', id: 'answer-clear', style: 'margin-left:10px', onclick: () => { set('answer', ''); drawPick(); } }, 'Clear') : '');
-  }
-  // Tapping a word chooses it; tapping the word right after the choice adds it (up to the limit); anything else starts again
-  function tapWord(at, wordIdx, parts, start, len) {
-    const word = i => StepRules.norm(parts[wordIdx[i]]);
-    let from = at, to = at;
-    if (start >= 0 && at === start + len && len < T.answer.max_words) { from = start; to = at; }
-    else if (start >= 0 && at === start - 1 && len < T.answer.max_words) { from = at; to = start + len - 1; }
-    const ans = []; for (let i = from; i <= to; i++) if (word(i)) ans.push(word(i));
-    set('answer', ans.join(' ')); drawPick();
-  }
+  const storyCount = el('div', { class: 'count', id: 'story-count', text: storyCountText() });
   const ex = T.example;
   const mapBox = el('div', { class: 'map', id: 'map' });
   const drawMap = () => mapBox.replaceChildren(mapSvg((x, y) => { step.x = x; step.y = y; step.tested = false; save(); drawMap(); drawSide(); }));
   const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
   mythSel.value = step.myth || '';
-  // The kinds on offer now, and the kinds that open later (shown, but not yet choosable)
-  const later = Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1);
-  const typeSel = el('select', { id: 'f-type', onchange: e => { step.type = e.target.value; step.question = ''; step.answer = ''; step.tested = false; save(); drawForm(); drawSide(); } },
+  // The kinds on offer now, and the kinds not on offer (opening later, or already used)
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false }); save(); drawForm(); drawSide(); } },
     el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
-    later.map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + ' (opens later)' })));
+    Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
   typeSel.value = step.type || '';
-  const hintField = field('hint_text', 'Your hint', { max: 240, placeholder: 'Point to the place, not the word.' });
+  redrawPick = () => {}; redrawChosen = () => {};
+  const fields = puzzleFields();
   form.replaceChildren(
     el('details', { class: 'card example', id: 'example' }, el('summary', { text: 'See a finished example first' }),
       el('p', { class: 'help', style: 'margin-top:8px', text: `${ex.place_name}. Borrowed from ${ex.myth}: ${ex.borrowed}` }), el('div', { class: 'page', text: ex.story }),
@@ -171,23 +299,18 @@ function drawForm() {
       ...field('place_name', 'Name of this place', { max: T.place_name.max_chars, after: drawMap }), el('label', { text: 'Where is it?' }), mapBox),
     card(2, 'Which myth are you borrowing from?', 'Your place should work the way one of this week\'s myths works. Choose one of the myths you finished, and say what you took from it.',
       el('label', { for: 'f-myth', text: 'Myth' }), mythSel, ...field('borrowed', 'What did you borrow from it? (one sentence)', { max: 240, placeholder: 'e.g. Someone takes something for others and pays a price.' })),
-    card(3, 'Write your story part', 'This is what a player reads when they arrive. Write it to "you." It should touch the trouble on your island. Everything a player needs to open your lock has to be in here.',
-      ...field('story', 'Your story part', { area: true, after: () => { if (step.type === 'lock') drawPick(); else storyCount.textContent = `${StepRules.count(step.story)} words (at least ${T.story.min_words}, at most ${T.story.max_words})`; } }), storyCount),
-    card(4, 'Choose your puzzle and make it', `This week you may choose from ${ALLOWED.length} kinds of puzzle. More kinds open as your island grows, and a kind you have used will not be offered again. Whatever you choose, its rules have to be in your story part.`,
+    card(3, 'Write your story part', 'This is what a player reads when they arrive. Write it to "you." It should touch the trouble on your island. The rules of your puzzle, and everything a player needs to solve it, have to be in here.',
+      ...field('story', 'Your story part', { area: true, after: () => { storyCount.textContent = storyCountText(); redrawPick(); } }), storyCount),
+    card(4, 'Choose your puzzle and make it', `You may choose from ${ALLOWED.length} kind${ALLOWED.length === 1 ? '' : 's'} of puzzle for this place. More kinds open as your island grows, and a kind you have used will not be offered again. Whatever you choose, its rules have to be in your story part.`,
       el('label', { for: 'f-type', text: 'Kind of puzzle' }), typeSel,
-      step.type ? el('p', { class: 'help', id: 'type-blurb', style: 'margin:8px 0 0' }, TYPES[step.type].blurb, ' ', el('strong', { text: TYPES[step.type].rule })) : null,
-      ...(step.type === 'lock' ? [...field('question', 'The question', { max: T.question.max_chars, placeholder: 'A question only a careful reader of your story part can answer.' }),
-        el('label', { text: `Tap the answer in your story part (up to ${T.answer.max_words} words in a row)` }), pick, answerLine]
-      : step.type === 'riddle' ? [el('div', { class: 'chips', style: 'margin-top:10px' }, (TYPES.riddle.starters || []).map(st => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-question'); if (!f.value.trim()) { f.value = st; set('question', f.value); } f.focus(); } }, st))),
-        ...field('question', 'Your riddle (it must also be in your story part, exactly as you write it here)', { max: 400, placeholder: 'Write the riddle, then copy it into your story part where someone asks it.' }),
-        ...field('answer', `The answer (up to ${T.answer.max_words} words)`, { max: 60, placeholder: 'What is it?' })]
-      : [])),
+      step.type ? el('p', { class: 'help', id: 'type-blurb', style: 'margin:8px 0 0' }, TYPES[step.type].blurb, ' ', el('strong', { text: TYPES[step.type].rule })) : null, ...fields),
     card(5, 'Write a hint', `A stuck player can buy your hint for ${HINT.cost} ${HINT.unit}. It should send them back to the right part of your story, not hand them the answer.`,
-      el('div', { class: 'chips' }, T.hint_starters.map(s => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-hint_text'); if (!f.value.trim()) { f.value = s + ' '; set('hint_text', f.value); } f.focus(); } }, s + ' …'))), ...hintField),
-    card(6, 'What does the player carry forward?', 'A player who opens your lock leaves with one thing. They will need it at the very end of your island, so think ahead.',
+      el('div', { class: 'chips' }, T.hint_starters.map(s => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-hint_text'); if (!f.value.trim()) { f.value = s + ' '; set('hint_text', f.value); } f.focus(); } }, s + ' …'))),
+      ...field('hint_text', 'Your hint', { max: 240, placeholder: 'Point to the place, not the word.' })),
+    card(6, 'What does the player carry forward?', 'A player who solves your puzzle leaves with one thing. They will need it at the very end of your island, so think ahead.',
       ...field('carry_name', 'Its name', { max: T.carry_name.max_chars, placeholder: 'An object from your story part' }), ...field('carry_line', 'One line: what is it?', { max: 200 }),
       ...field('plan', 'Thinking ahead: how will the player need it at the end of your island? (Only you and your teacher see this.)', { max: 300 })));
-  drawMap(); if (step.type === 'lock') drawPick(); else storyCount.textContent = `${StepRules.count(step.story)} words (at least ${T.story.min_words}, at most ${T.story.max_words})`;
+  drawMap(); redrawChosen(); drawPreview();
 }
 
 function drawSide() {
@@ -196,31 +319,68 @@ function drawSide() {
     el('ul', { class: 'list', id: 'checklist' }, checks.map(c => el('li', { class: c.ok ? 'ok' : '', 'data-key': c.key, text: c.text }))),
     el('p', { style: 'margin:12px 0 0' }, el('button', { class: 'btn go', id: 'go-play', disabled: left > 0, onclick: () => show('play') }, tested ? 'Play it again' : 'Play your own step')),
     el('p', { class: 'help', id: 'ready-line', style: 'margin:10px 0 0', text: left > 0 ? `${left} thing${left === 1 ? '' : 's'} to finish before you can play it.`
-      : tested ? 'This step is ready. In the game, this is when it would go to your crew and then to your teacher.' : 'Everything is filled in. Now open your own lock.' })));
+      : tested ? 'This step is ready. In the game, this is when it would go to your crew and then to your teacher.' : 'Everything is filled in. Now solve your own puzzle.' })));
+}
+
+// ── The trial bar: which week is being tried, and which kinds count as used. Not part of what a student sees. ──
+function drawTrial() {
+  const weeks = Object.keys(OPENS).map(Number).sort((a, b) => a - b);
+  const sel = el('select', { id: 'trial-week', onchange: e => { trial.week = Number(e.target.value); applyTrial(); } }, weeks.map(w => el('option', { value: w, text: 'Week ' + w })));
+  sel.value = String(trial.week);
+  const box = document.getElementById('trial'); box.style.display = '';
+  box.replaceChildren(el('div', {}, el('strong', { style: 'color:var(--bronze)', text: 'Trial settings (students do not see this)' }), el('label', { for: 'trial-week', text: 'Try it as: ' }), sel,
+    el('span', { text: 'Kinds already used on earlier steps:' }), Object.keys(TYPES).filter(k => TYPES[k].built).map(k => { const cb = el('input', { type: 'checkbox', id: 'used-' + k, onchange: e => { trial.used = trial.used.filter(x => x !== k); if (e.target.checked) trial.used.push(k); applyTrial(); } });
+      cb.checked = trial.used.indexOf(k) !== -1; return el('label', {}, cb, ' ' + TYPES[k].name); })));
+}
+function applyTrial() {
+  ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
+  if (ALLOWED.indexOf(step.type) === -1) { step.type = ''; step.tested = false; }
+  save(); drawForm(); show('build');
 }
 
 // ── Play ─────────────────────────────────────────────────────────────────────
 let run = null;
 function drawPlay() {
   if (!run) run = { purse: HINT.purse, hinted: false, misses: 0, open: false };
-  const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' });
-  const answer = el('input', { type: 'text', id: 'play-answer', maxlength: '80', placeholder: 'Type the answer', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') tryLock(); } });
-  function tryLock() {
-    if (!answer.value.trim()) return;
-    if (StepRules.matches(answer.value, step.answer)) { run.open = true; if (!step.tested) { step.tested = true; save(); } return drawPlay(); }
-    run.misses++; msg.replaceChildren(el('div', { class: 'msg bad', text: step.type === 'riddle' ? 'That is not it. Read the riddle again, slowly.' : 'The lock does not move. The answer is in what you just read.' })); answer.select();
-  }
-  const hintBox = el('div', { id: 'hint-box' });
-  const drawHint = () => hintBox.replaceChildren(run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
+  const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = step.type;
+  const opened = () => { run.open = true; if (!step.tested) { step.tested = true; save(); } drawPlay(); };
+  const miss = text => { run.misses++; msg.replaceChildren(el('div', { class: 'msg bad', text })); };
+  const hintBox = el('div', { id: 'hint-box', style: 'margin-top:10px' }, run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
     : el('button', { class: 'btn', id: 'buy-hint', disabled: run.purse < HINT.cost, onclick: () => { run.purse -= HINT.cost; run.hinted = true; drawPlay(); } }, `Buy a hint (costs ${HINT.cost} ${HINT.unit})`));
-  drawHint();
+  let puzzle;
+  if (k === 'order') {
+    // Three wheels, each turning through the same six things (in ABC order, so the order gives nothing away)
+    const opts = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter(Boolean).sort(), at = [0, 0, 0];
+    const wheels = el('div', { class: 'wheels' }, at.map((_, d) => { const face = el('div', { class: 'face', id: 'wheel-' + d }); const paint = () => { face.textContent = opts[at[d]]; face.dataset.key = opts[at[d]]; }; paint();
+      const turn = by => { at[d] = (at[d] + by + opts.length) % opts.length; paint(); msg.replaceChildren(); };
+      return el('div', { class: 'wheel' }, el('button', { 'aria-label': `Turn wheel ${d + 1} back`, onclick: () => turn(-1) }, '◀'), face, el('button', { class: 'next', 'aria-label': `Turn wheel ${d + 1} on`, onclick: () => turn(1) }, '▶')); }));
+    puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), wheels,
+      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: () => at.every((i, d) => opts[i] === StepRules.norm(step.items[d])) ? opened() : miss('The wheels grind and stop. The order is in what you just read.') }, 'Try the wheels'))];
+  } else if (k === 'stones') {
+    const stones = StepRules.stair(step.target, step.stones, T.stones.total), need = step.stones.length, chosen = new Set();
+    const tally = el('div', { class: 'count', id: 'tally', style: 'margin:8px 0' }), go = el('button', { class: 'btn go', id: 'try-lock', disabled: true, onclick: () => {
+      const total = [...chosen].reduce((a, i) => a + stones[i], 0); if (total === step.target) return opened(); chosen.clear(); paint(); miss('You land on the wrong number. The stones rattle back into place.'); } }, 'Cross on these stones');
+    const grid = el('div', { class: 'stones' }, stones.map((n, i) => el('button', { class: 'stone', 'aria-pressed': 'false', 'data-i': i, onclick: () => { if (chosen.has(i)) chosen.delete(i); else if (chosen.size < need) chosen.add(i); msg.replaceChildren(); paint(); } }, (n > 0 ? '+' : '−') + Math.abs(n))));
+    function paint() { grid.querySelectorAll('.stone').forEach(b => b.setAttribute('aria-pressed', chosen.has(Number(b.dataset.i)) ? 'true' : 'false'));
+      tally.replaceChildren(`Stones chosen: ${chosen.size} of ${need} · They add up to `, el('strong', { id: 'sum-total', text: String([...chosen].reduce((a, i) => a + stones[i], 0)) })); go.disabled = chosen.size !== need; }
+    paint();
+    puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), grid, tally, go];
+  } else {
+    const answer = el('input', { type: 'text', id: 'play-answer', maxlength: '80', placeholder: 'Type the answer', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') tryIt(); } });
+    const tryIt = () => { if (!answer.value.trim()) return; if (StepRules.matches(answer.value, step.answer)) return opened();
+      miss(k === 'riddle' ? 'That is not it. Read the riddle again, slowly.' : k === 'word' ? 'That is not what it says. Check each sign against the key.' : k === 'picture' ? 'That is not it. Look at the picture again.' : 'The lock does not move. The answer is in what you just read.'); answer.select(); };
+    puzzle = [k === 'word' ? [el('p', { style: 'font-weight:600', text: step.question }), codedView(step.answer, step.code), keyView(step.code)] : null,
+      k === 'picture' ? el('img', { class: 'pic', id: 'play-pic', src: step.image, alt: 'A drawing by the author of this place', style: 'margin:10px 0' }) : null,
+      el('label', { for: 'play-answer', id: 'play-question', text: k === 'riddle' ? 'Answer the riddle: ' + step.question : k === 'word' ? 'What does it say?' : step.question }), answer,
+      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: tryIt }, k === 'lock' ? 'Try the lock' : 'Try your answer'))];
+  }
   const left = el('div', {}, el('div', { class: 'card' }, el('div', { class: 'map', style: 'cursor:default' }, mapSvg(null))),
     el('div', { class: 'card' }, el('span', { class: 'purse', id: 'purse', text: `You have ${run.purse} ${HINT.unit}.` }), el('span', { class: 'help', text: ' A hint costs something, so read first.' })));
   const right = el('div', { class: 'card' }, el('h2', { id: 'play-place', text: step.place_name }), el('div', { class: 'page', id: 'play-story', style: 'margin-top:8px;white-space:pre-wrap', text: step.story }),
-    run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: 'The lock opens.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
-      el('p', { class: 'help', style: 'margin-top:10px', text: `You opened it with ${run.misses} wrong ${run.misses === 1 ? 'try' : 'tries'}${run.hinted ? ' and one hint' : ' and no hint'}.` }),
+    run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: k === 'lock' ? 'The lock opens.' : 'That is it. The way is open.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
+      el('p', { class: 'help', style: 'margin-top:10px', text: `You solved it with ${run.misses} wrong ${run.misses === 1 ? 'try' : 'tries'}${run.hinted ? ' and one hint' : ' and no hint'}.` }),
       el('p', {}, el('button', { class: 'btn', onclick: () => show('build') }, '← Back to building'), ' ', el('button', { class: 'btn', id: 'play-again', onclick: () => { run = null; drawPlay(); } }, 'Play again'))]
-      : [el('label', { for: 'play-answer', id: 'play-question', text: step.type === 'riddle' ? 'Answer the riddle: ' + step.question : step.question }), answer, el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: tryLock }, 'Try the lock')), msg, hintBox]);
+      : [...puzzle.flat().filter(Boolean), msg, hintBox]);
   box.replaceChildren(left, right);
 }
 
@@ -236,22 +396,24 @@ function show(which) {
 
 (async () => {
   if (!token) { location.href = '/index.html'; return; }
-  if (localStorage.getItem('userType') !== 'teacher') document.getElementById('leave').href = '/island.html';
+  const teacher = localStorage.getItem('userType') === 'teacher';
+  if (!teacher) document.getElementById('leave').href = '/island.html';
   try {
     const r = await fetch('/api/practice/template', { headers: H }); const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'The step builder could not be loaded.');
     T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {};
-    // The kinds of puzzle offered for this step: those opened by this week, less any already used on earlier steps.
-    // This trial has no earlier steps, so nothing has been used yet.
-    ALLOWED = StepRules.choices(OPENS, TYPES, T.week || 1, []);
-    if (ALLOWED.indexOf(step.type) === -1) step.type = '';
   } catch (e) { const f = document.getElementById('fatal'); f.style.display = ''; f.textContent = e.message; return; }
-  document.getElementById('title').textContent = T.title;
+  // The kinds of puzzle offered for this step: those opened by this week, less any already used on earlier steps.
+  // In this trial the teacher sets the week and the used kinds in the bar above the form.
+  if (!teacher) trial = { week: T.week || 1, used: [] };
+  ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
+  if (ALLOWED.indexOf(step.type) === -1) step.type = '';
+  document.getElementById('title').textContent = 'Build a step of your island';
   const goal = document.getElementById('goal'); goal.style.display = ''; goal.replaceChildren(el('div', { id: 'goal-line', text: T.goal }));
+  if (teacher) drawTrial();
   document.getElementById('tab-build').onclick = () => show('build');
   document.getElementById('tab-play').onclick = () => show('play');
-  document.getElementById('start-over').onclick = () => { if (!confirm('Clear everything on this form and start again?')) return;
-    step = { type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false }; save(); drawForm(); show('build'); };
+  document.getElementById('start-over').onclick = () => { if (!confirm('Clear everything on this form and start again?')) return; step = BLANK(); save(); drawForm(); show('build'); };
   drawForm(); show('build');
 })();
 </script>

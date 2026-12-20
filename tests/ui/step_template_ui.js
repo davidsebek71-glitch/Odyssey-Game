@@ -64,7 +64,7 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await t.fill('#f-carry_line', 'A shuttle whose thread never runs out.');
   check((await left('plan')) && (await t.isDisabled('#go-play')), 'without the thinking-ahead line it still cannot be played');
   await t.fill('#f-plan', 'The player will need the thread to find the way back out of the last place.');
-  check((await t.locator('#checklist li.ok').count()) === 11 && (await left('tested')) && !(await t.isDisabled('#go-play')) && /Now open your own lock/.test(await t.textContent('#ready-line')), 'everything filled in: eleven of twelve ticked, and the author is told to open their own lock');
+  check((await t.locator('#checklist li.ok').count()) === 11 && (await left('tested')) && !(await t.isDisabled('#go-play')) && /Now solve your own puzzle/.test(await t.textContent('#ready-line')), 'everything filled in: eleven of twelve ticked, and the author is told to open their own lock');
   await t.screenshot({ path: `${SC}/2-filled-form.png`, fullPage: true });
 
   // ── Play it
@@ -107,7 +107,90 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   check(/That is not it\. Read the riddle again/.test(await t.textContent('#play-msg')), 'a wrong answer to a riddle');
   await t.fill('#play-answer', 'River'); await t.click('#try-lock');
   await t.waitForSelector('#carried');
-  check(/The lock opens/.test(await t.textContent('#lock-open')), '"River" opens a riddle whose answer was written "a river"');
+  check(/That is it\. The way is open\./.test(await t.textContent('#lock-open')), '"River" solves a riddle whose answer was written "a river"');
+  await t.click('#tab-build');
+
+  // ── Later weeks: the trial bar opens more kinds, and a kind already used drops off the list
+  check(/Trial settings \(students do not see this\)/.test(await t.textContent('#trial')), 'a bar above the form lets the teacher choose the week being tried');
+  await t.selectOption('#trial-week', '2');
+  await t.waitForSelector('#f-type');
+  check((await t.locator('#f-type option:not([disabled])').count()) === 4 && /A word puzzle/.test(await t.locator('#f-type option:not([disabled])').nth(3).textContent()), 'week 2 adds the word puzzle: three kinds on offer');
+  await t.check('#used-lock');
+  check((await t.locator('#f-type option:not([disabled])').count()) === 3 && /A lock to open \(already used\)/.test(await t.textContent('#f-type')) && /choose from 2 kinds/.test(await t.textContent('#card-4')), 'marking the lock as used takes it off the list: two kinds on offer again');
+  await t.selectOption('#trial-week', '5');
+  check((await t.locator('#f-type option:not([disabled])').count()) === 6, 'week 5 offers the other five kinds');
+
+  // A word puzzle in pigpen
+  await t.selectOption('#f-type', 'word');
+  await t.fill('#f-question', 'Scratched under the frame, in signs you half remember:');
+  await t.locator('#pick .w', { hasText: /^spider$/ }).click();
+  await t.selectOption('#f-code', 'pigpen');
+  check((await t.locator('#coded svg').count()) === 6 && (await t.locator('#code-key span').count()) === 26 && !(await left('answer')), 'tapping "spider" and choosing pigpen shows six signs and a 26-letter key: the game did the coding');
+  await t.screenshot({ path: `${SC}/6-word-pigpen.png`, fullPage: true });
+  await t.selectOption('#f-code', 'atbash');
+  check((await t.textContent('#coded')) === 'HKRWVI', 'changing the code to atbash rewrites it (HKRWVI)');
+  await t.fill('#f-hint_text', 'Match each sign to the key, one letter at a time.');
+  await t.click('#go-play');
+  await t.waitForSelector('#play-answer');
+  check((await t.textContent('#play #coded')) === 'HKRWVI' && (await t.locator('#play #code-key span').count()) === 26 && (await t.textContent('#play-question')) === 'What does it say?', 'the player sees the coded word, the key, and "What does it say?"');
+  await t.fill('#play-answer', 'Spider'); await t.click('#try-lock');
+  await t.waitForSelector('#carried');
+  check(/The way is open/.test(await t.textContent('#lock-open')), 'typing the decoded word solves it');
+  await t.click('#tab-build');
+
+  // Things in order
+  await t.selectOption('#f-type', 'order');
+  await t.fill('#f-question', 'Set the wheels to what you see as you come in, first to last.');
+  for (const w of [/^tapestry$/, /^spider$/, /^shuttle$/]) await t.locator('#pick .w', { hasText: w }).first().click();
+  check(/First: tapestry/.test(await t.textContent('#seq')) && /Third: shuttle/.test(await t.textContent('#seq')) && (await left('fair')), 'tapping three things fills First, Second and Third; decoys are still needed');
+  await t.fill('#f-decoy-0', 'owl'); await t.fill('#f-decoy-1', 'thread'); await t.fill('#f-decoy-2', 'dragon');
+  check((await left('fair')) && /named in your story part too/.test(await t.textContent('#checklist li[data-key="fair"]')), 'a decoy the story part never names is held back');
+  await t.fill('#f-decoy-2', 'girl');
+  await t.fill('#f-hint_text', 'Read the story part from the top and note each thing as it appears.');
+  check(!(await left('fair')) && !(await t.isDisabled('#go-play')), 'three decoys from the story part pass');
+  await t.click('#go-play');
+  await t.waitForSelector('.wheel');
+  check((await t.locator('.wheel').count()) === 3 && (await t.textContent('#wheel-0')) === 'girl', 'the player gets three wheels, each starting on the first of six things in ABC order');
+  await t.click('#try-lock');
+  check(/The wheels grind and stop/.test(await t.textContent('#play-msg')), 'three of the same: the wheels grind and stop');
+  const turnTo = async (d, key) => { for (let i = 0; i < 7 && (await t.getAttribute('#wheel-' + d, 'data-key')) !== key; i++) await t.locator('.wheel').nth(d).locator('.next').click(); };
+  await turnTo(0, 'tapestry'); await turnTo(1, 'spider'); await turnTo(2, 'shuttle');
+  await t.screenshot({ path: `${SC}/7-order-play.png`, fullPage: true });
+  await t.click('#try-lock');
+  await t.waitForSelector('#carried');
+  await t.click('#tab-build');
+
+  // Stepping stones
+  await t.selectOption('#f-type', 'stones');
+  await t.fill('#f-question', 'Choose six stones and arrive on exactly the hundredth step.');
+  await t.fill('#f-target', '100'); await t.fill('#f-stones', '38, -12, 45, 23, 13');
+  check((await left('answer')) && /add up to 107, not 100/.test(await t.textContent('#checklist li[data-key="answer"]')) && /Your stones add up to 107/.test(await t.textContent('#stones-sum')), 'stones that do not reach the number: the form says what they add up to');
+  await t.fill('#f-stones', '38, -12, 45, -7, 23, 13');
+  check(!(await left('answer')) && (await left('fair')) && /has to be in your story part, written in digits/.test(await t.textContent('#checklist li[data-key="fair"]')) && (await t.locator('#preview .stone').count()) === 12, 'the right stones pass, the game shows the full stair of twelve, and the number still has to be in the story part');
+  await t.fill('#f-story', STORY + ' The cliff path has 100 steps, and the last one is loose.');
+  await t.fill('#f-hint_text', 'Some stones take you backward. You will need two of those.');
+  check(!(await left('fair')) && !(await t.isDisabled('#go-play')), 'with 100 written into the story part it passes');
+  await t.click('#go-play');
+  await t.waitForSelector('#play .stone');
+  check((await t.locator('#play .stone').count()) === 12 && (await t.isDisabled('#try-lock')), 'the player sees twelve stones and must choose six');
+  for (const label of ['+38', '−12', '+45', '−7', '+23', '+13']) await t.locator('#play .stone', { hasText: new RegExp('^' + label.replace('+', '\\+') + '$') }).click();
+  check((await t.textContent('#sum-total')) === '100', 'the six right stones add up to 100');
+  await t.click('#try-lock');
+  await t.waitForSelector('#carried');
+  await t.click('#tab-build');
+
+  // A picture puzzle
+  await t.selectOption('#f-type', 'picture');
+  await t.setInputFiles('#f-image', ENV.REPO + '/public/images/classical/Psyche/palace_bg.png');
+  await t.waitForSelector('#pic');
+  await t.fill('#f-subject', 'tapestry'); await t.fill('#f-question', 'How many pillars stand in the hall?'); await t.fill('#f-answer', '6');
+  await t.fill('#f-hint_text', 'Count along the left wall first, then the right.');
+  check(!(await left('answer')) && !(await left('fair')) && !(await t.isDisabled('#go-play')), 'a photo, a subject the story part names, a question and an answer pass');
+  await t.click('#go-play');
+  await t.waitForSelector('#play-pic');
+  await t.fill('#play-answer', '6'); await t.click('#try-lock');
+  await t.waitForSelector('#carried');
+  check(true, 'the player sees the picture and answers from it');
   await t.click('#tab-build');
   await t.click('#start-over');
   check((await t.inputValue('#f-place_name')) === '' && (await t.locator('#checklist li.ok').count()) === 1, 'Start over clears the form');

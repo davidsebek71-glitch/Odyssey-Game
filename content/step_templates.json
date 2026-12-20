@@ -8,7 +8,8 @@
     "Served by routes/practice.js. The checks are the pure functions in public/js/step_rules.js. Nothing is stored on the server: the trial page keeps the draft in the browser.",
     "types: the kinds of puzzle a step can have. A type with \"built\": false is planned and not yet offered. Each type says what the student is told and which tools the form gives.",
     "opens: which types open in which week of the island. A student is offered every type opened so far, less the types they have already used on earlier steps (David, December 20, 2026), so each step is a new kind of puzzle. Week 1 offers two easy ones.",
-    "The puzzle's rules must be in the story part (David, December 20, 2026): for a lock, the answer is a word in the story part; for a riddle, the riddle itself is asked in the story part, word for word."
+    "The puzzle's rules must be in the story part (David, December 20, 2026): for a lock, the answer is a word in the story part; for a riddle, the riddle itself is asked in the story part, word for word.",
+    "Trying it: the teacher can set which week is being tried and which kinds count as already used, at the top of the trial page. That is for the trial only; in the game the week comes from the class and the used kinds from the student's own earlier steps."
   ],
   "open_to": "teacher",
   "hint": {
@@ -84,6 +85,15 @@
     "riddle": {
       "min_words": 6,
       "max_words": 60
+    },
+    "lead": {
+      "min_chars": 10,
+      "max_chars": 200
+    },
+    "stones": {
+      "min": 3,
+      "max": 6,
+      "total": 12
     }
   },
   "types": {
@@ -107,23 +117,34 @@
     },
     "word": {
       "name": "A word puzzle",
-      "built": false,
-      "blurb": "A secret word from your story part, hidden in a code or scrambled. The game does the coding for you."
+      "built": true,
+      "blurb": "A secret word from your story part, written in a code or scrambled. The game does the coding for you, and shows the player the key.",
+      "rule": "The secret word has to be in your story part.",
+      "codes": {
+        "morse": "Morse code",
+        "pigpen": "Pigpen cipher",
+        "atbash": "Atbash (the alphabet backwards)",
+        "numbers": "Numbers for letters (A is 1)",
+        "scramble": "Scrambled letters"
+      }
     },
     "order": {
       "name": "Things in order",
-      "built": false,
-      "blurb": "Three things your story part names, set in the right order, like turning a lock."
+      "built": true,
+      "blurb": "The player sets three wheels to three things your story part names, in the right order, like turning a lock.",
+      "rule": "All six things, the three right ones and the three decoys, have to be named in your story part."
     },
     "stones": {
       "name": "Stepping stones",
-      "built": false,
-      "blurb": "A bit of math: the player picks the stones that reach a number your story part gives."
+      "built": true,
+      "blurb": "A bit of math. The player chooses stepping stones that add up to a number your story part gives. You choose the stones that work, and the game adds others.",
+      "rule": "The number the player has to reach has to be in your story part."
     },
     "picture": {
       "name": "A picture puzzle",
-      "built": false,
-      "blurb": "The answer is a detail in your own drawing."
+      "built": true,
+      "blurb": "The answer is a detail in your own drawing. Your teacher will check that it can be found.",
+      "rule": "Your story part has to name the thing the picture shows."
     }
   },
   "opens": {

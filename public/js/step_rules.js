@@ -16,6 +16,32 @@
   var bare = function (t) { return norm(t).replace(/^(a|an|the) /, ''); };
   var matches = function (given, answer) { var a = bare(answer); return !!a && bare(given) === a; };
 
+  // ── Codes for a word puzzle. The student types nothing but the word; the game writes it in code. ──
+  var MORSE = { a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....', i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.', q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-', y: '-.--', z: '--..' };
+  var letters = function (t) { return norm(t).replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); };
+  // A small repeatable source of numbers, so the same word or stair always comes out the same way
+  function seeded(text) { var h = 2166136261; String(text).split('').forEach(function (c) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); });
+    return function () { h += 0x6D2B79F5; var x = Math.imul(h ^ (h >>> 15), 1 | h); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(list, rnd) { var a = list.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  // The word in code, as text. (Pigpen is drawn, so it comes back as the plain letters for the page to draw.)
+  function encode(word, code) {
+    var w = letters(word), parts = w.split(' ');
+    if (code === 'morse') return parts.map(function (p) { return p.split('').map(function (c) { return MORSE[c]; }).join('  '); }).join('   /   ');
+    if (code === 'atbash') return parts.map(function (p) { return p.split('').map(function (c) { return String.fromCharCode(219 - c.charCodeAt(0)); }).join(''); }).join(' ').toUpperCase();
+    if (code === 'numbers') return parts.map(function (p) { return p.split('').map(function (c) { return c.charCodeAt(0) - 96; }).join(' '); }).join('   /   ');
+    if (code === 'scramble') return parts.map(function (p) { var rnd = seeded(p), out = p, n = 0; while (out === p && p.length > 1 && n++ < 20) out = shuffle(p.split(''), rnd).join(''); return out; }).join(' ').toUpperCase();
+    return w;
+  }
+  // The stair a player sees: the author's stones plus others the game adds, mixed, the same every time.
+  // The added stones never repeat one of the author's.
+  function stair(target, mine, total) {
+    var own = (mine || []).map(Number), rnd = seeded(target + ':' + own.join(',')), out = own.slice(), tries = 0;
+    while (out.length < (total || 12) && tries++ < 500) { var n = Math.round((rnd() * 2 - 0.7) * Math.max(20, Math.abs(target) * 0.6)); if (n !== 0 && out.indexOf(n) === -1) out.push(n); }
+    return shuffle(out, rnd);
+  }
+  // Numbers typed as "38, -12, 45": whole numbers only
+  function numbers(text) { return String(text || '').split(/[\s,;]+/).filter(Boolean).map(function (x) { return /^[+-]?\d+$/.test(x.replace('−', '-')) ? parseInt(x.replace('−', '-'), 10) : NaN; }); }
+
   // Which kinds of puzzle a student may choose for this step: every kind opened by this week, less the kinds
   // already used on earlier steps, and only kinds that are built. `opens` is { "1": ["lock","riddle"], "2": [...] }.
   function choices(opens, types, week, used) {
@@ -49,11 +75,40 @@
       add('question', rw >= lim.min_words && rw <= lim.max_words && holds(s.story, q), rw < lim.min_words ? 'Write your riddle (at least ' + lim.min_words + ' words).' : rw > lim.max_words ? 'Keep your riddle to ' + lim.max_words + ' words.' : 'Your riddle has to be asked in your story part, word for word. Copy it in where someone asks it.', 'The riddle is asked in your story part.');
       add('answer', an >= 1 && an <= t.answer.max_words, !an ? 'Type the answer to your riddle.' : 'Keep the answer to ' + t.answer.max_words + ' words.', 'The riddle has its answer.');
       add('fair', !(an && (holds(q, a) || holds(q, bare(a)))), 'Your riddle says its own answer. Take the answer out of the riddle.', 'The riddle does not say its own answer.');
+    } else if (kind === 'word') {
+      // A secret word from the story part, which the game writes in code
+      var lead = t.lead || { min_chars: 10, max_chars: 200 }, codes = ['morse', 'pigpen', 'atbash', 'numbers', 'scramble'];
+      add('question', q.length >= lead.min_chars && q.length <= lead.max_chars, 'Write what the player is told about the coded message (where it is, who left it).', 'The player is told about the coded message.');
+      add('answer', an >= 1 && an <= t.answer.max_words && holds(s.story, a) && letters(a) === a && codes.indexOf(s.code) !== -1, !an ? 'Choose the secret word: tap it in your story part.' : !holds(s.story, a) ? 'The secret word has to be in your story part.' : letters(a) !== a ? 'A coded word can only have letters in it. Choose a word without numbers.' : 'Choose which code to write it in.', 'The secret word is in your story part, and has its code.');
+      add('fair', !(an && holds(q, a)), 'What you tell the player gives the secret word away. Take it out.', 'The secret word is not given away.');
+    } else if (kind === 'order') {
+      // Three things from the story part in order, and three decoys the story part also names
+      var items = (s.items || []).map(norm).filter(Boolean), decoys = (s.decoys || []).map(norm).filter(Boolean), all = items.concat(decoys);
+      var lead2 = t.lead || { min_chars: 10, max_chars: 200 };
+      add('question', q.length >= lead2.min_chars && q.length <= lead2.max_chars, 'Write what the player is told to do (what the wheels are, and what order means here).', 'The player is told what to set the wheels to.');
+      add('answer', items.length === 3 && items.every(function (x) { return holds(s.story, x); }), items.length < 3 ? 'Tap three things in your story part, in the right order (' + items.length + ' of 3 chosen).' : 'All three things have to be in your story part.', 'Three things are chosen, in order.');
+      add('fair', decoys.length === 3 && decoys.every(function (x) { return holds(s.story, x); }) && all.filter(function (x, i) { return all.indexOf(x) === i; }).length === 6,
+        decoys.length < 3 ? 'Add three decoys: three other things your story part names (' + decoys.length + ' of 3).' : !decoys.every(function (x) { return holds(s.story, x); }) ? 'Each decoy has to be named in your story part too, or it is easy to rule out.' : 'A decoy cannot be the same as another choice.', 'Three decoys are named in your story part.');
+    } else if (kind === 'stones') {
+      // A number to reach, the stones that reach it, and the number named in the story part
+      var lim2 = t.stones || { min: 3, max: 6 }, mine = Array.isArray(s.stones) ? s.stones : [], tg = s.target, isNum = typeof tg === 'number' && isFinite(tg) && Math.floor(tg) === tg;
+      var lead3 = t.lead || { min_chars: 10, max_chars: 200 }, sum = mine.reduce(function (x, y) { return x + y; }, 0);
+      var clean = mine.length >= lim2.min && mine.length <= lim2.max && mine.every(function (n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n && n !== 0; }) && mine.filter(function (n, i) { return mine.indexOf(n) === i; }).length === mine.length;
+      add('question', q.length >= lead3.min_chars && q.length <= lead3.max_chars, 'Write what the player is told to do with the stones.', 'The player is told what to do.');
+      add('answer', isNum && clean && sum === tg, !isNum ? 'Give the number the player has to reach.' : !clean ? 'Give ' + lim2.min + ' to ' + lim2.max + ' different whole numbers for your stones, with commas between them. A stone that slides back is a minus number.' : 'Your stones add up to ' + sum + ', not ' + tg + '. Change a stone or the number.', 'Your stones add up to the number.');
+      add('fair', isNum && holds(s.story, String(Math.abs(tg))), 'The number the player has to reach (' + (isNum ? tg : '?') + ') has to be in your story part, written in digits.', 'The number is in your story part.');
+    } else if (kind === 'picture') {
+      // A drawing, a question about it, and the thing it shows named in the story part
+      var subj = norm(s.subject);
+      add('question', q.length >= t.question.min_chars && q.length <= t.question.max_chars, 'Write the question the player answers from your picture.', 'The picture has its question.');
+      add('answer', !!s.image && an >= 1 && an <= t.answer.max_words, !s.image ? 'Add a photo of your drawing.' : !an ? 'Type the exact answer.' : 'Keep the answer to ' + t.answer.max_words + ' words.', 'There is a picture and an answer.');
+      add('fair', !!subj && holds(s.story, subj) && !(an && holds(q, a)), !subj ? 'Say what your picture shows, in a word or two from your story part.' : !holds(s.story, subj) ? 'Your story part has to name what the picture shows ("' + subj + '").' : 'Your question gives the answer away.', 'Your story part names what the picture shows.');
     } else {
       add('question', q.length >= t.question.min_chars && q.length <= t.question.max_chars, 'Write the question that is the lock.', 'The lock has its question.');
       add('answer', an >= 1 && an <= t.answer.max_words && holds(s.story, a), !an ? 'Choose the answer: tap a word in your story part.' : an > t.answer.max_words ? 'Keep the answer to ' + t.answer.max_words + ' words.' : 'The answer has to be in your story part, word for word. A player can only find what you wrote.', 'The answer is in your story part.');
       add('fair', !(an && holds(q, a)), 'Your question gives the answer away. Take the answer out of the question.', 'The question does not give the answer away.');
     }
+    if (kind === 'order' || kind === 'stones') { a = ''; an = 0; }   // these have no single answer word for a hint to give away
     var h = count(s.hint_text);
     add('hint', h >= t.hint_text.min_words && h <= t.hint_text.max_words && !(an && holds(s.hint_text, a)), an && holds(s.hint_text, a) ? 'Your hint gives the answer away. Point the player to the place, not the word.' : 'Write a hint a stuck player can buy (' + t.hint_text.min_words + ' to ' + t.hint_text.max_words + ' words).', 'There is a hint that does not give the answer away.');
     var cn = String(s.carry_name || '').trim(), cl = count(s.carry_line);
@@ -65,5 +120,5 @@
   }
   var ready = function (step, t, allowed) { return check(step, t, allowed).every(function (c) { return c.ok; }); };
 
-  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, choices: choices, check: check, ready: ready };
+  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
 });
