@@ -37,15 +37,18 @@
   .panel { background: var(--panel); border-left: 1px solid var(--line); padding: 22px 24px 30px; overflow-y: auto; }
   .panel h2 { font-family: 'Cinzel', serif; font-weight: 600; color: var(--bronze); font-size: 1.3rem; letter-spacing: 0.06em; margin: 0 0 4px; }
   .panel h3 { font-family: 'Cinzel', serif; font-weight: 600; font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
-  .story { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.22rem; line-height: 1.55; }
+  /* Everything a visitor reads is black print on a white page (David, December 20) */
+  .story { font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem; line-height: 1.6; background: #ffffff; color: #111111; border-radius: 8px; padding: 14px 16px; margin: 8px 0; }
   .story p { margin: 0 0 0.8em; }
-  .story p.quote { font-style: italic; padding-left: 14px; border-left: 2px solid var(--bronze-dim); color: #efe7cf; }
+  .story p:last-child { margin-bottom: 0; }
+  .story p.quote { font-style: italic; padding-left: 14px; border-left: 3px solid #8a6a2a; color: #111111; }
   .carving { font-family: 'Cinzel', serif; letter-spacing: 0.12em; color: var(--lamp); text-align: center; margin: 14px 0; }
+  .story .carving { color: #111111; font-weight: 700; }
   .trouble { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: rgba(201,162,90,0.06); margin: 12px 0 4px; }
   .trouble .label, .tag { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bronze); font-weight: 600; }
-  .msg { margin: 12px 0; padding: 10px 12px; border-radius: 6px; line-height: 1.5; }
-  .msg.bad { border: 1px solid rgba(217,138,122,0.5); background: rgba(217,138,122,0.08); }
-  .msg.good { border: 1px solid rgba(154,211,166,0.5); background: rgba(154,211,166,0.08); }
+  .msg { margin: 12px 0; padding: 10px 12px; border-radius: 6px; line-height: 1.5; background: #ffffff; color: #111111; }
+  .msg.bad { border-left: 6px solid #b3402e; }
+  .msg.good { border-left: 6px solid #2e7d46; }
   .choices { display: grid; gap: 8px; margin-top: 10px; }
   .choices .btn { text-align: left; }
   .stones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -63,8 +66,9 @@
   .hollow .icon { font-size: 1.6rem; }
   .carry { border: 1px solid var(--line); background: rgba(201,162,90,0.08); border-radius: 8px; padding: 8px 10px; cursor: pointer; text-align: left; }
   .carry[disabled] { opacity: 0.35; cursor: default; }
-  .relic { border: 1px solid var(--bronze-dim); border-radius: 8px; padding: 12px 14px; background: rgba(243,211,138,0.07); margin-top: 10px; }
-  .relic .name { font-family: 'Cinzel', serif; color: var(--lamp); letter-spacing: 0.05em; }
+  .relic { border: 2px solid var(--bronze); border-radius: 8px; padding: 12px 14px; background: #ffffff; color: #111111; margin-top: 10px; }
+  .relic .tag { color: #6b4e12; }
+  .relic .name { font-family: 'Cinzel', serif; color: #111111; font-weight: 700; letter-spacing: 0.05em; }
   .notes { margin-top: 22px; border-top: 1px dashed var(--line); padding-top: 12px; font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
   .notes summary { cursor: pointer; color: var(--bronze); }
   .bag { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: #0a1719; min-height: 74px; flex-wrap: wrap; }
@@ -182,7 +186,7 @@ function draw() { drawMap(); drawBag(); const p = document.getElementById('panel
 function drawBeach(p) {
   const left = island.sites.length - held();
   p.replaceChildren(el('h2', { text: island.title }),
-    el('div', { class: 'trouble', id: 'trouble' }, el('div', { class: 'label', text: 'The trouble on this island' }), el('div', { class: 'story', style: 'margin-top:4px' }, el('p', { style: 'margin:0', text: island.trouble }))),
+    el('div', { class: 'trouble', id: 'trouble' }, el('div', { class: 'label', text: 'The trouble on this island' }), el('div', { class: 'story', style: 'margin:6px 0 0' }, el('p', { text: island.trouble }))),
     el('h3', { text: 'The grey beach' }), story(island.arrival),
     el('p', { id: 'beach-next', style: 'color:var(--muted);line-height:1.5', text: state.ended ? 'The island is awake. You can start over to play it again.'
       : left === 0 ? 'You carry three things. The cold hearth is waiting.' : `Choose a place on the map. ${left === island.sites.length ? 'Three places' : left === 1 ? 'One place' : 'Two places'} still hold${left === 1 ? 's' : ''} something you need.` }));
@@ -298,7 +302,7 @@ function arrive() {
   if (state.arrived) { veil.replaceChildren(); return; }
   veil.replaceChildren(el('div', { class: 'veil', id: 'arrival' }, el('div', { class: 'card' }, el('h2', { text: island.title }),
     el('div', { class: 'story' }, el('p', { text: 'This is an island someone built for you to play. Something is wrong here. Explore it, read what its people left behind, and find what you need to put it right.' }),
-      el('p', { style: 'color:var(--muted)', text: 'Every answer is in something you can read. If you guess, the island will send you back to the beach.' })),
+      el('p', { text: 'Every answer is in something you can read. If you guess, the island will send you back to the beach.' })),
     el('button', { class: 'btn go', id: 'step-ashore', onclick: () => { state.arrived = true; save(); arrive(); } }, 'Step ashore'))));
 }
 
