@@ -1218,6 +1218,10 @@ function ensureLaunchSetTables() {
       )
     `);
     db.run(`CREATE INDEX IF NOT EXISTS idx_island_steps_status ON island_steps(status)`);
+    // A crewmate's play-test of a step (the mini game kind): who played it and which fixed answer they gave
+    const stepCols = (db.exec("PRAGMA table_info(island_steps)")[0] || { values: [] }).values.map(c => c[1]);
+    if (stepCols.length && !stepCols.includes('playtested_by')) db.run('ALTER TABLE island_steps ADD COLUMN playtested_by INTEGER');
+    if (stepCols.length && !stepCols.includes('playtest_result')) db.run('ALTER TABLE island_steps ADD COLUMN playtest_result TEXT');
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

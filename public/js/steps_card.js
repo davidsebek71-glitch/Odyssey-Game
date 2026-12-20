@@ -19,10 +19,12 @@
   var STATUS = {
     approved: 'Approved. This place is part of your island.',
     submitted: 'With your teacher.',
+    playtest: 'With your crew for a play-test.',
     returned: 'Your teacher sent it back.',
     draft: ''
   };
 
+  var tests = [];
   function draw(d) {
     if (!d || !d.open) { box.style.display = 'none'; return; }
     var kids = [el('strong', { id: 'step-card-title', text: 'This week: build the first place on your island' })];
@@ -45,13 +47,17 @@
       kids.push(el('div', { style: 'margin-top:8px' }, [el('a', { id: 'step-card-go', href: '/step_builder.html', style: 'display:inline-block;padding:6px 14px;border-radius:6px;background:#c9a25a;color:#1a1408;font-weight:600;text-decoration:none',
         text: !s ? 'Build your first place' : s.status === 'draft' || s.status === 'returned' ? 'Keep building' : 'Open or change it' })]));
     }
+    // Crewmates' mini games waiting for a play-test
+    if (tests.length) kids.push(el('div', { id: 'step-card-playtests', style: 'margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.16)' }, [el('strong', { text: 'Your crew needs a play-test' })].concat(tests.map(function (t) {
+      return el('div', { style: 'margin-top:6px' }, [el('a', { class: 'step-card-playtest', href: '/step_builder.html?playtest=' + t.step_id, style: 'color:#f0c75e', text: 'Play-test ' + t.student_name + '\'s place, "' + t.title + '"' })]); }))));
     while (box.firstChild) box.removeChild(box.firstChild);
     kids.forEach(function (k) { box.appendChild(k); });
     box.style.display = ''; box.style.border = '1px solid rgba(201,162,90,0.45)'; box.style.borderRadius = '12px'; box.style.padding = '14px 16px'; box.style.background = 'rgba(201,162,90,0.06)';
   }
   function load() {
-    fetch('/api/steps/mine', { headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.ok ? r.json() : null; }).then(draw).catch(function () { /* the island works without this box */ });
+    var get = function (path) { return fetch(path, { headers: { Authorization: 'Bearer ' + token } }).then(function (r) { return r.ok ? r.json() : null; }); };
+    Promise.all([get('/api/steps/mine'), get('/api/steps/playtests')]).then(function (a) { tests = (a[1] && a[1].playtests) || []; draw(a[0]); })
+      .catch(function () { /* the island works without this box */ });
   }
   load();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });

@@ -33,8 +33,8 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   const left = async key => !(await t.locator(`#checklist li[data-key="${key}"]`).getAttribute('class') || '').includes('ok');
   check(/island that tells a story\. Classmates will play it/.test(await t.textContent('#goal-line')) && (await t.locator('#checklist li').count()) === 12 && (await t.locator('#checklist li.ok').count()) === 1 && (await t.isDisabled('#go-play')),
     'it opens on the goal, a six-part form, and a list of what is left; it cannot be played yet');
-  check((await t.locator('#f-type option:not([disabled])').count()) === 3 && (await t.locator('#f-type option[disabled]').count()) === 4 && /A word puzzle \(opens later\)/.test(await t.textContent('#f-type')) && /choose from 2 kinds of puzzle/.test(await t.textContent('#card-4')),
-    'the puzzle list offers two kinds this week and shows four more that open later');
+  check((await t.locator('#f-type option:not([disabled])').count()) === 3 && (await t.locator('#f-type option[disabled]').count()) === 5 && /A word puzzle \(opens later\)/.test(await t.textContent('#f-type')) && /choose from 2 kinds of puzzle/.test(await t.textContent('#card-4')),
+    'the puzzle list offers two kinds this week and shows five more that open later');
   check(/The Ash Shelf/.test(await t.textContent('#example')) && /Opens with: flock/.test(await t.textContent('#example')), 'a finished example can be opened');
   await t.screenshot({ path: `${SC}/1-empty-form.png`, fullPage: true });
 
@@ -200,8 +200,8 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   check((await t.locator('#f-type option:not([disabled])').count()) === 4 && /A word puzzle/.test(await t.locator('#f-type option:not([disabled])').nth(3).textContent()), 'week 2 adds the word puzzle: three kinds on offer');
   await t.check('#used-lock');
   check((await t.locator('#f-type option:not([disabled])').count()) === 3 && /A lock to open \(already used\)/.test(await t.textContent('#f-type')) && /choose from 2 kinds/.test(await t.textContent('#card-4')), 'marking the lock as used takes it off the list: two kinds on offer again');
-  await t.selectOption('#trial-week', '5');
-  check((await t.locator('#f-type option:not([disabled])').count()) === 6, 'week 5 offers the other five kinds');
+  await t.selectOption('#trial-week', '6');
+  check((await t.locator('#f-type option:not([disabled])').count()) === 7, 'week 6 offers the other six kinds');
 
   // A word puzzle in pigpen
   await t.selectOption('#f-type', 'word');
@@ -275,6 +275,38 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await t.waitForSelector('#carried');
   check(true, 'the player sees the picture and answers from it');
   await t.click('#tab-build');
+
+  // ── A mini game (opens week 3): a ready-made game made the author's own, with its survival clue in the story part
+  const CLUE = 'The old guide by the wall told every traveller the same thing: only the plain door leads out alive.';
+  await t.selectOption('#f-type', 'game');
+  check((await t.locator('#game-templates button').count()) === 3 && /survival clue/.test(await t.textContent('#type-blurb')) && (await t.locator('#game-room').count()) === 0, 'a mini game starts from one of three ready-made games');
+  await t.click('#game-tpl-two_doors'); await t.waitForSelector('#game-room');
+  check((await t.locator('#game-room .cell').count()) === 96 && (await t.locator('#game-things .thing').count()) === 3 && (await t.locator('#game-rules li').count()) === 3 && /When the player steps into Plain door, the player survives\./.test(await t.textContent('#game-rules')) && (await left('question')) && !(await left('answer')) && !(await left('fair')),
+    'choosing Two Doors shows its room, its three things and its rules in words; the game is built and can be survived, and the survival clue is still needed');
+  await t.fill('#thing-0-name', 'Blind weaver'); await t.selectOption('#thing-0-emoji', '👻');
+  await t.fill('#rule-0-text', 'Remember what the old guide said about the doors.');
+  check(/talks to Blind weaver, the player is told: "Remember what the old guide said about the doors\."/.test(await t.textContent('#game-rules')) && (await t.textContent('#game-room .cell[data-thing="guide"]')) === '👻', 'renaming a thing, choosing its picture and rewriting its words change the room and the rules');
+  await t.click('#game-room .cell[data-thing="guide"]'); await t.click('#game-room .cell[data-x="1"][data-y="6"]');
+  check((await t.getAttribute('#game-room .cell[data-x="1"][data-y="6"]', 'data-thing')) === 'guide', 'tapping a thing and then an empty square moves it');
+  await t.fill('#f-story', STORY + ' ' + CLUE);
+  await t.locator('#clue-list button', { hasText: 'only the plain door leads out alive' }).click();
+  await t.fill('#f-hint_text', 'Read again what the old guide told every traveller.');
+  check(!(await left('question')) && !(await left('hint')) && !(await t.isDisabled('#go-play')), 'tapping a sentence of the story part makes it the survival clue, and the step can be played');
+  await t.screenshot({ path: `${SC}/8-mini-game-build.png`, fullPage: true });
+  await t.click('#go-play'); await t.waitForSelector('#game-board');
+  const hero = async () => t.evaluate(() => { const c = document.querySelector('#game-board .cell.hero'); return c.dataset.x + ',' + c.dataset.y; });
+  check((await hero()) === '5,6' && /Survive this room/.test(await t.textContent('#play-question')), 'the player starts in the room');
+  for (let i = 0; i < 5; i++) await t.click('#move-up');
+  for (let i = 0; i < 3; i++) await t.click('#move-left');
+  check(/You did not survive\. You are back at the start/.test(await t.textContent('#play-msg')) && (await hero()) === '5,6', 'stepping into the golden door ends it, and the player is back at the start');
+  await t.focus('#game-board'); for (let i = 0; i < 5; i++) await t.keyboard.press('ArrowUp');
+  check((await hero()) === '5,1', 'the arrow keys move the player too');
+  await t.screenshot({ path: `${SC}/9-mini-game-play.png` });
+  for (let i = 0; i < 4; i++) await t.click('#move-right');
+  await t.waitForSelector('#carried');
+  check(/That is it\. The way is open\./.test(await t.textContent('#lock-open')), 'stepping into the plain door survives the room');
+  await t.click('#tab-build');
+  check(!(await left('tested')), 'the author has survived their own mini game');
   await t.click('#start-over');
   check((await t.inputValue('#f-place_name')) === '' && (await t.locator('#checklist li.ok').count()) === 1, 'Start over clears the form');
 

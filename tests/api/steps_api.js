@@ -68,7 +68,7 @@ const pass = async (tok, quizKey) => { const s = await call(tok, 'POST', `/quizz
   note(['upload_map', 'crew_join', 'crew_invited', 'trouble_write', 'step_unlock'].includes(r.key) && (await call(X, 'GET', '/island/me')).next_step.key !== 'step_unlock', 'the island\'s Next line is fed the step for Test Period (after the map, crew and founding trouble) and never for a real period');
   await call(T, 'POST', '/teacher/gods/frames', { frame_key: 'athena', done: true, student_id: idA });
   r = await call(A, 'GET', '/steps/mine?map=1');
-  note(r.unlock.unlocked && r.unlock.done === 2 && r.allowed.join() === 'lock,riddle' && r.template.key === 'week1_lock' && r.types.riddle.workshop && r.hint.cost === 2 && 'map_image' in r && r.step === null, 'two myths finished unlocks it; the full answer carries the template, the two kinds on offer, the hint and the map');
+  note(r.unlock.unlocked && r.unlock.done === 2 && r.allowed.join() === 'lock,riddle,word,game' && file.test_period_week === 3 && r.template.key === 'week1_lock' && r.types.riddle.workshop && r.hint.cost === 2 && 'map_image' in r && r.step === null, 'two myths finished unlocks it; the full answer carries the template, the kinds on offer (Test Period is put ahead to week 3 to try them), the hint and the map');
 
   console.log('== saving the working draft');
   note((await call(A, 'PUT', '/steps/mine/1', {})).status === 400 && (await call(A, 'PUT', '/steps/mine/1', { data: [1] })).status === 400 && (await call(A, 'PUT', '/steps/mine/9', { data: good })).status === 404 && (await call(A, 'POST', '/steps/mine/1/solve', { attempt: 'flock' })).status === 404, 'nothing to save, a week with no step, and a try before anything is saved are refused');
@@ -131,9 +131,54 @@ const pass = async (tok, quizKey) => { const s = await call(tok, 'POST', `/quizz
   await call(A, 'PUT', '/steps/mine/1', { data: wl });
   note((await call(A, 'POST', '/steps/mine/1/solve', { attempt: ['duck', 'beaver', 'turtle'] })).ok === false && (await call(A, 'POST', '/steps/mine/1/solve', { attempt: ['beaver', 'duck', 'turtle'] })).ok === true, 'the server opens a wheel lock only with the right order');
 
+  console.log('== a mini game: survived by its author, play-tested by a crewmate, then the teacher');
+  const Bt = await login('student', 'stuB@test.local'), Ct = await login('student', 'stuC@test.local'), idB = (await call(Bt, 'GET', '/island/me')).student.student_id;
+  const crewOf = async (tok, id, name) => { await call(T, 'POST', '/teacher/crews/move', { student_id: id, new_crew_name: name }); return ((await call(T, 'GET', '/teacher/crews?period=Test')).crews || []).find(c => (c.name || c.crew_name) === name); };
+  await call(T, 'POST', '/teacher/crews/move', { student_id: idB, crew_id: null });
+  for (const k of ['zeus', 'hera']) { await pass(Bt, k); await call(T, 'POST', '/teacher/gods/frames', { frame_key: k, done: true, student_id: idB }); }
+  const MG = require(ENV.REPO + '/public/js/minigame.js'), games = JSON.parse(fs.readFileSync(ENV.REPO + '/content/game_templates.json', 'utf8')).templates;
+  const game = R.cleanGame(Object.assign({}, JSON.parse(JSON.stringify(games.find(g => g.key === 'two_doors'))), { template: 'two_doors' })); game.things[0].name = 'Old shepherd';
+  const CLUE = 'The old guide by the wall told every traveller the same thing: only the plain door leads out alive.';
+  const gstep = Object.assign({}, good, { type: 'game', question: CLUE, answer: '', game, story: good.story + ' ' + CLUE, hint_text: 'Read again what the old guide told every traveller.' });
+  r = await call(Bt, 'PUT', '/steps/mine/1', { data: gstep });
+  note(r.status === 200 && r.step.left === 0 && r.step.data.game.things[0].name === 'Old shepherd' && r.step.data.game.template === 'two_doors', 'a mini game step is saved with its game');
+  const cheat = JSON.parse(JSON.stringify(gstep)); cheat.game.rules[1].then.do = 'survive';
+  r = await call(Bt, 'PUT', '/steps/mine/1', { data: cheat });
+  note(r.step.left > 0 && (await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: ['up'] })).status === 400, 'a game changed beyond what a ready-made game allows is held back by the server');
+  await call(Bt, 'PUT', '/steps/mine/1', { data: gstep });
+  const winMoves = MG.findWin(game).moves;
+  note((await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: ['up', 'up', 'up', 'up', 'up', 'left', 'left', 'left'] })).ok === false && (await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: 'plain door' })).ok === false && (await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: winMoves })).ok === true,
+    'the server replays the author\'s moves: walking into the golden door does not count, surviving does');
+  r = await call(Bt, 'POST', '/steps/mine/1/submit');
+  note(r.step.status === 'submitted' && (await call(T, 'GET', '/teacher/dashboard')).waiting.some(x => x.kind === 'step' && x.step_kind === 'game' && /mini game/.test(x.text) && /Old shepherd/.test(x.text)), 'an author with no crew skips the play-test: it goes straight to the teacher, who can read the game\'s things and words');
+  const bid = (await call(T, 'GET', '/teacher/dashboard')).waiting.find(x => x.kind === 'step' && x.step_kind === 'game').id;
+  await call(T, 'POST', `/teacher/steps/${bid}/review`, { action: 'return', note: 'Find a crew first.' });
+  const crew = await crewOf(Bt, idB, 'Step Testers ' + Date.now() % 100000);
+  await call(T, 'POST', '/teacher/crews/move', { student_id: idA, crew_id: crew.crew_id });
+  r = await call(Bt, 'POST', '/steps/mine/1/submit');
+  note(r.step.status === 'playtest' && !(await call(T, 'GET', '/teacher/dashboard')).waiting.some(x => x.kind === 'step' && x.id === bid), 'with a crew, a mini game goes to the crew first and not yet to the teacher');
+  r = await call(A, 'GET', '/steps/playtests');
+  note(r.playtests.length === 1 && r.playtests[0].step_id === bid && r.playtests[0].student_name === 'Student B' && (await call(Bt, 'GET', '/steps/playtests')).playtests.length === 0 && (await call(Ct, 'GET', '/steps/playtests')).playtests.every(p => p.step_id !== bid) && (await call(X, 'GET', '/steps/playtests')).playtests.length === 0,
+    'the crewmate is told a play-test is waiting; the author, another crew and a real class period are not');
+  note((await call(Ct, 'GET', `/steps/playtests/${bid}`)).status === 404 && (await call(Bt, 'GET', `/steps/playtests/${bid}`)).status === 404 && (await call(Ct, 'POST', `/steps/playtests/${bid}`, { result: 'works' })).status === 404 && (await call(T, 'GET', `/steps/playtests/${bid}`)).status === 403, 'only a crewmate can open or answer it');
+  r = await call(A, 'GET', `/steps/playtests/${bid}`);
+  note(r.status === 200 && r.data.type === 'game' && r.data.game.things.length === 3 && r.data.plan === '' && r.student_name === 'Student B' && Object.keys(r.results).length === 4 && r.template.game_templates.length === 3, 'the crewmate gets the place to play, without the author\'s private thinking-ahead line');
+  note((await call(A, 'POST', `/steps/playtests/${bid}`, { result: 'it was bad' })).status === 400 && (await call(A, 'POST', `/steps/playtests/${bid}`, {})).status === 400, 'a play-test answer must be one of the fixed four');
+  r = await call(A, 'POST', `/steps/playtests/${bid}`, { result: 'cant_survive' });
+  let mineB = (await call(Bt, 'GET', '/steps/mine')).step;
+  note(r.status === 'returned' && mineB.status === 'returned' && /crewmate play-tested it and could not find a way to survive/.test(mineB.note) && (await call(A, 'POST', `/steps/playtests/${bid}`, { result: 'works' })).status === 404, '"I could not find a way to survive" sends it back to the author with that fixed note, and the play-test closes');
+  r = await call(Bt, 'POST', '/steps/mine/1/submit');
+  note(r.step.status === 'playtest', 'the author sends it to the crew again');
+  r = await call(A, 'POST', `/steps/playtests/${bid}`, { result: 'works' });
+  note(r.status === 'submitted' && (await call(Bt, 'GET', '/steps/mine')).step.status === 'submitted' && (await call(T, 'GET', '/teacher/dashboard')).waiting.some(x => x.kind === 'step' && x.id === bid), '"It works" sends it on to the teacher');
+  note((await call(T, 'POST', `/teacher/steps/${bid}/review`, { action: 'approve' })).status === 'approved', 'and the teacher approves it');
+  r = await call(Bt, 'PUT', '/steps/mine/1', { data: Object.assign({}, gstep, { hint_text: 'Remember the old guide and what he said about the doors.' }) });
+  await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: winMoves });
+  note((await call(Bt, 'GET', '/steps/mine')).step.status === 'approved', 'a later change stays approved and needs no second play-test');
+
   console.log('== the Test Period reset');
   r = await call(T, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
-  note(r.reset && r.cleared.island_steps === 1 && (await call(A, 'GET', '/steps/mine')).step === null, 'the reset clears Test Period\'s steps');
+  note(r.reset && r.cleared.island_steps === 2 && (await call(A, 'GET', '/steps/mine')).step === null, 'the reset clears Test Period\'s steps');
 
   console.log(`\nPROBLEMS (${problems.length})`); problems.forEach(p => console.log('  - ' + p));
   process.exit(problems.length ? 1 : 0);

@@ -116,7 +116,9 @@ module.exports = function registerPracticeRoutes(app, deps) {
   app.get('/api/practice/template', authenticateToken, (req, res) => {
     if (!templates) return res.status(503).json({ error: 'The step template could not be loaded.' });
     if (!(req.user && req.user.type === 'teacher') && templates.open_to !== 'everyone') return res.status(403).json({ error: 'The step builder is not open yet.' });
-    res.json({ open_to: templates.open_to, hint: templates.hint, template: templates.week1, types: templates.types, opens: templates.opens });
+    // The mini game kind needs the ready-made games and its limits beside the template (as routes/steps.js gives them to a student)
+    let games = []; try { games = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'game_templates.json'), 'utf8')).templates || []; } catch (e) { games = []; }
+    res.json({ open_to: templates.open_to, hint: templates.hint, template: Object.assign({}, templates.week1, { game_templates: games, types_game: (templates.types || {}).game || {} }), types: templates.types, opens: templates.opens });
   });
 
   return { data, solved, puzzleOut };

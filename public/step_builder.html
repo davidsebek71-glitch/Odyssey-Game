@@ -93,6 +93,25 @@
   .map.real { cursor: crosshair; } .map.real img { display: block; width: 100%; height: auto; }
   .map.real .dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #f3d38a; border: 2px solid #3a2c10; box-shadow: 0 0 0 8px rgba(243,211,138,0.3); pointer-events: none; }
   .map.real .tag { position: absolute; transform: translate(-50%, -190%); font-family: 'Cinzel', serif; font-size: 0.9rem; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000; white-space: nowrap; pointer-events: none; }
+  /* The mini game: a room of squares */
+  .board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; background: #cfc6ae; border: 3px solid var(--bronze); border-radius: 8px; padding: 2px; max-width: 560px; user-select: none; }
+  .board .cell { aspect-ratio: 1; min-width: 0; overflow: hidden; background: #f6f1e3; display: grid; place-items: center; font-size: clamp(14px, 2.6vw, 26px); border-radius: 3px; position: relative; }
+  .board.edit .cell { cursor: pointer; }
+  .board .cell.sel { outline: 3px solid #b3402e; outline-offset: -3px; }
+  .board .cell.ghost { opacity: 0.4; }
+  .board .cell.hero { background: #f3d38a; }
+  .board:focus-visible { outline: 3px solid var(--lamp); }
+  .thing { background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 10px; margin: 6px 0; display: grid; grid-template-columns: 74px 1fr; gap: 6px 8px; align-items: center; }
+  .thing select { padding: 5px 4px; font-size: 1.2rem; }
+  .thing .kind { grid-column: 1 / -1; font-size: 0.8rem; color: #555; }
+  .thing .q { grid-column: 1 / -1; display: grid; gap: 5px; border-top: 1px solid #ddd; padding-top: 6px; }
+  .thing .q .opt { display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: center; }
+  .rulelist { margin: 6px 0 0; padding-left: 20px; font-size: 0.9rem; color: var(--ink); }
+  .rulelist li { margin: 4px 0; }
+  .pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; margin: 10px 0; }
+  .pad button { height: 48px; border-radius: 8px; border: 1px solid var(--bronze-dim); background: #14181a; color: var(--ink); cursor: pointer; font-size: 1.1rem; }
+  .cluepick button { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 8px 10px; border-radius: 6px; border: 1px solid #b9b3a3; background: #ffffff; color: #111111; cursor: pointer; font-family: Georgia, serif; font-size: 0.98rem; }
+  .cluepick button.on { border: 2px solid #c9a25a; background: #f7ecd0; font-weight: 600; }
   /* The riddle workshop */
   .stage { border-left: 3px solid var(--bronze-dim); padding: 2px 0 6px 14px; margin: 18px 0 0; }
   .stage h3 { font-family: 'Cinzel', serif; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--lamp); margin: 0 0 4px; }
@@ -133,6 +152,7 @@
 <div class="wrap" id="play" style="display:none"></div>
 <div id="fatal" class="err" style="display:none"></div>
 
+<script src="/js/minigame.js"></script>
 <script src="/js/step_rules.js"></script>
 <script>
 // ── The step template, as a trial (content/step_templates.json, routes/practice.js, public/js/step_rules.js).
@@ -145,9 +165,11 @@ let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
 // A student's step is saved in the game (routes/steps.js): SERVER is { week }, META is the saved step's state, MAP is their own map.
 // For the teacher's trial all three stay empty and the draft lives in this browser.
 let SERVER = null, META = null, MAP = null;
+// A crewmate's play-test of someone else's step: PT is { id, name, results }. Nothing is saved from this page then except the play-test's answer.
+let PT = null;
 const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
   target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
-  lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
+  lock_style: '', pics: {}, game: null, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
 let step = BLANK();
 try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
 // For the trial only: which week is being tried, and which kinds count as already used
@@ -173,7 +195,7 @@ async function flush() {
   await saving;
 }
 window.addEventListener('beforeunload', e => { if (SERVER && dirty) { try { fetch('/api/steps/mine/' + SERVER.week, { method: 'PUT', headers: H, body: JSON.stringify({ data: step }), keepalive: true }); } catch (x) {} e.preventDefault(); e.returnValue = ''; } });
-const save = () => { if (SERVER) return queueSave(); try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
+const save = () => { if (PT) return; if (SERVER) return queueSave(); try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -308,6 +330,7 @@ function puzzleFields() {
     }
   }
   if (k === 'riddle') out.push(...riddleWorkshop());
+  if (k === 'game') out.push(...gameFields());
   if (k === 'order') {
     const seq = el('div', { class: 'seq', id: 'seq' });
     redrawChosen = () => seq.replaceChildren(...[0, 1, 2].map(i => el('div', { class: 'slot' + ((step.items || [])[i] ? '' : ' empty') }, `${['First', 'Second', 'Third'][i]}: `, (step.items || [])[i] ? el('strong', { text: step.items[i] }) : 'tap a word')));
@@ -358,6 +381,76 @@ function puzzleFields() {
   }
   return out;
 }
+// ── A mini game (public/js/minigame.js is the engine; content/game_templates.json holds the ready-made games) ──
+const KIND_WORDS = { item: 'something to pick up', character: 'someone to talk to', obstacle: 'something in the way', place: 'somewhere to step into' };
+// The room. With a play state it shows the game being played; without one it shows where everything starts.
+function gameBoard(game, st, onCell, selected) {
+  const MGm = MiniGame, at = {}, board = el('div', { class: 'board' + (onCell ? ' edit' : ''), id: st ? 'game-board' : 'game-room', role: 'grid', 'aria-label': 'The room' });
+  game.things.forEach(t => { const p = st ? st.things[t.id] : { x: t.x, y: t.y, visible: !t.hidden }; if (st && !p.visible) return; at[p.x + ',' + p.y] = { t, ghost: !st && t.hidden }; });
+  const hx = st ? st.px : game.start.x, hy = st ? st.py : game.start.y;
+  for (let y = 0; y < MGm.ROWS; y++) for (let x = 0; x < MGm.COLS; x++) {
+    const here = at[x + ',' + y], hero = x === hx && y === hy;
+    const c = el('div', { class: 'cell' + (hero ? ' hero' : '') + (here && here.ghost ? ' ghost' : '') + (selected && ((hero && selected === 'hero') || (here && here.t.id === selected)) ? ' sel' : ''), 'data-x': x, 'data-y': y, 'data-thing': here ? here.t.id : hero ? 'hero' : '',
+      title: hero ? 'The player' : here ? here.t.name : '' }, hero ? '🧍' : here ? here.t.emoji : '');
+    if (onCell) c.addEventListener('click', () => onCell(x, y, hero ? 'hero' : here ? here.t.id : null));
+    board.append(c);
+  }
+  return board;
+}
+// A rule in words, so the author can see how their game is won and lost
+function ruleWords(game, r) {
+  const name = id => (game.things.find(t => t.id === id) || { name: '?' }).name, w = r.when, th = r.then;
+  const when = { touches: 'touches', picks_up: 'picks up', enters: 'steps into', talks_to: 'talks to', answers: w.answer === 'wrong' ? 'gives the wrong answer to' : 'gives the right answer to' }[w.event] || w.event;
+  const cond = r.if ? (r.if.not ? ' without carrying ' : ' while carrying ') + name(r.if.carrying) : '';
+  const then = { survive: 'the player survives', perish: 'the player does not survive', message: 'the player is told: "' + (th.text || '') + '"', open_path: name(th.thing) + ' opens', appear: name(th.thing) + ' appears', vanish: name(th.thing) + ' vanishes', move: 'the player is moved' }[th.do] || th.do;
+  return `When the player ${when} ${name(w.thing)}${cond}, ${then}.`;
+}
+// Part 4, a mini game: start from a ready-made one and change its names, pictures, words, questions and positions
+function gameFields() {
+  const G = T.game_templates || [], out = [];
+  const touch = () => { step.tested = false; save(); drawSide(); };
+  out.push(el('label', { text: 'Start from a ready-made mini game' }), el('div', { class: 'tiles', id: 'game-templates', style: 'grid-template-columns:repeat(auto-fill,minmax(170px,1fr))' }, G.map(g =>
+    el('button', { class: 'btn' + (step.game && step.game.template === g.key ? ' on' : ''), type: 'button', id: 'game-tpl-' + g.key, style: 'text-align:left;white-space:normal;line-height:1.35', onclick: () => {
+      if (step.game && step.game.template === g.key) return;
+      if (step.game && step.game.template && !confirm('Start over from this mini game? Your changes to the other one will be lost.')) return;
+      set('game', StepRules.cleanGame(Object.assign({}, JSON.parse(JSON.stringify(g)), { template: g.key }))); drawForm(); } }, el('strong', { text: g.title }), el('br'), g.about))));
+  // The survival clue: a sentence of the story part, tapped, so it is always there word for word
+  const clues = el('div', { class: 'cluepick', id: 'clue-list' });
+  const drawClues = () => { const min = ((T.types_game || {}).clue || {}).min_words || 5, sents = String(step.story || '').split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => StepRules.count(x) >= min);
+    clues.replaceChildren(...(sents.length ? sents.map((x, i) => el('button', { type: 'button', class: StepRules.norm(x) === StepRules.norm(step.question) ? 'on' : '', 'data-i': i, onclick: () => { set('question', x); drawClues(); } }, x))
+      : [el('p', { class: 'help', text: 'Your story part will appear here, one sentence at a time. Then tap the sentence that tells a careful reader how to survive.' })])); };
+  redrawStory = drawClues; drawClues();
+  if (!step.game) { out.push(el('label', { text: 'Your survival clue: tap the sentence in your story part that tells a careful reader how to survive' }), clues); return out; }
+  const game = step.game, room = el('div', { id: 'game-room-box' }), rules = el('ol', { class: 'rulelist', id: 'game-rules' });
+  let sel = null;
+  const drawRules = () => rules.replaceChildren(...game.rules.map(r => el('li', { text: ruleWords(game, r) })));
+  const drawRoom = () => room.replaceChildren(gameBoard(game, null, (x, y, id) => {
+    if (id) { sel = sel === id ? null : id; return drawRoom(); }
+    if (!sel) return;
+    if (sel === 'hero') game.start = { x, y }; else { const t = game.things.find(z => z.id === sel); t.x = x; t.y = y; }
+    sel = null; touch(); drawRoom(); }, sel));
+  const things = el('div', { id: 'game-things' }, game.things.map((t, i) => {
+    const emo = el('select', { 'aria-label': `Picture for ${t.name}`, id: `thing-${i}-emoji`, onchange: e => { t.emoji = e.target.value; touch(); drawRoom(); } }, MiniGame.EMOJI.map(m => el('option', { value: m, text: m }))); emo.value = t.emoji;
+    const name = el('input', { type: 'text', id: `thing-${i}-name`, maxlength: '40', 'aria-label': `Name of thing ${i + 1}`, oninput: e => { t.name = e.target.value; touch(); drawRules(); } }); name.value = t.name;
+    const kids = [emo, name, el('div', { class: 'kind', text: KIND_WORDS[t.type] + (t.hidden ? ' (hidden until a rule makes it appear)' : '') })];
+    if (t.question) { const q = t.question;
+      const prompt = el('input', { type: 'text', id: `thing-${i}-prompt`, maxlength: '200', 'aria-label': `The question ${t.name} asks`, placeholder: 'The question this character asks', oninput: e => { q.prompt = e.target.value; touch(); } }); prompt.value = q.prompt;
+      kids.push(el('div', { class: 'q' }, el('strong', { style: 'font-size:0.85rem', text: 'Asks a question. Mark the right answer.' }), prompt, q.options.map((o, j) => {
+        const radio = el('input', { type: 'radio', name: `thing-${i}-right`, id: `thing-${i}-right-${j}`, 'aria-label': `Answer ${j + 1} is right`, onchange: () => { q.correct_index = j; touch(); } }); radio.checked = q.correct_index === j;
+        const opt = el('input', { type: 'text', id: `thing-${i}-opt-${j}`, maxlength: '80', 'aria-label': `Answer ${j + 1}`, oninput: e => { q.options[j] = e.target.value; touch(); } }); opt.value = o;
+        return el('div', { class: 'opt' }, radio, opt); }))); }
+    return el('div', { class: 'thing', 'data-thing': t.id }, kids); }));
+  const said = game.rules.map((r, i) => ({ r, i })).filter(z => z.r.then.do === 'message').map(z => {
+    const inp = el('input', { type: 'text', id: `rule-${z.i}-text`, maxlength: '200', oninput: e => { z.r.then.text = e.target.value; touch(); drawRules(); } }); inp.value = z.r.then.text || '';
+    return [el('label', { for: `rule-${z.i}-text`, text: `What the player is told in rule ${z.i + 1} below (a nudge toward your story, not the answer)` }), inp]; });
+  drawRoom(); drawRules();
+  out.push(el('label', { text: 'The room. To move something, tap it, then tap an empty square. The yellow square is where the player starts.' }), room,
+    el('label', { text: 'Make it yours: rename each thing so it belongs in your story part, and choose its picture' }), things, ...said.flat(),
+    el('label', { text: 'How your game is won and lost (these rules come with the game you chose)' }), rules,
+    el('label', { text: 'Your survival clue: tap the sentence in your story part that tells a careful reader how to survive' }), clues);
+  return out;
+}
+
 // Part 4, a riddle: the riddle workshop. It walks a student through the way riddle writing is taught:
 // solve a few, start from the answer, collect true things about it, turn them into clues with a twist,
 // put the clue that gives most away last, place the riddle in the story part, and try it on someone.
@@ -461,7 +554,7 @@ function drawForm() {
   const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
   mythSel.value = step.myth || '';
   // The kinds on offer now, and the kinds not on offer (opening later, or already used)
-  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', pics: {}, game: null, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
     el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
     Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
   typeSel.value = step.type || '';
@@ -507,9 +600,11 @@ function statusBox(tested) {
   const send = label => el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'send-step', disabled: !tested, onclick: async e => { e.target.disabled = true;
     try { await flush(); META = (await api('POST', `/steps/mine/${SERVER.week}/submit`)).step; drawSide(); } catch (x) { saveMark(x.message, true); e.target.disabled = false; } } }, label));
   if (m.status === 'approved') out.push(line('good', 'step-status', 'Approved. This place is part of your island.'));
+  else if (m.status === 'playtest') out.push(line('', 'step-status', 'With your crew for a play-test. When a crewmate says it works, it goes to your teacher.'));
   else if (m.status === 'submitted') out.push(line('', 'step-status', 'With your teacher. You will see here when it is approved or sent back.'));
-  else if (m.status === 'returned') out.push(line('warn', 'step-status', ['Your teacher sent it back', m.note ? ': ' : '.', m.note ? el('strong', { text: m.note }) : '', ' Change it, open your own lock, then send it again.']), send('Send it again'));
-  else out.push(line('', 'step-status', tested ? 'Ready to send.' : 'Not sent yet. When the list is finished and you have opened your own lock, you can send it to your teacher.'), send('Send to my teacher'));
+  else if (m.status === 'returned') out.push(line('warn', 'step-status', [/crewmate/.test(m.note || '') ? 'It came back from the play-test' : 'Your teacher sent it back', m.note ? ': ' : '.', m.note ? el('strong', { text: m.note }) : '', ' Change it, open your own lock, then send it again.']), send('Send it again'));
+  else { const crewFirst = !!((TYPES[kindNow()] || {}).playtest);
+    out.push(line('', 'step-status', tested ? (crewFirst ? 'Ready to send. A crewmate play-tests a mini game first; then it goes to your teacher.' : 'Ready to send.') : 'Not sent yet. When the list is finished and you have opened your own lock, you can send it to your teacher.'), send(crewFirst ? 'Send to my crew to play-test' : 'Send to my teacher')); }
   if (m.has_live && !tested) out.push(line('', 'step-changed', m.status === 'returned' ? 'Your changes count once you open your own lock again.'
     : 'You have changed this step. You can change it any time. Your changes take effect when you open your own lock again; until then the earlier version stands' + (m.status === 'approved' ? ', and it stays approved.' : '.')));
   return el('div', {}, out);
@@ -538,6 +633,7 @@ function drawPlay() {
   const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = kindNow();
   // The author's own try. For a saved step the game checks it too, and a right answer makes this version the one that stands.
   const opened = async attempt => {
+    if (PT) { run.open = true; return drawPlay(); }
     if (SERVER) { try { await flush(); const r = await api('POST', `/steps/mine/${SERVER.week}/solve`, { attempt }); if (!r.ok) return miss('The game could not open it with that. Go back to Build and check your puzzle.'); META = r.step; step.tested = true; }
       catch (e) { return miss(e.message); } }
     else if (!step.tested) { step.tested = true; save(); }
@@ -546,7 +642,27 @@ function drawPlay() {
   const hintBox = el('div', { id: 'hint-box', style: 'margin-top:10px' }, run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
     : el('button', { class: 'btn', id: 'buy-hint', disabled: run.purse < HINT.cost, onclick: () => { run.purse -= HINT.cost; run.hinted = true; drawPlay(); } }, `Buy a hint (costs ${HINT.cost} ${HINT.unit})`));
   let puzzle;
-  if (k === 'order') {
+  if (k === 'game') {
+    // The room, played with the arrow keys or the arrow buttons. The moves are kept so the game can replay them.
+    const game = step.game, room = el('div', { id: 'game-play' }), say = el('div', { id: 'game-say', 'aria-live': 'polite' });
+    let st = MiniGame.newState(game), moves = [];
+    const paint = () => { const b = gameBoard(game, st); b.tabIndex = 0; b.addEventListener('keydown', e => { const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]; if (d) { e.preventDefault(); go(d); } }); room.replaceChildren(b);
+      const ask = st.asking && game.things.find(t => t.id === st.asking);
+      say.replaceChildren(...st.messages.map(m => el('div', { class: 'msg', text: m })), ...(ask ? [el('div', { class: 'msg', id: 'game-ask' }, el('strong', { text: ask.name + ' asks: ' }), ask.question.prompt,
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, ask.question.options.map((o, i) => String(o || '').trim() ? el('button', { class: 'btn', style: 'background:#f4f1e8;color:#111;border-color:#b9b3a3', id: 'game-opt-' + i, onclick: () => { st = MiniGame.answer(game, st, st.asking, i); after('answer ' + (i + 1)); } }, o) : null)))] : []),
+        st.carrying.length ? el('div', { class: 'count', id: 'game-carrying', text: 'Carrying: ' + st.carrying.map(id => (game.things.find(t => t.id === id) || {}).name).join(', ') }) : '');
+      if (document.activeElement === document.body || room.contains(document.activeElement)) b.focus({ preventScroll: true }); };
+    const after = name => { moves.push(name);
+      if (st.over === 'survive') return opened(moves.slice());
+      if (st.over === 'perish') { st = MiniGame.newState(game); moves = []; paint(); return miss('You did not survive. You are back at the start. The way through is in what you just read.'); }
+      msg.replaceChildren(); paint(); };
+    const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    function go(d) { st = MiniGame.step(game, st, DIR[d][0], DIR[d][1]); after(d); }
+    const key = (d, label, col) => el('button', { type: 'button', id: 'move-' + d, 'aria-label': 'Move ' + d, style: 'grid-column:' + col, onclick: () => go(d) }, label);
+    paint();
+    puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: 'Survive this room. Move with the arrow keys or the buttons.' }), room,
+      el('div', { class: 'pad' }, key('up', '▲', 2), el('span', { style: 'grid-column:1 / -1;height:0' }), key('left', '◀', 1), key('down', '▼', 2), key('right', '▶', 3)), say];
+  } else if (k === 'order') {
     // Three wheels, each turning through the same six things (in ABC order, so the order gives nothing away)
     const opts = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter(Boolean).sort(), at = [0, 0, 0];
     const wheels = el('div', { class: 'wheels' + (opts.some(o => picOf(o)) ? ' pics' : '') }, at.map((_, d) => { const face = el('div', { class: 'face', id: 'wheel-' + d }); const paint = () => { const pic = picOf(opts[at[d]]); face.replaceChildren(pic ? el('span', { class: 'wpic', 'aria-hidden': 'true', text: pic }) : '', el('span', { class: 'word', text: opts[at[d]] })); face.dataset.key = opts[at[d]]; }; paint();
@@ -577,8 +693,15 @@ function drawPlay() {
   const right = el('div', { class: 'card' }, el('h2', { id: 'play-place', text: step.place_name }), el('div', { class: 'page', id: 'play-story', style: 'margin-top:8px;white-space:pre-wrap', text: step.story }),
     run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: step.type === 'lock' ? 'The lock opens.' : 'That is it. The way is open.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
       el('p', { class: 'help', style: 'margin-top:10px', text: `You solved it with ${run.misses} wrong ${run.misses === 1 ? 'try' : 'tries'}${run.hinted ? ' and one hint' : ' and no hint'}.` }),
-      el('p', {}, el('button', { class: 'btn', onclick: () => show('build') }, '← Back to building'), ' ', el('button', { class: 'btn', id: 'play-again', onclick: () => { run = null; drawPlay(); } }, 'Play again'))]
+      el('p', {}, PT ? '' : el('button', { class: 'btn', onclick: () => show('build') }, '← Back to building'), ' ', el('button', { class: 'btn', id: 'play-again', onclick: () => { run = null; drawPlay(); } }, 'Play again'))]
       : [...puzzle.flat().filter(Boolean), msg, hintBox]);
+  // A crewmate's play-test: one of the fixed answers, which can be given at any time (a game nobody can survive needs saying too)
+  if (PT) left.append(el('div', { class: 'card', id: 'playtest-card' }, el('h2', { text: `Play-test for ${PT.name}` }),
+    PT.done ? el('div', { class: 'msg good', id: 'playtest-done' }, PT.done, ' ', el('a', { href: '/island.html', text: 'Back to your island' }))
+      : [el('p', { class: 'help', text: 'Read the story part, then try to survive. When you know how it went, choose one. Your crewmate sees only which one you chose.' }),
+        el('div', { style: 'display:grid;gap:8px' }, Object.keys(PT.results).map(k => el('button', { class: 'btn' + (k === 'works' ? ' go' : ''), id: 'playtest-' + k, disabled: k === 'works' && !run.open, onclick: async e => { e.target.disabled = true;
+          try { const r = await api('POST', '/steps/playtests/' + PT.id, { result: k }); PT.done = r.status === 'submitted' ? `Thank you. It now goes to your teacher.` : `Thank you. It went back to ${PT.name} to fix.`; drawPlay(); }
+          catch (x) { e.target.disabled = false; msg.replaceChildren(el('div', { class: 'msg bad', text: x.message })); } } }, PT.results[k])))]));
   box.replaceChildren(left, right);
 }
 
@@ -597,7 +720,19 @@ function show(which) {
   const teacher = localStorage.getItem('userType') === 'teacher';
   if (!teacher) document.getElementById('leave').href = '/island.html';
   const fatal = (...kids) => { const f = document.getElementById('fatal'); f.style.display = ''; f.replaceChildren(...kids); };
+  const ptId = parseInt(new URLSearchParams(location.search).get('playtest'), 10);
   try {
+    if (!teacher && ptId) {
+      // A crewmate's step, to play-test: the play view only
+      const d = await api('GET', '/steps/playtests/' + ptId);
+      T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {}; MAP = d.map_image; PT = { id: d.step_id, name: d.student_name, results: d.results, done: '' };
+      step = Object.assign(BLANK(), d.data, { tested: true }); ALLOWED = [step.type];
+      document.getElementById('title').textContent = `Play-test: ${d.student_name}'s place`;
+      ['tab-build', 'tab-play', 'start-over', 'goal', 'trial'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+      document.getElementById('leave').href = '/island.html';
+      document.getElementById('play').style.display = ''; run = null; drawPlay();
+      return;
+    }
     if (teacher) {
       const d = await api('GET', '/practice/template');
       T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {};

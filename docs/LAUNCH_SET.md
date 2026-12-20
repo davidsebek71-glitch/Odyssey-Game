@@ -167,3 +167,12 @@ The step template stopped being a teacher-only trial for Test Period students.
 - **Teacher:** the dashboard lists a sent step under "Waiting on you" (kind `step`) with Read, Return and Approve. `GET /api/teacher/steps?period=` lists a period's steps.
 - **Test Period reset** clears Test Period's steps.
 - Tests: `steps_api`, `steps_ui`.
+
+### The mini game as a kind of puzzle, and the crew play-test
+
+- **Kind `game` ("A mini game"), opening week 3** (`opens` in `content/step_templates.json`; "Things in order" moved to week 6). It reuses the mini game engine (`public/js/minigame.js`) and the three ready-made games in `content/game_templates.json`. The game is stored inside the step (`data.game`), not in `pin_games`.
+- **Ready-made games only:** names, pictures, words, questions and positions may change. `StepRules.sameShape` refuses anything else. `StepRules.cleanGame` stores a game as plain data.
+- **Its rule in the story:** the survival clue is a sentence of the story part, chosen by tapping it.
+- **Checks:** the engine must find a way to survive. The author's own try is the list of their moves, which the server replays (`StepRules.gameWon`).
+- **Play-test first:** a kind with `"playtest": true` goes to the author's crew before the teacher (status `playtest`). A crewmate plays it at `/step_builder.html?playtest=<id>` and gives one of four fixed answers. "It works" sends it to the teacher; any other returns it with a fixed note. An author with no crewmates skips the play-test. A change after approval needs no second play-test.
+- **`test_period_week`: 3** in the content file puts Test Period ahead, so the mini game can be tried now. Real periods are offered the kinds for the step's own week.

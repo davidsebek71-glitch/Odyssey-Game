@@ -5,7 +5,8 @@
 // word from that story part, a hint a player can buy, and something the player
 // carries forward to the island's final puzzle.
 // ============================================================================
-(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.StepRules = factory(); })(this, function () {
+// The mini game engine (public/js/minigame.js) checks and plays a step whose puzzle is a mini game. In the browser it must be loaded first.
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./minigame.js')); else root.StepRules = factory(root.MiniGame); })(this, function (MG) {
   var words = function (t) { return String(t || '').trim().split(/\s+/).filter(Boolean); };
   var count = function (t) { return words(t).length; };
   // Letters and numbers only, lower case, single spaces: "The Flock!" and "the flock" are the same answer
@@ -82,11 +83,68 @@
     ];
   }
 
+  // ── A mini game inside a step ──────────────────────────────────────────────
+  // The game as it is stored: only what the engine understands, each value of the right type. Student input is never run as code.
+  function cleanGame(g) {
+    if (!g || typeof g !== 'object' || !MG) return null;
+    var s = function (v, max) { return typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : ''; };
+    var id = function (v) { return s(v, 20).replace(/[^a-z0-9_]/gi, ''); }, num = function (v) { return Number.isInteger(v) ? v : 0; };
+    var things = (Array.isArray(g.things) ? g.things : []).slice(0, 12).map(function (t) {
+      t = t || {};
+      var out = { id: id(t.id), name: s(t.name, 40), emoji: MG.EMOJI.indexOf(t.emoji) !== -1 ? t.emoji : '⭐', type: MG.TYPES.indexOf(t.type) !== -1 ? t.type : 'item', x: num(t.x), y: num(t.y), hidden: !!t.hidden };
+      if (t.question && out.type === 'character') {
+        var opts = (Array.isArray(t.question.options) ? t.question.options : []).slice(0, 4).map(function (o) { return s(o, 80); }), ci = t.question.correct_index;
+        out.question = { prompt: s(t.question.prompt, 200), options: opts, correct_index: Number.isInteger(ci) && ci >= 0 && ci < opts.length ? ci : null };
+      }
+      return out;
+    });
+    var rules = (Array.isArray(g.rules) ? g.rules : []).slice(0, 12).map(function (r) {
+      var w = (r && r.when) || {}, th = (r && r.then) || {}, out = { when: { event: s(w.event, 20), thing: id(w.thing) }, then: { do: s(th.do, 20) } };
+      if (w.answer === 'correct' || w.answer === 'wrong') out.when.answer = w.answer;
+      if (r && r.if && r.if.carrying) out.if = r.if.not ? { carrying: id(r.if.carrying), not: true } : { carrying: id(r.if.carrying) };
+      if (th.thing) out.then.thing = id(th.thing);
+      if (typeof th.text === 'string') out.then.text = s(th.text, 200);
+      if (Number.isInteger(th.x) && Number.isInteger(th.y)) { out.then.x = th.x; out.then.y = th.y; }
+      return out;
+    });
+    return { template: s(g.template, 30), things: things, rules: rules, start: { x: num((g.start || {}).x), y: num((g.start || {}).y) } };
+  }
+  // A game made from a ready-made one may change names, pictures, words, questions and positions, and nothing else:
+  // the same things of the same kinds, and the same rules apart from the words of a message.
+  function sameShape(game, tpl) {
+    if (!game || !tpl || game.things.length !== tpl.things.length || game.rules.length !== tpl.rules.length) return false;
+    var strip = function (r) { var c = JSON.parse(JSON.stringify(r)); if (c.then && c.then.do === 'message') delete c.then.text; return JSON.stringify(c); };
+    return game.things.every(function (t, i) { var o = tpl.things[i]; return t.id === o.id && t.type === o.type && !!t.hidden === !!o.hidden && !!t.question === !!o.question; })
+      && game.rules.every(function (r, i) { return strip(r) === strip(cleanGame({ rules: [tpl.rules[i]] }).rules[0]); });
+  }
+  // What is wrong with a step's mini game, first problem first; [] when it is built and a player can survive it
+  function gameProblems(game, templates, limits) {
+    if (!MG) return ['The mini game engine is not loaded.'];
+    if (!game || !game.template) return ['Choose a mini game to start from.'];
+    var tpl = (templates || []).filter(function (x) { return x.key === game.template; })[0];
+    if (!tpl) return ['Choose a mini game to start from.'];
+    if (!sameShape(game, tpl)) return ['This mini game no longer matches the one it started from. Choose it again to start over.'];
+    return MG.check(game, limits || { maxRules: 10, maxThings: 12 }).problems;
+  }
+  // Play a list of moves ("up", "down", "left", "right", "answer 2") from the start. Did the player survive?
+  function gameWon(game, moves) {
+    if (!MG || !game || !Array.isArray(moves) || moves.length > 600) return false;
+    var DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, st = MG.newState(game);
+    for (var i = 0; i < moves.length && !st.over; i++) {
+      var m = String(moves[i]), a = /^answer (\d)$/.exec(m);
+      if (DIR[m]) st = MG.step(game, st, DIR[m][0], DIR[m][1]);
+      else if (a && st.asking) st = MG.answer(game, st, st.asking, Number(a[1]) - 1);
+      else return false;
+    }
+    return st.over === 'survive';
+  }
+
   // The kind of puzzle a step really is: a lock that opens with wheels is checked and played as "things in order"
   function kindOf(step) { var s = step || {}; return s.type === 'lock' && s.lock_style === 'wheels' ? 'order' : String(s.type || ''); }
   // Does this attempt open the step's lock? The attempt is a typed answer, three things in order, or the stones chosen.
   function solves(step, attempt, total) {
     var s = step || {}, k = kindOf(s);
+    if (k === 'game') return gameWon(s.game, attempt);
     if (k === 'order') {
       var items = (s.items || []).map(norm);
       return Array.isArray(attempt) && items.length === 3 && attempt.length === 3 && attempt.every(function (a, i) { return norm(a) === items[i]; });
@@ -117,6 +175,7 @@
       image: /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s.image || '') ? s.image : '', subject: str(s.subject, 60),
       hint_text: str(s.hint_text, 300), carry_name: str(s.carry_name, 80), carry_line: str(s.carry_line, 300), plan: str(s.plan, 400), pics: pics,
       riddle_lines: (Array.isArray(s.riddle_lines) ? s.riddle_lines : []).slice(0, 6).map(function (l) { return { f: str((l || {}).f, 12), a: str((l || {}).a, 80), b: str((l || {}).b, 80) }; }),
+      game: cleanGame(s.game),
       riddle_notes: str(s.riddle_notes, 700), riddle_hand: !!s.riddle_hand, riddle_placed: str(s.riddle_placed, 700), riddle_friend: str(s.riddle_friend, 20)
     };
   }
@@ -170,6 +229,13 @@
       add('answer', items.length === 3 && items.every(function (x) { return holds(s.story, x); }), items.length < 3 ? 'Tap three things in your story part, in the right order (' + items.length + ' of 3 chosen).' : 'All three things have to be in your story part.', 'Three things are chosen, in order.');
       add('fair', decoys.length === 3 && decoys.every(function (x) { return holds(s.story, x); }) && all.filter(function (x, i) { return all.indexOf(x) === i; }).length === 6,
         decoys.length < 3 ? 'Add three decoys: three other things your story part names (' + decoys.length + ' of 3).' : !decoys.every(function (x) { return holds(s.story, x); }) ? 'Each decoy has to be named in your story part too, or it is easy to rule out.' : 'A decoy cannot be the same as another choice.', 'Three decoys are named in your story part.');
+    } else if (kind === 'game') {
+      // A mini game from a ready-made one, a way to survive it, and the survival clue as a sentence of the story part
+      var gt = (t.types_game || {}), gp = gameProblems(s.game, t.game_templates, gt.limits), built = !!(s.game && s.game.template), minClue = (gt.clue || {}).min_words || 5;
+      var noWin = gp.length === 1 && /No one can survive|too big to check/.test(gp[0]);
+      add('question', count(q) >= minClue && holds(s.story, q), count(q) < minClue ? 'Choose your survival clue: one sentence in your story part that tells a careful reader how to survive.' : 'Your survival clue has to be in your story part, word for word.', 'The survival clue is in your story part.');
+      add('answer', built && (!gp.length || noWin), !built ? 'Choose a mini game to start from.' : gp[0], 'Your mini game is built.');
+      add('fair', built && !gp.length, !built ? 'A player must be able to survive your mini game.' : noWin ? gp[0] : 'Finish building your mini game. Then the game checks that a player can survive it.', 'A player can survive your mini game.');
     } else if (kind === 'stones') {
       // A number to reach, the stones that reach it, and the number named in the story part
       var lim2 = t.stones || { min: 3, max: 6 }, mine = Array.isArray(s.stones) ? s.stones : [], tg = s.target, isNum = typeof tg === 'number' && isFinite(tg) && Math.floor(tg) === tg;
@@ -189,7 +255,7 @@
       add('answer', an >= 1 && an <= t.answer.max_words && holds(s.story, a), !an ? 'Choose the answer: tap a word in your story part.' : an > t.answer.max_words ? 'Keep the answer to ' + t.answer.max_words + ' words.' : 'The answer has to be in your story part, word for word. A player can only find what you wrote.', 'The answer is in your story part.');
       add('fair', !(an && holds(q, a)), 'Your question gives the answer away. Take the answer out of the question.', 'The question does not give the answer away.');
     }
-    if (kind === 'order' || kind === 'stones') { a = ''; an = 0; }   // these have no single answer word for a hint to give away
+    if (kind === 'order' || kind === 'stones' || kind === 'game') { a = ''; an = 0; }   // these have no single answer word for a hint to give away
     var h = count(s.hint_text);
     add('hint', h >= t.hint_text.min_words && h <= t.hint_text.max_words && !(an && holds(s.hint_text, a)), an && holds(s.hint_text, a) ? 'Your hint gives the answer away. Point the player to the place, not the word.' : 'Write a hint a stuck player can buy (' + t.hint_text.min_words + ' to ' + t.hint_text.max_words + ' words).', 'There is a hint that does not give the answer away.');
     var cn = String(s.carry_name || '').trim(), cl = count(s.carry_line);
@@ -201,5 +267,5 @@
   }
   var ready = function (step, t, allowed) { return check(step, t, allowed).every(function (c) { return c.ok; }); };
 
-  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, picture: picture, coach: coach, kindOf: kindOf, solves: solves, tidy: tidy, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
+  return { words: words, count: count, norm: norm, bare: bare, holds: holds, matches: matches, letters: letters, clue: clue, riddle: riddle, wordplay: wordplay, picture: picture, coach: coach, kindOf: kindOf, solves: solves, tidy: tidy, cleanGame: cleanGame, sameShape: sameShape, gameProblems: gameProblems, gameWon: gameWon, encode: encode, stair: stair, numbers: numbers, MORSE: MORSE, choices: choices, check: check, ready: ready };
 });

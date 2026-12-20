@@ -58,8 +58,8 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await s.goto(B + '/island.html'); await s.waitForSelector('#step-card-go');
   check(/It is unlocked/.test(await s.textContent('#step-card-line')) && (await s.textContent('#step-card-go')) === 'Build your first place', 'with two myths finished the card offers "Build your first place"');
   await s.click('#step-card-go'); await s.waitForSelector('#checklist');
-  check((await s.locator('#trial').isHidden()) && (await s.locator('#own-map img').count()) === 1 && /Tap your map where this place is\./.test(await s.textContent('#card-1')) && (await s.locator('#f-type option:not([disabled])').count()) === 3 && /Not sent yet/.test(await s.textContent('#step-status')) && (await s.isDisabled('#send-step')),
-    'the builder opens on the student\'s own map, with no trial bar, the two kinds for this week, and "Not sent yet"');
+  check((await s.locator('#trial').isHidden()) && (await s.locator('#own-map img').count()) === 1 && /Tap your map where this place is\./.test(await s.textContent('#card-1')) && (await s.locator('#f-type option:not([disabled])').count()) === 5 && /Not sent yet/.test(await s.textContent('#step-status')) && (await s.isDisabled('#send-step')),
+    'the builder opens on the student\'s own map, with no trial bar, the four kinds Test Period is offered, and "Not sent yet"');
 
   // ── Building, saved as they type
   const left = async k => !(await s.locator(`#checklist li[data-key="${k}"]`).getAttribute('class') || '').includes('ok');
@@ -118,6 +118,33 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   await s.click('#tab-build'); await s.waitForSelector('#step-status');
   const after = (await call(A, 'GET', '/steps/mine')).step;
   check(after.status === 'approved' && after.tested && !after.changed && (await s.locator('#step-changed').count()) === 0 && (await call(T, 'GET', '/teacher/dashboard')).counts.steps === 0, 'after opening the lock again the new hint stands, still approved, and nothing went back to the teacher');
+
+  // ── A crewmate's mini game needs a play-test
+  const Bt = await login('student', 'stuB@test.local'), idB = (await call(Bt, 'GET', '/island/me')).student.student_id;
+  const R = require(ENV.REPO + '/public/js/step_rules'), MG = require(ENV.REPO + '/public/js/minigame.js');
+  const games = JSON.parse(require('fs').readFileSync(ENV.REPO + '/content/game_templates.json', 'utf8')).templates;
+  const crewName = 'Loom Crew ' + Date.now() % 100000;
+  await call(T, 'POST', '/teacher/crews/move', { student_id: idB, new_crew_name: crewName });
+  const crew = ((await call(T, 'GET', '/teacher/crews?period=Test')).crews || []).find(c => (c.name || c.crew_name) === crewName);
+  await call(T, 'POST', '/teacher/crews/move', { student_id: idA, crew_id: crew.crew_id });
+  for (const k of ['zeus', 'hera']) { await pass(Bt, k); await call(T, 'POST', '/teacher/gods/frames', { frame_key: k, done: true, student_id: idB }); }
+  const CLUE = 'The old guide by the wall told every traveller the same thing: only the plain door leads out alive.';
+  const game = R.cleanGame(Object.assign({}, JSON.parse(JSON.stringify(games.find(g => g.key === 'two_doors'))), { template: 'two_doors' }));
+  await call(Bt, 'PUT', '/steps/mine/1', { data: { type: 'game', place_name: 'The Two Doors', x: 50, y: 50, myth: 'Hera', borrowed: 'Someone is punished for choosing what shines over what is true.', story: STORY + ' ' + CLUE, question: CLUE, game,
+    hint_text: 'Read again what the old guide told every traveller.', carry_name: 'The Plain Key', carry_line: 'A dull iron key that opens only honest doors.', plan: 'At the end the player must open the last gate, and only this key fits it.' } });
+  await call(Bt, 'POST', '/steps/mine/1/solve', { attempt: MG.findWin(game).moves });
+  check((await call(Bt, 'POST', '/steps/mine/1/submit')).step.status === 'playtest', 'a crewmate\'s mini game is waiting for a play-test');
+  await s.goto(B + '/island.html'); await s.waitForSelector('.step-card-playtest');
+  check(/Your crew needs a play-test/.test(await s.textContent('#step-card-playtests')) && /Play-test Student B's place, "The Two Doors"/.test(await s.textContent('.step-card-playtest')), 'the island card tells the crewmate a play-test is waiting');
+  await s.click('.step-card-playtest'); await s.waitForSelector('#playtest-card');
+  check(/Play-test: Student B's place/.test(await s.textContent('#title')) && (await s.locator('#tab-build').isHidden()) && (await s.locator('#game-board .cell').count()) === 96 && (await s.isDisabled('#playtest-works')) && !(await s.isDisabled('#playtest-cant_survive')) && (await s.locator('#playtest-card button').count()) === 4,
+    'the crewmate gets the place to play and four fixed answers; "It works" waits until they have survived');
+  await s.screenshot({ path: `${SC}/6-playtest.png` });
+  for (let i = 0; i < 5; i++) await s.click('#move-up');
+  for (let i = 0; i < 4; i++) await s.click('#move-right');
+  await s.waitForSelector('#carried'); await s.waitForSelector('#playtest-works:not([disabled])');
+  await s.click('#playtest-works'); await s.waitForSelector('#playtest-done');
+  check(/It now goes to your teacher/.test(await s.textContent('#playtest-done')) && (await call(Bt, 'GET', '/steps/mine')).step.status === 'submitted', 'surviving it and choosing "It works" sends it on to the teacher');
 
   for (const p of pages) check(p.errs.length === 0, 'no page errors' + (p.errs.length ? ': ' + p.errs.join(' | ') : ''));
   await br.close();

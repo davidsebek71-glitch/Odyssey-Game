@@ -13,6 +13,7 @@
   ],
   "open_to": "teacher",
   "students": "test",
+  "test_period_week": 3,
   "hint": {
     "cost": 2,
     "purse": 10,
@@ -800,6 +801,31 @@
         "scramble": "Scrambled letters"
       }
     },
+    "game": {
+      "name": "A mini game",
+      "built": true,
+      "playtest": true,
+      "blurb": "A small room the player walks through. You start from a ready-made game and make it yours: its names, pictures, words, questions and where things stand. The player has to survive it.",
+      "rule": "Your story part has to hold the survival clue: one sentence that tells a careful reader how to survive.",
+      "playtest_results": {
+        "works": "It works. I survived it.",
+        "cant_survive": "I could not find a way to survive.",
+        "unexpected": "Something did not happen the way I expected.",
+        "words": "Some words need fixing."
+      },
+      "playtest_notes": {
+        "cant_survive": "A crewmate play-tested it and could not find a way to survive.",
+        "unexpected": "A crewmate play-tested it and something did not happen the way they expected.",
+        "words": "A crewmate play-tested it and some words need fixing."
+      },
+      "limits": {
+        "maxRules": 10,
+        "maxThings": 12
+      },
+      "clue": {
+        "min_words": 5
+      }
+    },
     "order": {
       "name": "Things in order",
       "built": true,
@@ -828,14 +854,17 @@
       "word"
     ],
     "3": [
-      "order"
+      "game"
     ],
     "4": [
       "stones"
     ],
     "5": [
       "picture"
+    ],
+    "6": [
+      "order"
     ]
   },
-  "_readme_students": "open_to is for the teacher's trial page ('teacher' or 'everyone'). students says which students can build and save a step on their own island: 'off', 'test' (Test Period only) or 'everyone'. week1.unlock: a student must have won `need` of these gods (content/gods.json) before the step opens."
+  "_readme_students": "open_to is for the teacher's trial page ('teacher' or 'everyone'). students says which students can build and save a step on their own island: 'off', 'test' (Test Period only) or 'everyone'. week1.unlock: a student must have won `need` of these gods (content/gods.json) before the step opens. test_period_week: Test Period is offered the kinds of puzzle that are open by this week (3 = lock, riddle, word puzzle, mini game), so later kinds can be tried before their week. Real class periods are offered the kinds for the step's own week."
 }

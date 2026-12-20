@@ -19,11 +19,11 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
 
   console.log('== kinds of puzzle, and which are offered when');
   const { types, opens } = file;
-  note(opens['1'].join() === 'lock,riddle' && Object.keys(types).join() === 'lock,riddle,word,order,stones,picture' && Object.values(types).every(x => x.built && x.name && x.blurb && x.rule) && [opens['2'], opens['3'], opens['4'], opens['5']].join() === 'word,order,stones,picture',
+  note(opens['1'].join() === 'lock,riddle' && Object.keys(types).join() === 'lock,riddle,word,game,order,stones,picture' && Object.values(types).every(x => x.built && x.name && x.blurb && x.rule) && [opens['2'], opens['3'], opens['4'], opens['5'], opens['6']].join() === 'word,game,stones,picture,order',
     'week 1 opens two kinds, a lock and a riddle; then a word puzzle, things in order, stepping stones and a picture puzzle open one a week; every kind has a rule');
   note(R.choices(opens, types, 1, []).join() === 'lock,riddle' && R.choices(opens, types, 1, ['lock']).join() === 'riddle' && R.choices(opens, types, 1, ['lock', 'riddle']).length === 0, 'week 1 offers both; a kind already used is not offered again');
   const allBuilt = JSON.parse(JSON.stringify(types)); Object.values(allBuilt).forEach(x => { x.built = true; });
-  note(R.choices(opens, allBuilt, 2, ['lock']).join() === 'riddle,word' && R.choices(opens, allBuilt, 3, ['lock', 'riddle']).join() === 'word,order' && R.choices(opens, allBuilt, 5, ['lock', 'riddle', 'word', 'order']).join() === 'stones,picture' && R.choices(opens, allBuilt, 0, []).length === 0,
+  note(R.choices(opens, allBuilt, 2, ['lock']).join() === 'riddle,word' && R.choices(opens, allBuilt, 3, ['lock', 'riddle']).join() === 'word,game' && R.choices(opens, allBuilt, 6, ['lock', 'riddle', 'word', 'game', 'stones']).join() === 'picture,order' && R.choices(opens, allBuilt, 0, []).length === 0,
     'once every kind is built: one more opens each week, so a student who uses one a week always has two to choose from');
   const both = ['lock', 'riddle'];
   note(R.ready(done, t, both) && R.check(done, t, both).length === 12 && /Choose which kind of puzzle/.test(R.check(Object.assign({}, done, { type: '' }), t, both).find(c => c.key === 'type').text) && !R.check(Object.assign({}, done, { type: 'stones' }), t, both).find(c => c.key === 'type').ok,
@@ -41,6 +41,32 @@ const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : ' 
     'a lock can open with three wheels: three things in order and three decoys, all named in the story part; it is on offer in week 1 as a lock');
   const P = types.lock.pictures;
   note(R.picture('beaver', P) === '🦫' && R.picture('The Turtles', P) === '🐢' && R.picture('a duck', P) === '🦆' && R.picture('minotaur', P) === '' && Object.keys(P).length >= 120, 'the game has a picture for common things on a wheel (a beaver, a duck, a turtle) and none for the rest');
+  // ── A mini game: a ready-made game made the author's own
+  const MG = require(ENV.REPO + '/public/js/minigame.js'), games = JSON.parse(fs.readFileSync(ENV.REPO + '/content/game_templates.json', 'utf8')).templates;
+  const tg = Object.assign({}, t, { game_templates: games, types_game: types.game }), fromTpl = k => R.cleanGame(Object.assign({}, JSON.parse(JSON.stringify(games.find(g => g.key === k))), { template: k }));
+  note(types.game.built && types.game.playtest === true && Object.keys(types.game.playtest_results).join() === 'works,cant_survive,unexpected,words' && games.length === 3 && games.every(g => R.gameProblems(fromTpl(g.key), games).length === 0 && R.gameWon(fromTpl(g.key), MG.findWin(fromTpl(g.key)).moves)),
+    'the mini game kind needs a crew play-test with four fixed answers; each of the three ready-made games is sound and can be survived');
+  const two = fromTpl('two_doors');
+  note(JSON.stringify(R.cleanGame(two)) === JSON.stringify(two) && R.cleanGame(null) === null && R.cleanGame({ things: [{ id: 'a<b>', name: 'x'.repeat(99), emoji: 'nope', type: 'bomb', x: 'q' }], rules: [{ when: { event: 'talks_to', thing: 'a' }, then: { do: 'message', text: 5, code: 'alert(1)' } }] }).things[0].id === 'ab',
+    'a mini game is stored as plain data the engine understands; cleaning a clean game changes nothing');
+  const mine = JSON.parse(JSON.stringify(two)); mine.things[0].name = 'Blind weaver'; mine.things[0].emoji = '👻'; mine.things[2].x = 10; mine.rules[0].then.text = 'Think of what the story says about gold.'; mine.start = { x: 6, y: 6 };
+  const extra = JSON.parse(JSON.stringify(two)); extra.rules.push({ when: { event: 'talks_to', thing: 'guide' }, then: { do: 'survive' } });
+  const flipped = JSON.parse(JSON.stringify(two)); flipped.rules[1].then.do = 'survive';
+  const retyped = JSON.parse(JSON.stringify(two)); retyped.things[1].type = 'item';
+  note(R.gameProblems(mine, games).length === 0 && /no longer matches/.test(R.gameProblems(extra, games)[0]) && /no longer matches/.test(R.gameProblems(flipped, games)[0]) && /no longer matches/.test(R.gameProblems(retyped, games)[0]) && /Choose a mini game/.test(R.gameProblems(null, games)[0]) && /Choose a mini game/.test(R.gameProblems(Object.assign({}, two, { template: 'nope' }), games)[0]),
+    'names, pictures, words and positions may change; adding a rule, changing what a rule does or what kind of thing something is may not');
+  const deadly = JSON.parse(JSON.stringify(games.find(g => g.key === 'two_doors'))); deadly.rules[2].then.do = 'perish'; deadly.rules.push({ when: { event: 'talks_to', thing: 'guide' }, if: { carrying: 'door_a' }, then: { do: 'survive' } });
+  note(/carrying/.test(R.gameProblems(R.cleanGame(Object.assign({}, deadly, { template: 'two_doors' })), [deadly])[0] || ''), 'a ready-made game with a broken rule is caught by the engine\'s own check');
+  const win = MG.findWin(mine).moves;
+  note(R.gameWon(mine, win) && !R.gameWon(mine, ['up', 'up', 'up', 'up', 'up', 'left', 'left', 'left', 'left']) && !R.gameWon(mine, ['fly']) && !R.gameWon(mine, 'up') && !R.gameWon(mine, win.slice(0, -1)) && R.solves({ type: 'game', game: mine }, win) && !R.solves({ type: 'game', game: mine }, 'plain door'),
+    'the author\'s own try is a list of moves the game replays: the winning walk survives, the golden door does not, and nonsense is refused');
+  const CLUE = 'The old guide by the wall told every traveller the same thing: only the plain door leads out alive.';
+  const gstep = Object.assign({}, done, { type: 'game', question: CLUE, answer: '', game: mine, story: done.story + ' ' + CLUE, hint_text: 'Read again what the old guide told every traveller.' });
+  const gf = (change, key) => R.check(Object.assign({}, gstep, change), tg, ['game']).find(c => c.key === key);
+  note(R.ready(gstep, tg, ['game']) && !gf({ story: done.story }, 'question').ok && /word for word/.test(gf({ story: done.story }, 'question').text) && !gf({ question: 'Go left.' }, 'question').ok && !gf({ game: null }, 'answer').ok && /Choose a mini game/.test(gf({ game: null }, 'answer').text) && !gf({ game: extra }, 'answer').ok && !gf({ game: extra }, 'fair').ok,
+    'a mini game step is ready when its survival clue is a sentence of the story part, the game is built from a ready-made one, and a player can survive it');
+  note(JSON.stringify(R.tidy(gstep).game) === JSON.stringify(mine) && R.tidy(done).game === null, 'a step keeps its mini game when it is stored');
+
   // The riddle workshop: clue shapes with gaps, model riddles to solve first, shared words, and coaching
   const W = types.riddle.workshop, fr = W.frames;
   note(W.models.length === 3 && W.models.every(m => m.riddle && m.answer && m.how && !R.holds(m.riddle, R.bare(m.answer))) && /four legs in the morning/.test(W.models[1].riddle) && fr.length === 7 && fr.every(f => f.label && f.tip && f.text.includes('{a}')) && W.lines.min === 3 && W.lines.max === 6 && ['first', 'thinking', 'never'].every(k => W.friend[k]) && !types.riddle.starters,
