@@ -402,7 +402,7 @@ module.exports = function registerIslandRoutes(app, deps) {
     const place = settlement ? settlement.state(me, { has_map: hasMap, trouble_approved: troubleNow ? troubleNow.has_approved : undefined,
       balance, gods_won: godsWon ? godsWon.length : undefined }) : null;
     return {
-      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: troubleNow, quiz, settlement: place }),
+      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: troubleNow, quiz, settlement: place, step: steps ? steps.nextState(me) : null }),
       // What the map and the founding trouble are worth together, and whether it has been paid (P8)
       founding_points: founding,
       trouble: trouble ? trouble.mine(me.student_id) : null,

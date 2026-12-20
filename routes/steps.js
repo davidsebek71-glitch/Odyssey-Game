@@ -53,9 +53,10 @@ module.exports = function registerStepRoutes(app, deps) {
   // "Finish two myths": the gods of this week's readings the student has won, against how many are needed
   function unlock(student, week) {
     const rule = (templates[week] || {}).unlock || { gods: [], need: 0 };
-    const won = gods ? (gods.wonBy([student.student_id], student.class_period)[student.student_id] || []) : [];
-    const names = {}; ((gods && gods.content && gods.content.gods) || []).forEach(g => { names[g.key] = g.name; });
-    const list = rule.gods.map(k => ({ key: k, name: names[k] || k, won: won.indexOf(k) !== -1 }));
+    // For each myth: its god, whether the quiz is passed, and whether one more thing (any other way of winning the god) is done
+    const mine = {}; (gods ? gods.mine(student).gods : []).forEach(g => { mine[g.key] = g; });
+    const list = rule.gods.map(k => { const g = mine[k] || { name: k, won: false, ways: [] };
+      return { key: k, name: g.name, won: !!g.won, quiz: g.ways.some(w => w.way === 'quiz' && w.done), other: g.ways.some(w => w.way !== 'quiz' && w.done) }; });
     const done = list.filter(g => g.won).length;
     return { need: rule.need, done, gods: list, unlocked: done >= rule.need };
   }
@@ -199,6 +200,13 @@ module.exports = function registerStepRoutes(app, deps) {
     } catch (e) { console.error('steps review error:', e); res.status(500).json({ error: 'The review could not be saved.' }); }
   });
 
+  // What the island's Next line needs to know (lib/next_step.js); null when steps are not switched on for this student
+  function nextState(student) {
+    if (!file || !student || !openTo(student.class_period)) return null;
+    const week = 1, un = unlock(student, week), s = un.unlocked ? stepOut(rowFor(student.student_id, week), templates[week], allowedKinds(student.student_id, week)) : null;
+    return { unlocked: un.unlocked, need: un.need, done: un.done, status: s ? s.status : null, left: s ? s.left : null, tested: s ? s.tested : false, has_live: s ? s.has_live : false };
+  }
+
   // Test Period reset (routes/island.js): clear that period's steps
   function resetPeriod(period) {
     const n = query('SELECT COUNT(*) AS n FROM island_steps WHERE student_id IN (SELECT student_id FROM students WHERE class_period = ?)', [period])[0].n;
@@ -206,5 +214,5 @@ module.exports = function registerStepRoutes(app, deps) {
     return n;
   }
 
-  return { waiting, resetPeriod, openTo, unlock };
+  return { waiting, resetPeriod, openTo, unlock, nextState };
 };

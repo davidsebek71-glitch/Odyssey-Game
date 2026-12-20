@@ -38,7 +38,7 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   const hint = await a.textContent('#map-hint');
   check(/Tap your map/.test(hint), `map hint: "${hint}"`);
   check(await a.isDisabled('#submit-btn'), `Submit disabled, says: "${await a.textContent('#why-not')}"`);
-  const box = await a.locator('.map-wrap img').boundingBox();
+  await a.locator('.map-wrap img').scrollIntoViewIfNeeded(); const box = await a.locator('.map-wrap img').boundingBox();
   await a.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.55);
   await a.waitForSelector('.pin.current');
   const pinStyle = await a.getAttribute('.pin.current', 'style');

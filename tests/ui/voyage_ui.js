@@ -26,7 +26,7 @@ const words = n => Array.from({ length: n }, (_, i) => ['the', 'shrine', 'keeps'
   // ── A writes a piece with a question
   const a = await open(A, '/island.html', { name: 'Student A', type: 'student' });
   await a.waitForSelector('.quest'); await a.getByRole('button', { name: 'Start' }).first().click(); await a.waitForSelector('#f-title');
-  const bx = await a.locator('.map-wrap img').boundingBox(); await a.mouse.click(bx.x + bx.width * 0.45, bx.y + bx.height * 0.5);
+  await a.locator('.map-wrap img').scrollIntoViewIfNeeded(); const bx = await a.locator('.map-wrap img').boundingBox(); await a.mouse.click(bx.x + bx.width * 0.45, bx.y + bx.height * 0.5);
   await a.fill('#f-title', 'The Shrine of the Last Hope');
   await a.fill('#f-body', 'Hope stayed in the jar when everything else escaped. '.repeat(10).trim());
   check(/question/i.test(await a.textContent('#why-not')), `before the question: "${await a.textContent('#why-not')}"`);

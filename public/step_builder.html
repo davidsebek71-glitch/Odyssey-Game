@@ -41,8 +41,9 @@
   .map { position: relative; background: radial-gradient(ellipse at 40% 35%, #143039 0%, var(--sea) 60%, var(--sea2) 100%); border-radius: 8px; overflow: hidden; cursor: crosshair; }
   .map svg { display: block; width: 100%; height: auto; }
   .list { list-style: none; padding: 0; margin: 0; }
-  .list li { padding: 5px 0 5px 26px; position: relative; font-size: 0.93rem; }
-  .list li::before { content: '○'; position: absolute; left: 4px; color: var(--muted); }
+  .list li { padding: 10px 0 10px 30px; position: relative; font-size: 0.95rem; line-height: 1.4; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .list li::before { content: '○'; position: absolute; left: 6px; color: var(--muted); }
   .list li.ok { color: #a9dcb4; }
   .list li.ok::before { content: '✓'; color: #a9dcb4; }
   .side { position: sticky; top: 64px; }
@@ -81,7 +82,8 @@
   .tile { background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 6px; text-align: center; font-size: 0.88rem; }
   .tile .wpic { display: block; font-size: 2.2rem; line-height: 1.2; min-height: 2.7rem; }
   .tile select { margin-top: 4px; padding: 3px 4px; font-size: 0.8rem; }
-  .notes li { font-size: 0.86rem; }
+  .notes li { font-size: 0.86rem; padding: 5px 0 5px 26px; border-top: 0; }
+  #riddle-coach li { padding: 6px 0 6px 28px; border-top: 0; }
   .notes li.bad { color: #f0b3a6; }
   .notes li.bad::before { content: '✗'; color: #f0b3a6; }
   .savemark { font-size: 0.82rem; color: var(--muted); margin-left: auto; }

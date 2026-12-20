@@ -46,8 +46,9 @@ const STORY = 'You come down the cliff path to a ruined loom house. Half a tapes
   // ── The card on the island, locked
   const s = await open(A, 'student', '/island.html');
   await s.waitForSelector('#step-card:visible');
-  check(/build the first place on your island/.test(await s.textContent('#step-card-title')) && /finish 2 of this week's myths/.test(await s.textContent('#step-card-lock')) && /You have finished 1 of 2/.test(await s.textContent('#step-card-lock')) && /✓ Zeus\s+○ Hera/.test(await s.textContent('#step-card-myths')) && (await s.locator('#step-card-go').count()) === 0,
-    'the island has a card for this week\'s build: locked, with what is needed and which myths are finished');
+  check(/build the first place on your island/.test(await s.textContent('#step-card-title')) && /finish 2 of these 4 myths/.test(await s.textContent('#step-card-lock')) && /You have finished 1 of 2/.test(await s.textContent('#step-card-lock')) && (await s.locator('#step-card-myths li').count()) === 4 && (await s.getAttribute('#step-card-myths li[data-myth="zeus"]', 'data-won')) === '1' && (await s.getAttribute('#step-card-myths li[data-myth="hera"]', 'data-won')) === '0' && (await s.locator('#step-card-myths li[data-myth="zeus"] [data-done="1"]').count()) === 2
+    && (await s.evaluate(() => { const li = document.querySelectorAll('#step-card-myths li'); return li[1].getBoundingClientRect().top - li[0].getBoundingClientRect().top; })) > 30 && (await s.locator('#step-card-go').count()) === 0,
+    'the island has a card for this week\'s build: locked, with what is needed and which myths are finished: ' + (await s.textContent('#step-card')).slice(0, 200));
   await s.screenshot({ path: `${SC}/1-card-locked.png` });
   await s.goto(B + '/step_builder.html'); await s.waitForSelector('#locked-line');
   check(/You have finished 1\./.test(await s.textContent('#locked-line')), 'opening the builder while locked says what is needed');

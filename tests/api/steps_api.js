@@ -6,6 +6,7 @@ const ENV = require('../lib/env');
 const fs = require('fs');
 const R = require(ENV.REPO + '/public/js/step_rules');
 const { loadQuizContent } = require(ENV.REPO + '/routes/quizzes');
+const { nextStep } = require(ENV.REPO + '/lib/next_step');
 const B = ENV.API;
 const call = async (t, m, p, b) => { const r = await fetch(B + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined });
   let j = {}; try { j = await r.json(); } catch {} return { status: r.status, ...j }; };
@@ -36,13 +37,22 @@ const pass = async (tok, quizKey) => { const s = await call(tok, 'POST', `/quizz
     'a step is stored with only the form\'s own fields, each of the right type and length; "tested" is never taken from the browser');
   note(JSON.stringify(R.tidy(good)) === JSON.stringify(good) && R.check(Object.assign({}, good, { tested: true }), t, ['lock', 'riddle']).every(c => c.ok), 'tidying a tidy step changes nothing, and the worked example is a complete step');
 
+  console.log('== the Next line (lib/next_step.js)');
+  const base = { has_map: true, quests: [{ title: 'The Crew Shield', tier: 'optional', unlocked: true, pin_status: 'draft' }] };
+  const nx = step => nextStep(Object.assign({}, base, { step }));
+  note(nextStep(base).key === 'finish_draft' && nx(null).key === 'finish_draft', 'with steps not in play the Next line is as it was');
+  note(nx({ unlocked: false, need: 2, done: 0 }).key === 'step_unlock' && /Finish 2 of this week's myths/.test(nx({ unlocked: false, need: 2, done: 0 }).text) && /Finish 1 more of this week's myths/.test(nx({ unlocked: false, need: 2, done: 1 }).text), 'while the step is locked the Next line points at the myths, ahead of an unfinished side quest');
+  note(nx({ unlocked: true, status: null }).key === 'step_start' && /3 things left/.test(nx({ unlocked: true, status: 'draft', left: 3 }).text) && /solve your own puzzle/.test(nx({ unlocked: true, status: 'draft', left: 0 }).text) && /send it to your teacher/.test(nx({ unlocked: true, status: 'draft', left: 0, tested: true }).text), 'unlocked, it points at the place: start it, keep building, solve it, send it');
+  note(nx({ unlocked: true, status: 'returned' }).key === 'step_revise' && nx({ unlocked: true, status: 'submitted' }).key === 'finish_draft' && nx({ unlocked: true, status: 'approved' }).key === 'finish_draft', 'a returned place comes first; once it is with the teacher or approved the Next line moves on');
+  note(nextStep(Object.assign({}, base, { quiz: { ready_count: 1, ready_title: 'Zeus' }, step: { unlocked: false, need: 2, done: 0 } })).key === 'quiz_ready', 'an open quiz still comes first, since it is the way to finish a myth');
+
   console.log('== who may build a step');
   note(file.students === 'test' && t.unlock.need === 2 && t.unlock.gods.join() === 'zeus,hera,athena,prometheus' && t.story.min_words === 175, 'the file: Test Period only; two of week 1\'s four gods unlock the step');
   let r = await call(X, 'GET', '/steps/mine');
   note(r.status === 200 && r.open === false && (await call(X, 'PUT', '/steps/mine/1', { data: good })).status === 403, 'a student in a real class period is told it is not open, and cannot save');
   note((await call(T, 'GET', '/steps/mine')).status === 403 && (await call(null, 'GET', '/steps/mine')).status === 401 && (await call(A, 'GET', '/teacher/steps?period=Test')).status === 403 && (await call(A, 'POST', '/teacher/steps/1/review', { action: 'approve' })).status === 403, 'students only on one side, the teacher only on the other, and nobody without signing in');
   r = await call(A, 'GET', '/steps/mine');
-  note(r.open && r.week === 1 && r.unlock.need === 2 && r.unlock.done === 0 && !r.unlock.unlocked && r.unlock.gods.map(g => g.name).join() === 'Zeus,Hera,Athena,Prometheus' && r.step === null && !('template' in r), 'a Test Period student sees it locked: two myths needed, none finished; the short answer carries no template or map');
+  note(r.open && r.week === 1 && r.unlock.need === 2 && r.unlock.done === 0 && !r.unlock.unlocked && r.unlock.gods.map(g => g.name).join() === 'Zeus,Hera,Athena,Prometheus' && r.unlock.gods.every(g => !g.quiz && !g.other) && r.step === null && !('template' in r), 'a Test Period student sees it locked: two myths needed, none finished; the short answer carries no template or map');
   r = await call(A, 'PUT', '/steps/mine/1', { data: good });
   note(r.status === 403 && /Finish two/.test(r.error), 'a locked step cannot be saved');
 
@@ -52,7 +62,10 @@ const pass = async (tok, quizKey) => { const s = await call(tok, 'POST', `/quizz
   r = await call(A, 'GET', '/steps/mine');
   note(r.unlock.done === 1 && !r.unlock.unlocked && r.unlock.gods.find(g => g.key === 'zeus').won, 'one myth finished (its quiz and its Comprehension Connection) is not enough');
   await pass(A, 'athena');
-  note((await call(A, 'GET', '/steps/mine')).unlock.done === 1, 'a quiz alone does not finish a myth');
+  r = await call(A, 'GET', '/steps/mine');
+  note(r.unlock.done === 1 && r.unlock.gods.find(g => g.key === 'athena').quiz && !r.unlock.gods.find(g => g.key === 'athena').other && r.unlock.gods.find(g => g.key === 'zeus').other, 'a quiz alone does not finish a myth, and each myth reports its quiz and its one more thing separately');
+  r = (await call(A, 'GET', '/island/me')).next_step;
+  note(['upload_map', 'crew_join', 'crew_invited', 'trouble_write', 'step_unlock'].includes(r.key) && (await call(X, 'GET', '/island/me')).next_step.key !== 'step_unlock', 'the island\'s Next line is fed the step for Test Period (after the map, crew and founding trouble) and never for a real period');
   await call(T, 'POST', '/teacher/gods/frames', { frame_key: 'athena', done: true, student_id: idA });
   r = await call(A, 'GET', '/steps/mine?map=1');
   note(r.unlock.unlocked && r.unlock.done === 2 && r.allowed.join() === 'lock,riddle' && r.template.key === 'week1_lock' && r.types.riddle.workshop && r.hint.cost === 2 && 'map_image' in r && r.step === null, 'two myths finished unlocks it; the full answer carries the template, the two kinds on offer, the hint and the map');
