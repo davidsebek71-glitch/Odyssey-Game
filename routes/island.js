@@ -44,11 +44,37 @@ function cleanVideoUrl(v) {
   } catch (e) { return undefined; }
 }
 
+// A rubric's parts, from the JSON kept with a quest: [{ key, label, max }], or null when there is none.
+function rubricParts(json) {
+  let list; try { list = JSON.parse(json || 'null'); } catch (e) { return null; }
+  if (!Array.isArray(list)) return null;
+  const parts = list.filter(p => p && typeof p.label === 'string' && p.label.trim() && Number.isInteger(p.max) && p.max > 0)
+    .map((p, i) => ({ key: typeof p.key === 'string' && p.key ? p.key : `part${i + 1}`, label: p.label.trim().slice(0, 160), max: p.max }));
+  return parts.length && parts.length === list.length ? parts : null;
+}
+// The teacher's scores for a rubric, checked: one whole number from 0 to each part's max.
+// Returns { scores, total } or { error }.
+function readScores(parts, given) {
+  if (!Array.isArray(given) || given.length !== parts.length) return { error: `Give all ${parts.length} scores before approving.` };
+  const scores = [];
+  for (let i = 0; i < parts.length; i++) {
+    const v = given[i], n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+    if (!Number.isInteger(n) || n < 0 || n > parts[i].max) return { error: `Score ${i + 1} ("${parts[i].label}") must be a whole number from 0 to ${parts[i].max}.` };
+    scores.push(n);
+  }
+  return { scores, total: scores.reduce((a, b) => a + b, 0) };
+}
+
 module.exports = function registerIslandRoutes(app, deps) {
   const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
+
+  // P8: the sample quests (quest_key "sample_…") made way for the real ones. They stay in the file because the
+  // automated tests are written against them, and are switched on only when the tests start the server.
+  const SHOW_SAMPLES = process.env.SHOW_SAMPLE_QUESTS === '1';
+  const isSample = q => /^sample_/.test(q.quest_key);
 
   // ── Quest content: content/island_quests.json → island_quests (upsert by quest_key)
   function loadQuestFile() {
@@ -56,6 +82,9 @@ module.exports = function registerIslandRoutes(app, deps) {
     let data;
     try { data = JSON.parse(fs.readFileSync(file, 'utf8')); }
     catch (e) { console.error('❌ island_quests.json could not be read:', e.message); return; }
+    // "rubrics": named lists of scored parts. A quest with "rubric": "<name>" is scored part by part on
+    // approval, and the sum is what the student is paid (launch set P8).
+    const rubrics = data.rubrics && typeof data.rubrics === 'object' ? data.rubrics : {};
     let n = 0;
     for (const q of (data.quests || [])) {
       if (!q.quest_key || !q.title) { console.warn('island quest skipped (needs quest_key and title):', q); continue; }
@@ -63,7 +92,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       const vals = [q.title, q.age || 'Classical', q.tier === 'core' ? 'core' : 'optional', q.unlock_myth || null,
         q.directions || '', JSON.stringify(Array.isArray(q.images) ? q.images : []),
         parseInt(q.min_words) || 0, parseInt(q.min_lines) || 0, parseInt(q.points) || 0, pinType,
-        q.test_only ? 1 : 0, q.active === false ? 0 : 1, parseInt(q.sort_order) || 0];
+        q.test_only ? 1 : 0, q.active === false || (isSample(q) && !SHOW_SAMPLES) ? 0 : 1, parseInt(q.sort_order) || 0];
       // "god": this quest is that god's side quest (launch set P6, content/gods.json)
       const godKey = typeof q.god === 'string' && q.god ? q.god : null;
       if (godKey && gods && !gods.content.byKey[godKey]) console.warn(`island quest ${q.quest_key}: "god": "${godKey}" is not a god in content/gods.json`);
@@ -71,15 +100,28 @@ module.exports = function registerIslandRoutes(app, deps) {
       const links = JSON.stringify((Array.isArray(q.links) ? q.links : [])
         .filter(l => l && typeof l.label === 'string' && l.label.trim() && typeof l.url === 'string' && /^https?:\/\//i.test(l.url))
         .map(l => ({ label: l.label.trim().slice(0, 120), url: l.url })));
+      // "unlock_quiz" may be one quiz key or a list of them; a list is kept as "a,b"
+      const unlockQuiz = (Array.isArray(q.unlock_quiz) ? q.unlock_quiz : [q.unlock_quiz]).filter(k => typeof k === 'string' && k.trim()).map(k => k.trim()).join(',') || null;
+      // "rubric": the name of a list in "rubrics". Its parts are kept with the quest; the quest's points are their total.
+      let rubric = null;
+      if (q.rubric) {
+        const parts = rubricParts(JSON.stringify((rubrics[q.rubric] || {}).parts || null));
+        if (!parts) console.warn(`island quest ${q.quest_key}: "rubric": "${q.rubric}" is not a usable list in "rubrics"; the quest pays its flat points`);
+        else {
+          rubric = JSON.stringify(parts);
+          const total = parts.reduce((sum, p) => sum + p.max, 0);
+          if (vals[8] !== total) { console.warn(`island quest ${q.quest_key}: points set to ${total}, the total of its rubric (the file says ${vals[8]})`); vals[8] = total; }
+        }
+      }
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, rubric=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, rubric, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.quest_key]);
       }
       n++;
     }
@@ -112,9 +154,12 @@ module.exports = function registerIslandRoutes(app, deps) {
       }
     }
     // One quiz (a god's side quest opens when that god's quiz is passed)
+    // or on several named quizzes (site 1 waits on the Nine Muses and on Apollo and Artemis)
     if (quest.unlock_quiz) {
-      const z = quizzes ? quizzes.quizStatus(studentId, quest.unlock_quiz) : { known: false, passed: false };
-      if (!z.passed) return z.known ? `Pass the ${z.title} quiz to unlock this quest.` : 'This quest is not open yet.';
+      const all = String(quest.unlock_quiz).split(',').map(k => quizzes ? quizzes.quizStatus(studentId, k) : { known: false, passed: false });
+      if (all.some(z => !z.known)) return 'This quest is not open yet.';
+      const left = all.filter(z => !z.passed).map(z => z.title);
+      if (left.length) return left.length === 1 ? `Pass the ${left[0]} quiz to unlock this quest.` : `Pass these quizzes to unlock this quest: ${left.join(', ')}.`;
     }
     if (quest.unlock_myth) {
       const passed = query(
@@ -176,6 +221,15 @@ module.exports = function registerIslandRoutes(app, deps) {
     if (q.correct_index === null || q.correct_index === undefined || !(q.options[q.correct_index] || '').trim()) return 'Mark which answer is correct.';
     return null;
   }
+  // A rubric piece's parts, with the teacher's scores once it has been scored (null for any other piece)
+  function scoreCard(pin, quest) {
+    const parts = quest ? rubricParts(quest.rubric) : null;
+    if (!parts) return null;
+    let scores = null; try { scores = JSON.parse(pin.rubric_scores || 'null'); } catch (e) { scores = null; }
+    const scored = Array.isArray(scores) && scores.length === parts.length;
+    return { parts: parts.map((p, i) => ({ key: p.key, label: p.label, max: p.max, score: scored ? scores[i] : null })),
+      max: parts.reduce((sum, p) => sum + p.max, 0), total: scored ? scores.reduce((a, b) => a + b, 0) : null };
+  }
   function pinOut(pin, includePrivate) {
     const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
     const out = {
@@ -189,6 +243,7 @@ module.exports = function registerIslandRoutes(app, deps) {
     if (includePrivate) Object.assign(out, {
       teacher_note: pin.teacher_note, submitted_at: pin.submitted_at, reviewed_at: pin.reviewed_at,
       updated_at: pin.updated_at, points_awarded: pin.points_awarded,
+      rubric: scoreCard(pin, quest),
       question: pin.quest_id ? getQuestion(pin.pin_id) : null,
       extra: getExtra(pin),
       attributes: pin.pin_type === 'monster' ? getAttributes(pin.pin_id) : undefined
@@ -293,6 +348,7 @@ module.exports = function registerIslandRoutes(app, deps) {
           images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
           points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null, unlock_quiz: q.unlock_quiz || null, god: q.god || null,
           links: JSON.parse(q.links || '[]'),
+          rubric: rubricParts(q.rubric),
           unlocked, lock_reason: lockReason,
           pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
         };
@@ -304,6 +360,9 @@ module.exports = function registerIslandRoutes(app, deps) {
     const crew = crews ? crews.crewState(me.student_id) : null;
     const quiz = quizzes ? quizzes.quizState(me) : null;
     const troubleNow = trouble ? trouble.troubleState(me.student_id) : null;
+    // The map and the founding trouble pay their points together, once, when both are done. An approval
+    // pays at once; this covers a map that was uploaded after the approval. It comes before the balance is read.
+    const founding = trouble && trouble.payFounding ? trouble.payFounding(me.student_id, { has_map: hasMap, trouble_approved: troubleNow.has_approved }) : null;
     const balance = points ? points.balance(me.student_id) : null;
     const godsWon = gods ? (gods.wonBy([me.student_id], me.class_period)[me.student_id] || []) : null;
     // The settlement (P7): its level, and whether it can be founded now. This is also where an
@@ -312,6 +371,8 @@ module.exports = function registerIslandRoutes(app, deps) {
       balance, gods_won: godsWon ? godsWon.length : undefined }) : null;
     return {
       next_step: nextStep({ has_map: hasMap, quests, crew, trouble: troubleNow, quiz, settlement: place }),
+      // What the map and the founding trouble are worth together, and whether it has been paid (P8)
+      founding_points: founding,
       trouble: trouble ? trouble.mine(me.student_id) : null,
       points: balance,
       // Keys only: small enough for the frequent check. The full row is in /api/island/me.
@@ -629,6 +690,7 @@ module.exports = function registerIslandRoutes(app, deps) {
           student_name: r.student_name, alliance_name: r.alliance_name, class_period: r.class_period,
           quest_points: r.quest_id ? (getQuest(r.quest_id) || {}).points || 0 : 0,
           side_quest_of: r.quest_id ? (getQuest(r.quest_id) || {}).god || null : null,
+          quest_required: r.quest_id ? (getQuest(r.quest_id) || {}).tier === 'core' : false,
           gods: gods && r.quest_id ? gods.pinGods(r.pin_id) : [],
           submit_problem: submitProblem(r)
         })),
@@ -661,10 +723,21 @@ module.exports = function registerIslandRoutes(app, deps) {
         const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
         const owner = getStudent(pin.owner_student_id);
         const allianceId = owner && owner.alliance_id;   // the crew the student is in NOW (for voyage tokens)
-        // Points go to the student who made the piece, once (routes/points.js)
-        if (quest && quest.points > 0 && !pin.points_awarded && owner) {
-          award = points.award(owner.student_id, quest.points, 'island_quest', `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
+        // A rubric quest (P8) is scored part by part, and the sum is what the student is paid. The scores
+        // are asked for the first time a piece is approved; they are checked before anything is written.
+        const parts = quest ? rubricParts(quest.rubric) : null;
+        let scored = null;
+        if (parts && !pin.rubric_scores) {
+          scored = readScores(parts, (req.body || {}).scores);
+          if (scored.error) return res.status(400).json({ error: scored.error, needs_scores: true });
         }
+        // Points go to the student who made the piece, once (routes/points.js)
+        const worth = scored ? scored.total : parts ? 0 : quest ? quest.points : 0;
+        if (worth > 0 && !pin.points_awarded && owner) {
+          award = points.award(owner.student_id, worth, 'island_quest',
+            scored ? `Island quest approved: ${quest.title} (${scored.scores.join(' + ')})` : `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
+        }
+        if (scored) run('UPDATE island_pins SET rubric_scores = ? WHERE pin_id = ?', [JSON.stringify(scored.scores), pin.pin_id]);
         // Voyage tokens for the alliance (Stage 2): once per published quest piece
         let tokens = 0;
         if (quest && !pin.tokens_awarded && allianceId) {
@@ -758,5 +831,7 @@ module.exports = function registerIslandRoutes(app, deps) {
   return { loadQuestFile, getPin, getQuest, getStudent, getQuestion, pinOut, islandAccess, myVisit, countWords, getExtra, getAttributes, photoFile };
 };
 
+module.exports.rubricParts = rubricParts;
+module.exports.readScores = readScores;
 module.exports.countWords = countWords;
 module.exports.countLines = countLines;

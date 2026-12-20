@@ -5,6 +5,7 @@
 //     mode      'own' (the author) or 'view' (a visitor or the teacher)
 //     trouble   the author's full state (own mode; also given to the teacher)
 //     approved  the approved wording (view mode)
+//     founding  { points, paid }: what the map and the founding trouble are worth together (P8), or null
 //     onChange  called with the new state after a submit or a revise
 // ============================================================================
 (function () {
@@ -41,6 +42,10 @@
     var wrap = el('div', { class: 'box', style: 'border-color:var(--line);background:var(--panel)' });
     box.style.display = ''; box.replaceChildren(wrap);
     wrap.append(head('Founding trouble', t));
+    // P8: the map and the founding trouble pay their points together, once
+    var worth = o.founding && o.founding.points ? el('div', { class: 'muted', id: 'trouble-points', style: 'margin-top:8px;font-size:0.85rem',
+      text: o.founding.paid ? 'You earned ' + o.founding.points + ' points for your map and founding trouble.'
+        : 'Your map and founding trouble are worth ' + o.founding.points + ' points together, once your teacher approves this.' }) : null;
 
     if (t.status === 'approved') {
       wrap.append(quote(t.approved_body, 'trouble-approved'),
@@ -49,11 +54,13 @@
           t = Object.assign({}, t, { status: 'draft' }); o.trouble = t; render(box, o);
           var ta = document.getElementById('trouble-text'); if (ta) ta.focus();
         } }, 'Revise')));
+      if (worth) wrap.append(worth);
       return;
     }
     if (t.status === 'submitted') {
       wrap.append(quote(t.body, 'trouble-waiting'),
         el('div', { class: 'muted', style: 'margin-top:8px;font-size:0.9rem', text: 'Waiting for your teacher. You can keep working on your island.' }));
+      if (worth) wrap.append(worth);
       return;
     }
 
@@ -98,6 +105,7 @@
     });
     wrap.append(ta, el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px' }, submit, count, msg));
     if (t.approved_body) wrap.append(el('div', { class: 'muted', id: 'trouble-still', style: 'margin-top:8px;font-size:0.85rem', text: 'Visitors still see the approved wording: ' + t.approved_body }));
+    if (worth && !o.founding.paid) wrap.append(worth);
     refresh();
   }
 

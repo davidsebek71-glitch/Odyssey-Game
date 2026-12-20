@@ -17,7 +17,7 @@
   var PERIOD_KEY = 'teacherHomePeriod';
   var period = localStorage.getItem(PERIOD_KEY) || '';
   var data = null, lastJson = '', lastAt = 0, gap = EVERY, busy = false;
-  var sortKey = 'name', sortDir = 1, openPanel = null, openText = {}, returning = null, flash = null;
+  var sortKey = 'name', sortDir = 1, openPanel = null, openText = {}, returning = null, scoring = null, scoreDraft = {}, flash = null;
   var RETURN_REASONS = ['Add more detail from the myth.', 'Check your spelling and punctuation.', 'This does not answer the task yet. Reread the directions.',
     'Add your question for visitors.', 'The photo is missing or hard to read.'];
 
@@ -110,10 +110,12 @@
     return promise.then(function () { flash = { ok: true, text: okText }; returning = null; lastJson = ''; return load(true); })
       .catch(function (e) { flash = { ok: false, text: e.message }; draw(); });
   }
-  function review(w, action, note) {
+  function review(w, action, note, scores) {
     var url = w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
-    return act(api('POST', url, { action: action, note: note || '' }),
-      action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + '.' : 'Sent back to ' + w.student_name + ' with your note.');
+    var body = { action: action, note: note || '' };
+    if (scores) body.scores = scores;
+    return act(api('POST', url, body).then(function (r) { if (scores) { delete scoreDraft[w.kind + ':' + w.id + ':' + w.student_id]; scoring = null; } return r; }),
+      action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + (scores ? ' (' + scores.reduce(function (a, b) { return a + b; }, 0) + ' points).' : '.') : 'Sent back to ' + w.student_name + ' with your note.');
   }
 
   // ── Waiting on you ─────────────────────────────────────────────────────────
@@ -130,12 +132,15 @@
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
       var key = w.kind + ':' + w.id + ':' + w.student_id, kids = [];
-      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.side_quest_of ? 'side quest' : 'island piece') + (w.points ? ', ' + w.points + ' points' : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
+      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
         if (w.text) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
-        buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-return', onclick: function () { returning = returning === key ? null : key; draw(); } }, 'Return'));
-        buttons.push(el('button', { type: 'button', style: S.go, class: 'th-approve', onclick: function () { review(w, 'approve'); } }, 'Approve'));
+        buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-return', onclick: function () { returning = returning === key ? null : key; scoring = null; draw(); } }, 'Return'));
+        // A rubric piece (P8) is scored first: Approve opens the four scores
+        buttons.push(el('button', { type: 'button', style: S.go, class: 'th-approve', onclick: function () {
+          if (w.kind === 'piece' && w.rubric) { scoring = scoring === key ? null : key; returning = null; draw(); } else review(w, 'approve');
+        } }, w.kind === 'piece' && w.rubric ? 'Score and approve' : 'Approve'));
       } else {
         buttons.push(el('a', { style: S.btn + 'text-decoration:none', href: '/island_review.html?tab=quizzes&period=' + encodeURIComponent(w.class_period) }, 'See attempts'));
         buttons.push(el('button', { type: 'button', style: S.go, class: 'th-unlock', onclick: function () {
@@ -148,6 +153,23 @@
       if (openText[key] && w.text) {
         kids.push(el('div', { class: 'th-text', style: 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.05);white-space:pre-wrap;line-height:1.5;font-size:0.92rem', text: w.text }));
         if (w.has_photo) kids.push(el('a', { style: S.muted + 'display:inline-block;margin-top:6px;color:#f0c75e', href: '/island_review.html', text: 'This piece has a photo. Open it in Island Approvals to see it.' }));
+      }
+      if (scoring === key && w.rubric) {
+        var draft = scoreDraft[key] || (scoreDraft[key] = w.rubric.map(function () { return ''; }));
+        var max = w.rubric.reduce(function (n, p) { return n + p.max; }, 0);
+        var sum = el('strong', { class: 'th-score-sum' });
+        var total = function () { sum.textContent = draft.reduce(function (n, v) { return n + (parseInt(v) || 0); }, 0) + ' of ' + max + ' points'; };
+        total();
+        kids.push(el('div', { class: 'th-scores', style: 'display:grid;gap:6px;margin-top:8px' }, w.rubric.map(function (p, i) {
+          var box = el('input', { type: 'number', min: '0', max: String(p.max), step: '1', class: 'th-score', style: S.input + 'width:70px', 'aria-label': p.label + ', 0 to ' + p.max,
+            oninput: function () { draft[i] = box.value; total(); } });
+          box.value = draft[i];
+          return el('label', { style: 'display:flex;gap:10px;align-items:center' }, [box, el('span', { text: p.label + ' (0 to ' + p.max + ')' })]);
+        }).concat([el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, [sum,
+          el('button', { type: 'button', style: S.go, class: 'th-approve-scored', onclick: function () {
+            if (draft.some(function (v) { return String(v).trim() === ''; })) { flash = { ok: false, text: 'Give all ' + w.rubric.length + ' scores before approving.' }; drawFlash(); return; }
+            review(w, 'approve', '', draft.map(Number));
+          } }, 'Approve with these scores')])])));
       }
       if (returning === key) {
         var note = el('input', { type: 'text', class: 'th-note', style: S.input + 'flex:1;min-width:220px', placeholder: 'Tell the student what to change', 'aria-label': 'Note to the student' });

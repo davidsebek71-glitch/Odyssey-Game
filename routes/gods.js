@@ -98,8 +98,11 @@ module.exports = function registerGodRoutes(app, deps) {
   }
 
   // ── What each way asks for, in words a student can act on ─────────────────
-  // sideQuest: the title of the god's side quest this student can see (or null)
-  function wayText(god, way, sideQuest, opts) {
+  // quest: the god's quest this student can see, { title, required } (or null). A required quest
+  // (site 1 is Apollo's, P8) is named without the words "side quest".
+  function wayText(god, way, quest, opts) {
+    const sideQuest = quest ? quest.title : null;
+    const finish = quest ? (quest.required ? `Finish "${quest.title}"` : `Finish the side quest "${quest.title}"`) : null;
     const quizTitle = god.quiz && quizByKey && quizByKey[god.quiz] ? quizByKey[god.quiz].title : god.name;
     const frameTitle = god.frame && frameByKey[god.frame] ? frameByKey[god.frame].title : god.name;
     switch (way) {
@@ -107,19 +110,19 @@ module.exports = function registerGodRoutes(app, deps) {
       case 'frame': return opts.frameCountsForWeek && god.week !== null
         ? `Complete a Comprehension Connection from week ${god.week}.`
         : `Complete the ${frameTitle} Comprehension Connection, when your teacher assigns it.`;
-      case 'work': return sideQuest ? `Finish the side quest "${sideQuest}", or write ${god.name} into a piece your teacher approves.`
+      case 'work': return sideQuest ? `${finish}, or write ${god.name} into a piece your teacher approves.`
         : `Write ${god.name} into a piece your teacher approves.`;
-      case 'side_quest': return sideQuest ? `Finish the side quest "${sideQuest}".` : `Finish ${god.name}'s side quest. It is not open yet.`;
+      case 'side_quest': return sideQuest ? `${finish}.` : `Finish ${god.name}'s side quest. It is not open yet.`;
       case 'site': return god.ways.includes('side_quest') ? `Write ${god.name} into another piece your teacher approves.`
         : `Write ${god.name} into a piece your teacher approves.`;
       default: return '';
     }
   }
-  // Side quests a student in this period can see: { godKey: title }
+  // The gods' quests a student in this period can see: { godKey: { title, required } }
   function sideQuestTitles(period) {
     const out = {};
-    query(`SELECT god, title, test_only FROM island_quests WHERE god IS NOT NULL AND active = 1 ORDER BY sort_order, quest_id`)
-      .forEach(q => { if ((!q.test_only || period === TEST_PERIOD) && !out[q.god]) out[q.god] = q.title; });
+    query(`SELECT god, title, tier, test_only FROM island_quests WHERE god IS NOT NULL AND active = 1 ORDER BY sort_order, quest_id`)
+      .forEach(q => { if ((!q.test_only || period === TEST_PERIOD) && !out[q.god]) out[q.god] = { title: q.title, required: q.tier === 'core' }; });
     return out;
   }
   // Everything the student (or the teacher looking at that student) is shown
@@ -236,11 +239,11 @@ module.exports = function registerGodRoutes(app, deps) {
       const s = getStudent(parseInt(req.query.student_id));
       if (!s) return res.status(404).json({ error: 'Student not found.' });
       const pins = query(
-        `SELECT p.pin_id, p.title, p.status, q.title AS quest_title, q.god AS quest_god FROM island_pins p
+        `SELECT p.pin_id, p.title, p.status, q.title AS quest_title, q.god AS quest_god, q.tier AS quest_tier FROM island_pins p
          JOIN island_quests q ON q.quest_id = p.quest_id
          WHERE p.owner_student_id = ? AND p.published_at IS NOT NULL ORDER BY p.pin_id`, [s.student_id]);
       res.json({ student: { student_id: s.student_id, name: s.name }, gods: list(),
-        pins: pins.map(p => ({ pin_id: p.pin_id, title: p.title || 'Untitled', quest_title: p.quest_title, side_quest_of: content.byKey[p.quest_god] ? p.quest_god : null, gods: pinGods(p.pin_id) })) });
+        pins: pins.map(p => ({ pin_id: p.pin_id, title: p.title || 'Untitled', quest_title: p.quest_title, side_quest_of: content.byKey[p.quest_god] ? p.quest_god : null, quest_required: p.quest_tier === 'core', gods: pinGods(p.pin_id) })) });
     } catch (e) { console.error('gods pins:', e); res.status(500).json({ error: 'Could not load the pieces.' }); }
   });
   // body: { gods: [god keys] }: the full list for this piece

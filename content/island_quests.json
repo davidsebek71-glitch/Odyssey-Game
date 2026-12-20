@@ -13,9 +13,42 @@
     "images: picture URLs shown with the directions, e.g. \"/images/classical/myths/Pandora.png\".",
     "test_only: true = only students in the Test period see it. The quests below are SAMPLES until the real SIDE_QUEST_CATALOG and MONSTER_LAIR_GUARDIAN_QUEST content is added.",
     "Heroic quest pieces: pin_type guardian (its visitor question is the Guardian's Test), lair (photo + four labeled dangers), monster (four attributes with counters + what the hero gains). A student's published guardian + lair + monster are faced together by visitors in an encounter.",
+    "unlock_quiz may also be a list of quiz keys: the quest opens when every one of them is passed. Site 1 waits on the Nine Muses and on Apollo and Artemis, not on the whole week 2 cluster (David, December 19, 2026).",
+    "rubric: the name of a list under \"rubrics\". On approval the teacher gives each part a whole-number score from 0 to its max, and the sum is what the student is paid. The quest's points are then the total of the parts (40 for \"site\"). To reword a part or change what it is worth, edit it under \"rubrics\" and redeploy; pieces already scored keep their scores.",
+    "milestones.map_and_trouble.points: paid once to a student when the map is uploaded and the founding trouble is approved (routes/trouble.js). Set it to 0 to pay nothing.",
+    "site1_apollo_poem is the first required site (week 2). Its directions are the Apollo inkblot poem from SIDE_QUEST_CATALOG. The quests whose quest_key begins with sample_ are no longer shown to anyone, Test Period included: the server leaves them switched off unless it is started with SHOW_SAMPLE_QUESTS=1, which only the automated tests do (tests/run.sh).",
     "The god_*_bonus quests are David's Archaic bonus assignments (the old game's Bonus / Extra Credit list), with his wording, links and points. The two sample god quests are switched off (\"active\": false). Since December 19, 2026 (evening) six of them (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) point at David's short readings, which students get as hard copies, in place of the Riordan book and audio links; Ares's opens on the Ares quiz."
   ],
+  "milestones": {
+    "map_and_trouble": { "points": 30 }
+  },
+  "rubrics": {
+    "site": {
+      "parts": [
+        { "key": "myth", "label": "It uses the source myth accurately", "max": 10 },
+        { "key": "form", "label": "The writing meets the form's requirements", "max": 10 },
+        { "key": "challenge", "label": "The question can only be answered by a careful reader", "max": 10 },
+        { "key": "trouble", "label": "It touches the island's founding trouble", "max": 10 }
+      ]
+    }
+  },
   "quests": [
+    {
+      "quest_key": "site1_apollo_poem",
+      "title": "The Inkblot Poem",
+      "age": "Archaic",
+      "tier": "core",
+      "god": "apollo",
+      "unlock_quiz": ["nine_muses", "apollo_and_artemis"],
+      "rubric": "site",
+      "directions": "Make an inkblot painting. Look at it until you see something in it, then write a poem about what you see.\n\nYour poem has four stanzas of four lines each:\n1. Invocation / Introduction\n2. Imagery and Description\n3. Action / Conflict\n4. Meaning / Theme\n\nUse the devices marked in the exemplar, \"The Thing That Woke Beneath the Ink\": simile, metaphor, personification, onomatopoeia, hyperbole and alliteration.\n\nWhat you see in the ink lives on your island. Connect it to your founding trouble.\n\nPhotograph your inkblot, place it on your island, type your poem, and add one question a visitor can answer from it.",
+      "images": [],
+      "min_words": 0,
+      "min_lines": 16,
+      "points": 40,
+      "pin_type": "poem",
+      "sort_order": 5
+    },
     {
       "quest_key": "sample_pandora_shrine",
       "title": "SAMPLE: A Shrine for Pandora's Jar",

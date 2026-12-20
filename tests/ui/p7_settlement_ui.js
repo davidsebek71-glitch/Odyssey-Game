@@ -30,8 +30,9 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   await call(A, 'PUT', '/island/trouble', { body: 'The great bronze bell that kept the sea monsters asleep has been stolen from the cliff temple.' });
   await call(A, 'POST', '/island/trouble/submit');
   await call(T, 'POST', `/teacher/island/troubles/${idA}/review`, { action: 'approve' });
-  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
-  for (const q of ['zeus', 'hera', 'athena']) await pass(A, q);
+  // P8: the map and the founding trouble pay 30 points together. Only the Zeus quiz is opened for now,
+  // so that no open quiz comes ahead of the settlement on the Next line.
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, quiz_key: 'zeus' });
 
   const br = await chromium.launch();
   const pages = [];
@@ -54,7 +55,7 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   await a.screenshot({ path: `${SC}/1-not-yet.png` });
 
   // ── The fourth quiz brings the points; the page catches up by itself
-  await pass(A, 'prometheus');
+  await pass(A, 'zeus');
   await a.evaluate(() => pulse());
   await a.waitForSelector('#settlement-start');
   check(/You earned 10 points/.test(await text(a, '#island-news')) && /You can found your settlement/.test(await text(a, '#next-step')) && /40 points/.test(await text(a, '#my-points')), 'at 40 points the button appears, and the Next line says to found it');
@@ -144,20 +145,21 @@ const text = async (p, sel) => ((await p.textContent(sel)) || '').replace(/\s+/g
   await w.screenshot({ path: `${SC}/5-world.png`, fullPage: true });
 
   // ── It grows into a town by itself
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 2 });
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 3 });
-  for (const q of ['nine_muses', 'apollo_and_artemis', 'aphrodite', 'hermes', 'poseidon']) await pass(A, q);
+  for (const q of ['hera', 'athena', 'prometheus', 'nine_muses', 'apollo_and_artemis', 'aphrodite', 'hermes', 'poseidon']) await pass(A, q);
   for (const k of ['zeus', 'hera', 'athena', 'prometheus', 'aphrodite', 'hermes']) await call(T, 'POST', '/teacher/gods/frames', { frame_key: k, done: true, student_id: idA });
   await a.evaluate(() => pulse());
   await a.waitForFunction(() => /Town of Troy/.test((document.getElementById('settlement-title') || {}).textContent || ''));
-  check(/grown into a town/.test(await text(a, '#island-news')) && (await text(a, '#settlement-title')) === '🏘️ Town of Troy' && await a.isVisible('#settlement-grown') && (await a.locator('#settlement-steps').count()) === 0 && /50 points/.test(await text(a, '#my-points')),
+  check(/grown into a town/.test(await text(a, '#island-news')) && (await text(a, '#settlement-title')) === '🏘️ Town of Troy' && await a.isVisible('#settlement-grown') && (await a.locator('#settlement-steps').count()) === 0 && /80 points/.test(await text(a, '#my-points')),
     'with 9 quizzes and 6 gods the student is told the settlement has grown into a town; it cost nothing');
   check((await text(a, '#settlement-pin')) === '🏘️', 'the marker on the map becomes a town');
   await a.evaluate(() => window.scrollTo(0, 0));
   await a.screenshot({ path: `${SC}/6-town.png` });
   await t.evaluate(() => window.teacherHomeCheck());
   await t.waitForFunction(() => /Town/.test((document.querySelector('#th-tracker tr.th-student[data-student="Student A"] td[data-col="town"]') || {}).textContent || ''));
-  check((await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="town"]')) === '🏘️ Town' && /^90\s*\(50 to spend\)/.test(await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="points"]')), 'the tracker shows a town and 90 points earned');
+  check((await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="town"]')) === '🏘️ Town' && /^120\s*\(80 to spend\)/.test(await text(t, '#th-tracker tr.th-student[data-student="Student A"] td[data-col="points"]')), 'the tracker shows a town and 120 points earned');
 
   // ── The teacher gives a town by hand, and takes it back
   await t.click('#th-open-toolbox'); await t.waitForSelector('#th-grant-student');

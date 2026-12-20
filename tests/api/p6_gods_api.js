@@ -80,11 +80,11 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
   note(/Pass the Apollo and Artemis quiz/.test(god(d0, 'artemis').ways[0].text), 'Artemis points at the Apollo and Artemis quiz');
   note(god(d0, 'ares').ways.length === 2 && god(d0, 'ares').ways[0].text === 'Pass the Ares quiz.' && /Finish the side quest "Ares: The Children of Aphrodite and Ares"\./.test(god(d0, 'ares').ways[1].text) && d0.gods.every(g => g.ways[0].way === 'quiz' && g.ways[0].required && g.ways.slice(1).every(w => !w.required)), `Ares names his quiz and his side quest, and every god's quiz is marked required: "${god(d0, 'ares').ways.map(w => w.text).join(' | ')}"`);
   const dx = await call(X, 'GET', '/gods/display');
-  note(/"Hades: A Map of the Underworld"/.test(god(dx, 'hades').ways[1].text) && !/SAMPLE/.test(JSON.stringify(dx)) && ['artemis', 'apollo', 'poseidon'].every(k => /^Write \w+ into a piece your teacher approves\.$/.test(god(dx, k).ways[2].text)),
-    'a student in period 1st sees the real side quests; Apollo, Artemis and Poseidon have none yet, so theirs says to write the god into a piece');
+  note(/"Hades: A Map of the Underworld"/.test(god(dx, 'hades').ways[1].text) && !/SAMPLE/.test(JSON.stringify(dx)) && ['artemis', 'poseidon'].every(k => /^Write \w+ into a piece your teacher approves\.$/.test(god(dx, k).ways[2].text)) && god(dx, 'apollo').ways[2].text === 'Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.',
+    'a student in period 1st sees the real side quests; Artemis and Poseidon have none yet, so theirs says to write the god into a piece; Apollo\'s names the required Inkblot Poem, not a side quest');
 
   console.log('== the side quests: David\'s bonus assignments');
-  const q0 = (await call(A, 'GET', '/island/me')).quests.filter(q => q.god);
+  const q0 = (await call(A, 'GET', '/island/me')).quests.filter(q => q.god && q.tier === 'optional');
   note(q0.length === 10 && q0.map(q => q.god).sort().join() === 'aphrodite,ares,athena,demeter,hades,hephaestus,hera,hermes,prometheus,zeus' && q0.every(q => q.tier === 'optional' && !q.unlocked),
     'ten god side quests, all optional, all locked before any quiz is passed');
   note(q0.reduce((n, q) => n + q.points, 0) === 140 && q0.find(q => q.god === 'prometheus').points === 10 && q0.find(q => q.god === 'aphrodite').points === 10 && q0.find(q => q.god === 'zeus').points === 15, 'points as in the old bonus list: 15 each, 10 for Prometheus and Aphrodite (140 in all)');

@@ -323,6 +323,7 @@ async function pulse() {
   const news = [];
   // Founding trouble: only while it was waiting for the teacher (so there is no open text box to disturb)
   if (p.trouble && island.trouble && island.trouble.status === 'submitted' && p.trouble.status !== 'submitted') {
+    island.founding_points = p.founding_points || island.founding_points;
     island.trouble = p.trouble; renderTrouble();
     news.push(p.trouble.status === 'approved' ? 'Your teacher approved your founding trouble.' : 'Your teacher returned your founding trouble with a note.');
   }
@@ -371,7 +372,7 @@ schedulePulse();
 //    so typing in it is never interrupted. renderHome() just shows or hides it. ──
 function renderTrouble() {
   FoundingTrouble.render(document.getElementById('trouble'), {
-    mode, el, api, trouble: island.trouble, approved: island.founding_trouble, onChange: async t => {
+    mode, el, api, trouble: island.trouble, approved: island.founding_trouble, founding: island.founding_points || null, onChange: async t => {
       island.trouble = t;
       try { const fresh = await api('GET', '/island/me'); island.next_step = fresh.next_step; } catch (e) { /* the line updates on the next load */ }
       renderHome();
@@ -690,7 +691,7 @@ function renderPanel() {
       kids.push(el('div', { class: `quest${q.unlocked ? '' : ' locked'}` },
         el('div', { class: 'row' }, el('span', { text: ICONS[q.pin_type] || '📍' }),
           el('span', { class: 'title' }, q.title), el('span', { class: `chip ${status}`, text: chipText })),
-        el('div', { class: 'meta', text: [q.points ? `${q.points} points` : null,
+        el('div', { class: 'meta', text: [q.points ? `${q.rubric ? 'up to ' : ''}${q.points} points` : null,
           q.min_words ? `${q.min_words}+ words` : null, q.min_lines ? `${q.min_lines}+ lines` : null].filter(Boolean).join(' · ') }),
         !q.unlocked ? el('div', { class: 'meta', text: q.lock_reason }) :
           el('button', { class: 'btn small' + (q.pin_id ? '' : ' primary'), onclick: () => startQuest(q) }, btnText)));
@@ -750,9 +751,17 @@ function renderPinPanel(panel) {
     if (p.status === 'returned') kids.push(el('div', { class: 'banner bad' }, el('strong', { text: 'Returned with a note: ' }), p.teacher_note || '', el('br'), 'Make the changes, then submit again.'));
     if (p.status === 'published') kids.push(el('div', { class: 'banner good' }, 'Published! Your crew can read it on your island.',
       p.teacher_note ? el('div', { style: 'margin-top:6px' }, el('strong', { text: 'Teacher: ' }), p.teacher_note) : null));
+    // P8: the scores the teacher gave each part of a rubric piece (shown to the author only)
+    if (p.status === 'published' && p.rubric && p.rubric.total !== null) kids.push(el('div', { class: 'box', id: 'piece-scores', style: 'border-color:var(--line);background:var(--panel)' },
+      el('strong', { text: `Your score: ${p.rubric.total} of ${p.rubric.max} points` }),
+      el('ul', { style: 'margin:6px 0 0;padding-left:20px;line-height:1.6' }, p.rubric.parts.map(x => el('li', { text: `${x.label}: ${x.score} of ${x.max}` })))));
   }
   if (q && editable(p)) {
     kids.push(el('div', { class: 'directions', text: q.directions || '' }));
+    // P8: what the teacher will score, so the student can check the piece against it before submitting
+    if (q.rubric && q.rubric.length) kids.push(el('div', { class: 'directions', id: 'quest-rubric', style: 'margin-top:8px' },
+      el('strong', { text: `How it is scored (up to ${q.rubric.reduce((n, x) => n + x.max, 0)} points):` }),
+      el('ul', { style: 'margin:4px 0 0;padding-left:20px' }, q.rubric.map(x => el('li', { text: `${x.label}: up to ${x.max}` })))));
     if (q.links && q.links.length) kids.push(el('ul', { class: 'quest-links', style: 'margin:8px 0;padding-left:20px;line-height:1.6' },
       q.links.map(l => el('li', {}, el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.label })))));
     if (q.images && q.images.length) kids.push(el('div', { class: 'ref-images' }, q.images.map(src => el('img', { src, alt: 'Reference picture for this quest' }))));

@@ -498,7 +498,7 @@ require('./routes/home')(app, { authenticateToken, query, run });
 // Crews (launch set P2) — start, invite, join, leave; teacher moves and locks. See routes/crews.js.
 const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, run });
 // Founding trouble (launch set P3) — what is wrong on each island; teacher-approved. See routes/trouble.js.
-const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, query, run });
+const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, query, run, points: pointRoutes });
 // Quizzes (launch set P5) — a quiz for every reading; reading clusters unlock quests. See routes/quizzes.js.
 const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
 // Gods (launch set P6) — thirteen gods, personally won, shown lit or dim. See routes/gods.js.

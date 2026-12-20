@@ -55,7 +55,8 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 | P6b | The quiz plus one other; short readings for six god quests; the Ares quiz | Pull request open |
 | Teacher dashboard home | Waiting on you, the class tracker, the Toolbox; unused cards behind one button | Pull request open |
 | P7 | The settlement and the town | Pull request open |
-| P8–P12 | See the plan | Not started |
+| P8 | Real quests and rubric scoring: the Inkblot Poem (site 1), four scores on approval, 30 points for the map and founding trouble | Pull request open |
+| P9–P12 | See the plan | Not started |
 
 ## P5: how the quizzes work
 
@@ -102,6 +103,17 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 - Nothing in the game is locked behind the town yet. Later packages can ask `settlement.state(student).level`.
 - Display: a box on the island under the founding trouble, a marker on the map, the level (and approved name) beside each student's gods on the world map, and the Town column of the class tracker.
 - Cost on the server: the island's check for news reads one more row (the settlement), plus the student's quiz passes while the next level is the town.
+
+## P8: real quests and rubric scoring
+
+- **Site 1 is the Inkblot Poem** (`site1_apollo_poem` in `content/island_quests.json`): required, a poem of at least 16 lines, opened by the Nine Muses and the Apollo and Artemis quizzes (David, December 19: not the whole week 2 set), and it counts toward Apollo (`"god": "apollo"`). The directions are the Apollo inkblot poem from the side quest catalog, plus one sentence tying it to the founding trouble.
+- **`unlock_quiz` can be a list.** The quest opens when every quiz in the list is passed. It is kept in the `unlock_quiz` column as `a,b`.
+- **Rubric scoring.** `"rubrics"` in the same file holds named lists of parts (`key`, `label`, `max`). A quest with `"rubric": "site"` is scored part by part when the teacher approves it: four whole numbers from 0 to 10, and the sum is what the student is paid through `routes/points.js`. The quest's points are the total of its parts (40). The parts are copied to `island_quests.rubric`; a piece's scores are kept in `island_pins.rubric_scores`. Approving without all the scores is refused and nothing is written. A piece is scored once, the first time it is approved. Returning a piece needs no scores. Four zeros publish the piece and pay nothing.
+- **Where the teacher scores:** the dashboard's "Waiting on you" (the button reads "Score and approve" and opens the four boxes) and the review card in Island Approvals. **What the student sees:** the parts under the directions while writing, and the score for each part on the published piece. Crewmates and visitors never see scores.
+- **The map and the founding trouble pay 30 points together, once** (`"milestones"` in the same file; `payFounding` in `routes/trouble.js`). It is paid when the teacher approves the founding trouble, or, if the map came later, on the island's next check for news. The ledger row (category `map_and_trouble`) is the record, so it is never paid twice; a revised founding trouble pays nothing more.
+- **The sample quests are off.** Quests whose key begins `sample_` stay in the file because the automated tests are written against them, and the server shows them only when started with `SHOW_SAMPLE_QUESTS=1`, which `tests/run.sh` does. Nobody on Railway sees them, Test Period included.
+- **A god's required quest is not called a side quest.** The gods row says `Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.`
+- Not built here: site 2 (the pattern origin myth), which will carry `"god": "poseidon"` (David, December 19: the week 3 piece counts toward Poseidon and his old bonus does not come back); the crew shield and the map with myth names (David did not choose them); points for a marked frame (David: wait for P11).
 
 ## Known gaps to pick up later
 

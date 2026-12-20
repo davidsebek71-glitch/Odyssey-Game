@@ -78,13 +78,14 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   note(stepsDone(s.next) === 'map,trouble' && !s.next.ready, 'with the map up and the trouble approved, only the points are missing');
   let me = await call(A, 'GET', '/island/me');
   note(me.settlement && me.settlement.level === 0 && me.settlement_state.can_found === false && me.next_step.key !== 'settlement_found', 'the island does not offer the settlement while it cannot be afforded');
-  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
-  for (const q of ['zeus', 'hera', 'athena']) await pass(A, q);
+  // Only the Zeus quiz is opened for now, so that no open quiz comes ahead of the settlement on the Next line
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, quiz_key: 'zeus' });
+  // P8: the map and the founding trouble paid 30 points together when the trouble was approved
   f = await call(A, 'POST', '/settlement/found', PLACE);
-  note(f.status === 400 && /40 points to spend \(has 30\)/.test(f.error), '30 points is not enough');
-  await pass(A, 'prometheus');
+  note(f.status === 400 && /40 points to spend \(has 30\)/.test(f.error), 'the 30 points for the map and founding trouble are not enough alone');
+  await pass(A, 'zeus');
   me = await call(A, 'GET', '/island/me');
-  note(me.points === 40 && me.settlement.next.ready && me.settlement_state.can_found && me.next_step.key === 'settlement_found', `four quizzes make 40 points; the Next line says: "${me.next_step.text}"`);
+  note(me.points === 40 && me.settlement.next.ready && me.settlement_state.can_found && me.next_step.key === 'settlement_found', `those 30 and one quiz make 40 points; the Next line says: "${me.next_step.text}"`);
 
   console.log('== founding it');
   const bad = [[{ ...PLACE, name: '' }, /name/], [{ ...PLACE, reason: 'Because' }, /at least 3 words/], [{ ...PLACE, x_pct: undefined }, /place on your map/], [{ ...PLACE, y_pct: 140 }, /place on your map/]];
@@ -164,9 +165,10 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   note(g.undone && g.settlement.level === 0 && g.settlement.name === '' && !rowOf(d, idB).town.is_town && d.counts.names === 0, 'taking it back returns B to where B was, and the name B chose goes with it');
 
   console.log('== the town comes by itself');
+  await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 2 });
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 3 });
-  for (const q of ['nine_muses', 'apollo_and_artemis', 'aphrodite', 'hermes']) await pass(A, q);
+  for (const q of ['hera', 'athena', 'prometheus', 'nine_muses', 'apollo_and_artemis', 'aphrodite', 'hermes']) await pass(A, q);
   const frame = (k, done) => call(T, 'POST', '/teacher/gods/frames', { frame_key: k, done, student_id: idA });
   for (const k of ['zeus', 'hera', 'athena', 'prometheus', 'aphrodite']) await frame(k, true);
   me = await call(A, 'GET', '/island/pulse');
@@ -181,7 +183,7 @@ const stepsDone = n => n.steps.filter(s => s.done).map(s => s.key).join();
   d = await dash(); a = rowOf(d, idA);
   note(a.town.is_town && !a.town.by_hand && a.settlement.level === 2 && a.settlement.level_name === 'Town' && a.gods_won === 6 && a.quiz_passed === 9, 'with the sixth god the dashboard shows a town, granted by itself');
   me = await call(A, 'GET', '/island/me'); s = me.settlement;
-  note(s.level === 2 && s.current.key === 'town' && s.level_by === 'auto' && s.name === 'Olympia' && s.next === null && me.points === 50 && a.points === 90 && a.to_spend === 50 && me.settlement_state.level === 2, 'A has the Town of Olympia; it cost nothing (90 points earned, 50 left to spend)');
+  note(s.level === 2 && s.current.key === 'town' && s.level_by === 'auto' && s.name === 'Olympia' && s.next === null && me.points === 80 && a.points === 120 && a.to_spend === 80 && me.settlement_state.level === 2, 'A has the Town of Olympia; it cost nothing (120 points earned, 80 left to spend)');
   v = await viewAs(Bt); w = await call(Bt, 'GET', '/voyage/world');
   note(v.settlement.level === 2 && v.settlement.current.name === 'Town' && inWorld(w, idA).settlement.level === 2 && inWorld(w, idA).settlement.icon === '🏘️', 'the crewmate and the world map show a town');
   // The same grant on the student's own check for news

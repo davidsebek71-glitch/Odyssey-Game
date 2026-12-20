@@ -1154,6 +1154,12 @@ function ensureLaunchSetTables() {
     // A quest can wait on one quiz ("unlock_quiz": a quiz key) and can list links to its sources ("links": [{ label, url }])
     if (questCols.length && !questCols.includes('unlock_quiz')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_quiz TEXT');
     if (questCols.length && !questCols.includes('links')) db.run("ALTER TABLE island_quests ADD COLUMN links TEXT DEFAULT '[]'");
+    // ── P8: rubric scoring (see routes/island.js)
+    // A quest can be scored in parts ("rubric" in content/island_quests.json); the parts are kept here as JSON.
+    // A piece keeps the scores the teacher gave it, in the same order as the parts.
+    if (questCols.length && !questCols.includes('rubric')) db.run('ALTER TABLE island_quests ADD COLUMN rubric TEXT');
+    const p8PinCols = (db.exec("PRAGMA table_info(island_pins)")[0] || { values: [] }).values.map(c => c[1]);
+    if (p8PinCols.length && !p8PinCols.includes('rubric_scores')) db.run('ALTER TABLE island_pins ADD COLUMN rubric_scores TEXT');
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

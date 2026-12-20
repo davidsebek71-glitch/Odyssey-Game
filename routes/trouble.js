@@ -33,8 +33,41 @@ function troubleProblem(body) {
   return null;
 }
 
+// What the map and the founding trouble are worth together: "milestones" in content/island_quests.json
+function foundingPointsFromFile() {
+  try {
+    const data = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'content', 'island_quests.json'), 'utf8'));
+    const n = ((data.milestones || {}).map_and_trouble || {}).points;
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch (e) { console.error('founding points could not be read from island_quests.json:', e.message); return 0; }
+}
+const FOUNDING_CATEGORY = 'map_and_trouble';
+
 module.exports = function registerTroubleRoutes(app, deps) {
-  const { authenticateToken, query, run } = deps;
+  const { authenticateToken, query, run, points } = deps;
+  const FOUNDING_POINTS = foundingPointsFromFile();
+
+  // P8: the map and the founding trouble are one piece of work and pay once, together, when the map
+  // is uploaded and the founding trouble has been approved. The ledger is the record: a student with
+  // a map_and_trouble row has been paid, so asking again never pays twice. `known` saves the reads
+  // when the caller already has the facts.
+  //   returns { points, paid, just_paid }   (null when no points are set or points are not in play)
+  function payFounding(studentId, known) {
+    if (!points || !FOUNDING_POINTS) return null;
+    const k = known || {};
+    const out = { points: FOUNDING_POINTS, paid: false, just_paid: false };
+    const approved = k.trouble_approved !== undefined ? !!k.trouble_approved : !!approvedText(studentId);
+    if (!approved) return out;
+    const hasMap = k.has_map !== undefined ? !!k.has_map
+      : query(`SELECT 1 FROM students WHERE student_id = ? AND map_image IS NOT NULL AND map_image != ''`, [studentId]).length > 0;
+    if (!hasMap) return out;
+    out.paid = query('SELECT 1 FROM student_point_ledger WHERE student_id = ? AND category = ? LIMIT 1', [studentId, FOUNDING_CATEGORY]).length > 0;
+    if (!out.paid) {
+      points.award(studentId, FOUNDING_POINTS, FOUNDING_CATEGORY, 'Island map uploaded and founding trouble approved');
+      out.paid = true; out.just_paid = true;
+    }
+    return out;
+  }
   const isTeacher = req => req.user && req.user.type === 'teacher';
   const getRow = studentId => query('SELECT * FROM island_troubles WHERE student_id = ?', [studentId])[0] || null;
   const getStudent = id => query('SELECT student_id, name, class_period, alliance_id FROM students WHERE student_id = ?', [id])[0] || null;
@@ -133,15 +166,17 @@ module.exports = function registerTroubleRoutes(app, deps) {
         if (action === 'approve' && row.status === 'approved') return res.json({ trouble: mine(studentId), already: true });
         return res.status(409).json({ error: 'This founding trouble is not waiting for approval.' });
       }
+      let founding = null;
       if (action === 'approve') {
         run(`UPDATE island_troubles SET status = 'approved', approved_body = body, teacher_note = ?, reviewed_at = CURRENT_TIMESTAMP,
              approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE student_id = ?`, [note || null, studentId]);
+        founding = payFounding(studentId, { trouble_approved: true });
       } else {
         if (!note) return res.status(400).json({ error: 'Add a note telling the student what to change.' });
         run(`UPDATE island_troubles SET status = 'returned', teacher_note = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
              WHERE student_id = ?`, [note, studentId]);
       }
-      res.json({ trouble: mine(studentId) });
+      res.json({ trouble: mine(studentId), points_awarded: founding && founding.just_paid ? founding.points : 0 });
     } catch (e) { console.error('trouble review:', e); res.status(500).json({ error: 'Could not save the review.' }); }
   });
 
@@ -162,7 +197,7 @@ module.exports = function registerTroubleRoutes(app, deps) {
     return n;
   }
 
-  return { mine, approvedText, troubleState, waitingCount, resetPeriod, troubleProblem, MIN_WORDS, MAX_WORDS };
+  return { mine, approvedText, troubleState, waitingCount, resetPeriod, troubleProblem, payFounding, FOUNDING_POINTS, MIN_WORDS, MAX_WORDS };
 };
 module.exports.troubleProblem = troubleProblem;
 module.exports.countWords = countWords;

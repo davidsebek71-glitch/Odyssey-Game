@@ -53,8 +53,8 @@ const take = async (tok, quizKey, right) => {
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
   const pz = await take(A, 'zeus', true);
   d = await dash('Test'); a = rowOf(d, idA);
-  note(pz.result.passed && d.waiting.length === 0 && a.trouble === 'approved' && a.quizzes.join() === '1,0,0' && a.quiz_passed === 1 && a.points === 10 && a.town.done === 2 && a.town.steps.filter(s => s.done).map(s => s.label).join('|') === 'Map uploaded|Founding trouble approved',
-    'after the approval and the Zeus quiz: trouble approved, 1 of 4 in week 1, 10 points, 2 of 5 town steps');
+  note(pz.result.passed && d.waiting.length === 0 && a.trouble === 'approved' && a.quizzes.join() === '1,0,0' && a.quiz_passed === 1 && a.points === 40 && a.town.done === 2 && a.town.steps.filter(s => s.done).map(s => s.label).join('|') === 'Map uploaded|Founding trouble approved',
+    'after the approval and the Zeus quiz: trouble approved, 1 of 4 in week 1, 40 points (30 for the map and founding trouble, 10 for the quiz), 2 of 5 town steps');
 
   console.log('== a piece to approve and a locked quiz');
   const zq = (await call(A, 'GET', '/island/me')).quests.find(q => q.god === 'zeus');
@@ -76,7 +76,7 @@ const take = async (tok, quizKey, right) => {
   await call(T, 'POST', `/teacher/island/pins/${pin.pin_id}/review`, { action: 'approve' });
   await call(T, 'POST', '/teacher/quizzes/clear', { student_id: idB, quiz_key: 'hera' });
   d = await dash('Test'); a = rowOf(d, idA);
-  note(d.waiting.length === 0 && a.pieces.published === 1 && a.pieces.waiting === 0 && a.points === 25 && a.gods_won === 1 && rowOf(d, idB).quiz_locked === 0, 'approved and unlocked: nothing waits; A has 1 piece published, 25 points and Zeus (quiz + side quest)');
+  note(d.waiting.length === 0 && a.pieces.published === 1 && a.pieces.waiting === 0 && a.points === 55 && a.gods_won === 1 && rowOf(d, idB).quiz_locked === 0, 'approved and unlocked: nothing waits; A has 1 piece published, 55 points and Zeus (quiz + side quest)');
 
   console.log('== the points adjuster');
   const adj = b => call(T, 'POST', '/teacher/points/adjust', b);
@@ -84,12 +84,12 @@ const take = async (tok, quizKey, right) => {
     (await adj({ student_id: idA, amount: 0, reason: 'nothing' })).status === 400 && (await adj({ student_id: idA, amount: 2.5, reason: 'half' })).status === 400 && (await adj({ student_id: idA, amount: 501, reason: 'too many' })).status === 400 &&
     (await adj({ student_id: idA, amount: 5 })).status === 400, 'a student, an unknown student, zero, a fraction, more than 500 and a missing reason are all refused');
   const up = await adj({ student_id: idA, amount: 7, reason: 'Late work accepted' });
-  note(up.status === 200 && up.changed === 7 && up.balance === 32 && rowOf(await dash('Test'), idA).points === 32, 'adding 7 points: balance 32, and the tracker shows it');
+  note(up.status === 200 && up.changed === 7 && up.balance === 62 && rowOf(await dash('Test'), idA).points === 62, 'adding 7 points: balance 62, and the tracker shows it');
   const down = await adj({ student_id: idA, amount: -12, reason: 'Entered twice by mistake' });
   const over = await adj({ student_id: idB, amount: -50, reason: 'Nothing to take' });
-  note(down.changed === -12 && down.balance === 20 && over.status === 200 && over.changed === 0 && over.balance === 0, 'removing 12 leaves 20; removing from an empty balance changes nothing and never goes below zero');
+  note(down.changed === -12 && down.balance === 50 && over.status === 200 && over.changed === 0 && over.balance === 0, 'removing 12 leaves 50; removing from an empty balance changes nothing and never goes below zero');
   const led = await call(T, 'GET', '/teacher/points/' + idA);
-  note(led.entries[0].category === 'teacher_adjust' && led.entries[0].reason === 'Entered twice by mistake' && led.entries[0].amount === -12 && led.entries[1].reason === 'Late work accepted' && (await call(A, 'GET', '/points/me')).balance === 20,
+  note(led.entries[0].category === 'teacher_adjust' && led.entries[0].reason === 'Entered twice by mistake' && led.entries[0].amount === -12 && led.entries[1].reason === 'Late work accepted' && (await call(A, 'GET', '/points/me')).balance === 50,
     'both adjustments are in the ledger with their reasons, and the student sees the new balance');
 
   console.log('== town steps');
