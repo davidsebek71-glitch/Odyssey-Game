@@ -1162,6 +1162,39 @@ function ensureLaunchSetTables() {
     if (questCols.length && !questCols.includes('crew_task')) db.run('ALTER TABLE island_quests ADD COLUMN crew_task INTEGER DEFAULT 0');
     const p8PinCols = (db.exec("PRAGMA table_info(island_pins)")[0] || { values: [] }).values.map(c => c[1]);
     if (p8PinCols.length && !p8PinCols.includes('rubric_scores')) db.run('ALTER TABLE island_pins ADD COLUMN rubric_scores TEXT');
+    // ── P9: relics (see routes/relics.js and content/relics.json)
+    // Every quest piece leaves a relic: a name and one line, written by the author and approved with the piece.
+    // A quest can say what its pieces need ("relic": "required" | "optional" | "none"); null = the default.
+    if (p8PinCols.length && !p8PinCols.includes('relic_name')) db.run('ALTER TABLE island_pins ADD COLUMN relic_name TEXT');
+    if (p8PinCols.length && !p8PinCols.includes('relic_line')) db.run('ALTER TABLE island_pins ADD COLUMN relic_line TEXT');
+    if (questCols.length && !questCols.includes('relic')) db.run('ALTER TABLE island_quests ADD COLUMN relic TEXT');
+    // island_relics: the relics a student holds. One row for each reader and piece; never removed by a later wrong answer.
+    //   how: 'answer' = the reader answered the question correctly; 'shown' = the answer was shown first (Test Period's rule)
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_relics (
+        relic_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        holder_student_id  INTEGER NOT NULL,
+        pin_id             INTEGER NOT NULL,
+        owner_student_id   INTEGER NOT NULL,
+        how                TEXT NOT NULL DEFAULT 'answer',
+        earned_at          DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (holder_student_id, pin_id),
+        FOREIGN KEY (holder_student_id) REFERENCES students(student_id),
+        FOREIGN KEY (pin_id) REFERENCES island_pins(pin_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_island_relics_owner ON island_relics(owner_student_id)`);
+    // relic_tries: a reader's wrong answers on one piece's question (last_miss_at in milliseconds), for the wait before another try
+    db.run(`
+      CREATE TABLE IF NOT EXISTS relic_tries (
+        student_id    INTEGER NOT NULL,
+        pin_id        INTEGER NOT NULL,
+        misses        INTEGER NOT NULL DEFAULT 0,
+        last_miss_at  INTEGER,
+        shown         INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (student_id, pin_id)
+      )
+    `);
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

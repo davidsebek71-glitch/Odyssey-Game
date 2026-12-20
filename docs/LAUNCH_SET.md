@@ -56,7 +56,8 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 | Teacher dashboard home | Waiting on you, the class tracker, the Toolbox; unused cards behind one button | Pull request open |
 | P7 | The settlement and the town | Pull request open |
 | P8 | Real quests and rubric scoring: the Inkblot Poem (site 1), the origin myth (site 2), the crew shield, scores on approval, 30 points for the map and founding trouble | Pull request open |
-| P9–P12 | See the plan | Not started |
+| P9 | Every site has a challenge and leaves a relic: a name and one line on every quest piece, approved with it; a reader who answers the piece's question receives it (a crewmate on the piece, a visitor in a voyage visit); the rule for a wrong answer is set by class period in `content/relics.json` | Pull request open |
+| P10–P12 | See the plan | Not started |
 
 ## P5: how the quizzes work
 

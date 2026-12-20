@@ -35,6 +35,7 @@ const lines = n => Array.from({ length: n }, (_, i) => `A line of the poem, numb
     const pin = (await call(tok, 'POST', '/island/pins', { quest_id: q.quest_id, x_pct: 30, y_pct: 40 })).pin;
     await call(tok, 'PATCH', `/island/pins/${pin.pin_id}`, { title: `What ${name} Saw in the Ink`, body: lines(16) });
     await call(tok, 'PUT', `/island/pins/${pin.pin_id}/question`, { prompt: 'What woke beneath the ink?', options: ['A giant', 'A goat'], correct_index: 0 });
+    await call(tok, 'PATCH', `/island/pins/${pin.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
     pins[name] = pin.pin_id;
   }
   await call(Bt, 'POST', `/island/pins/${pins.B}/submit`);

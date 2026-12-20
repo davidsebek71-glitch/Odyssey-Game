@@ -52,7 +52,7 @@ module.exports = function registerDashboardRoutes(app, deps) {
       const quests = {};
       query('SELECT quest_id, title, points, god, rubric, tier, crew_task FROM island_quests').forEach(q => { quests[q.quest_id] = q; });
       const pieces = {}, waitingPins = [];
-      query(`SELECT pin_id, quest_id, owner_student_id, title, body, image_path, status, submitted_at FROM island_pins WHERE quest_id IS NOT NULL`).forEach(p => {
+      query(`SELECT pin_id, quest_id, owner_student_id, title, body, image_path, status, submitted_at, relic_name, relic_line FROM island_pins WHERE quest_id IS NOT NULL`).forEach(p => {
         if (!ids.has(p.owner_student_id)) return;
         const c = pieces[p.owner_student_id] || (pieces[p.owner_student_id] = { published: 0, waiting: 0, returned: 0, drafts: 0 });
         if (p.status === 'published') c.published++; else if (p.status === 'submitted') { c.waiting++; waitingPins.push(p); }
@@ -123,7 +123,9 @@ module.exports = function registerDashboardRoutes(app, deps) {
         waiting.push({ kind: 'piece', id: p.pin_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
           title: p.title || q.title || 'Untitled piece', quest_title: q.title || null, points: q.points || 0, side_quest_of: q.god || null, required: q.tier === 'core', crew_task: !!q.crew_task,
           rubric: rubricParts(q.rubric),   // P8: parts to score on approval (null for a flat-points quest)
-          text: cut(p.body, 1500), has_photo: !!p.image_path, minutes: minutesSince(p.submitted_at, now) });
+          text: cut(p.body, 1500), has_photo: !!p.image_path, minutes: minutesSince(p.submitted_at, now),
+          // P9: the relic the piece leaves, approved with it
+          relic: (p.relic_name || '').trim() && (p.relic_line || '').trim() ? { name: p.relic_name, line: p.relic_line } : null });
       });
       Object.values(trouble).filter(t => t.status === 'submitted').forEach(t => {
         const s = byId[t.student_id];

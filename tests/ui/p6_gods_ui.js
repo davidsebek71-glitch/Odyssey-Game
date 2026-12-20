@@ -110,6 +110,7 @@ const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   await draft.close(); pages.splice(pages.indexOf(draft), 1);
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'Three Zeus Stories', body: words(30) });
   await call(A, 'PUT', `/island/pins/${pin.pin_id}/question`, { prompt: 'Who is it about?', options: ['A god', 'A goat'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   await call(A, 'POST', `/island/pins/${pin.pin_id}/submit`);
   await t.click('#tab-queue'); await t.waitForSelector('.god-ticks');
   check((await t.locator('.god-ticks input[type=checkbox]').count()) === 13 && /This is Zeus's side quest\. It counts for Zeus without a tick\./.test(await t.textContent('.god-ticks')), 'a piece waiting for approval has 13 gods to tick, and says it is Zeus\'s side quest');

@@ -34,6 +34,7 @@ const take = async (tok, quizKey, right) => {
   const pin = (await call(A, 'POST', '/island/pins', { quest_id: zq.quest_id, x_pct: 30, y_pct: 40 })).pin;
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'Three Zeus Stories', body: words(30) });
   await call(A, 'PUT', `/island/pins/${pin.pin_id}/question`, { prompt: 'Who is it about?', options: ['A god', 'A goat'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   await call(A, 'POST', `/island/pins/${pin.pin_id}/submit`);
   await call(T, 'POST', '/teacher/quizzes/settings', { class_period: 'Test', cooldown_minutes: 0 });
   await take(Bt, 'hera', false); await take(Bt, 'hera', false);

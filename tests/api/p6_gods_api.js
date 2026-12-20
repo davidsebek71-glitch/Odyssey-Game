@@ -192,6 +192,7 @@ const won = d => d.gods.filter(g => g.won).map(g => g.key).sort().join(',');
     const p = (await call(A, 'POST', '/island/pins', { quest_id: quest.quest_id, x_pct: x, y_pct: 40 })).pin;
     await call(A, 'PATCH', `/island/pins/${p.pin_id}`, { title, body: words(30) });
     await call(A, 'PUT', `/island/pins/${p.pin_id}/question`, { prompt: 'Who is it about?', options: ['A god', 'A goat'], correct_index: 0 });
+    await call(A, 'PATCH', `/island/pins/${p.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
     const s = await call(A, 'POST', `/island/pins/${p.pin_id}/submit`);
     if (!s.pin || s.pin.status !== 'submitted') note(false, `could not submit "${title}": ${JSON.stringify(s).slice(0, 200)}`);
     return p.pin_id;

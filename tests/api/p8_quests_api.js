@@ -114,6 +114,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   const pin = (await call(A, 'POST', '/island/pins', { quest_id: q.quest_id, x_pct: 30, y_pct: 40 })).pin;
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { title: 'The Thing in the Ink', body: lines(15) });
   await call(A, 'PUT', `/island/pins/${pin.pin_id}/question`, { prompt: 'What woke beneath the ink?', options: ['A giant', 'A goat'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   r = await call(A, 'POST', `/island/pins/${pin.pin_id}/submit`);
   note(r.status === 400 && /at least 16 lines \(you have 15\)/.test(r.error), `fifteen lines are not enough: "${r.error}"`);
   await call(A, 'PATCH', `/island/pins/${pin.pin_id}`, { body: lines(16) });
@@ -153,6 +154,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   const pinB = (await call(Bt, 'POST', '/island/pins', { quest_id: qb.quest_id, x_pct: 10, y_pct: 10 })).pin;
   await call(Bt, 'PATCH', `/island/pins/${pinB.pin_id}`, { title: 'Blot', body: lines(16) });
   await call(Bt, 'PUT', `/island/pins/${pinB.pin_id}/question`, { prompt: 'What is it?', options: ['Ink', 'Milk'], correct_index: 0 });
+  await call(Bt, 'PATCH', `/island/pins/${pinB.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   await call(Bt, 'POST', `/island/pins/${pinB.pin_id}/submit`);
   const bBefore = await balance(Bt);
   r = await review(pinB.pin_id, { action: 'return', note: 'Add your stanzas.' });
@@ -167,6 +169,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   const pinZ = (await call(A, 'POST', '/island/pins', { quest_id: zq.quest_id, x_pct: 60, y_pct: 60 })).pin;
   await call(A, 'PATCH', `/island/pins/${pinZ.pin_id}`, { title: 'Three Zeus Stories', body: 'Zeus did three more things worth judging here.' });
   await call(A, 'PUT', `/island/pins/${pinZ.pin_id}/question`, { prompt: 'Who is it about?', options: ['A god', 'A goat'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pinZ.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   await call(A, 'POST', `/island/pins/${pinZ.pin_id}/submit`);
   r = await review(pinZ.pin_id, { action: 'approve' });
   note(zq.rubric === null && r.status === 200 && r.points_awarded === 15 && r.pin.rubric === null, 'a side quest with flat points is approved without scores and still pays its 15');
@@ -185,6 +188,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   const wordsN = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
   await call(A, 'PATCH', `/island/pins/${pinM.pin_id}`, { title: 'How the Lanternfish Came', body: wordsN(349) });
   await call(A, 'PUT', `/island/pins/${pinM.pin_id}/question`, { prompt: 'Which god was angry?', options: ['Poseidon', 'Hermes'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pinM.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   r = await call(A, 'POST', `/island/pins/${pinM.pin_id}/submit`);
   note(mq.unlocked && r.status === 400 && /at least 350 words \(you have 349\)/.test(r.error), `with all three passed it opens; 349 words are not enough: "${r.error}"`);
   await call(A, 'PATCH', `/island/pins/${pinM.pin_id}`, { body: wordsN(350) });
@@ -202,6 +206,7 @@ const TROUBLE = 'A sleeping giant under the mountain steals every boat that leav
   note(!sB.unlocked && sB.lock_reason === 'Student A is placing this one for your crew. A crew makes it once.' && (await call(Bt, 'POST', '/island/pins', { quest_id: sB.quest_id, x_pct: 1, y_pct: 1 })).status === 403, `once A has started it, a crewmate cannot start a second: "${sB.lock_reason}"`);
   await call(A, 'PATCH', `/island/pins/${pinS.pin_id}`, { title: 'The Owl Shield', body: 'We chose Athena because our crew plans before it acts.' });
   await call(A, 'PUT', `/island/pins/${pinS.pin_id}/question`, { prompt: 'Whose symbol is on it?', options: ['Athena', 'Ares'], correct_index: 0 });
+  await call(A, 'PATCH', `/island/pins/${pinS.pin_id}`, { relic_name: 'The Test Relic', relic_line: 'A thing left behind for readers.' });   // P9: every real quest piece leaves a relic
   await call(A, 'POST', `/island/pins/${pinS.pin_id}/submit`);
   const world = await call(A, 'GET', '/voyage/world');
   const crew = world.alliances.find(al => al.members.some(m => m.student_id === idA)).members.map(m => m.student_id);

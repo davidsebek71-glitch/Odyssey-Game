@@ -136,7 +136,7 @@
       var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
-        if (w.text) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
+        if (w.text || w.relic) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
         buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-return', onclick: function () { returning = returning === key ? null : key; scoring = null; draw(); } }, 'Return'));
         // A rubric piece (P8) is scored first: Approve opens the four scores
         buttons.push(el('button', { type: 'button', style: S.go, class: 'th-approve', onclick: function () {
@@ -151,8 +151,10 @@
       kids.push(el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, [
         el('div', { style: 'flex:1;min-width:220px' }, [el('div', { style: 'font-weight:600', text: w.student_name + ' · ' + w.title }), el('div', { style: S.muted, text: sub })]),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, buttons)]));
-      if (openText[key] && w.text) {
-        kids.push(el('div', { class: 'th-text', style: 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.05);white-space:pre-wrap;line-height:1.5;font-size:0.92rem', text: w.text }));
+      if (openText[key] && (w.text || w.relic)) {
+        if (w.text) kids.push(el('div', { class: 'th-text', style: 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.05);white-space:pre-wrap;line-height:1.5;font-size:0.92rem', text: w.text }));
+        // P9: the relic the piece leaves is approved with it
+        if (w.relic) kids.push(el('div', { class: 'th-relic', style: 'margin-top:6px;font-size:0.92rem', text: '🏺 Relic: ' + w.relic.name + '. ' + w.relic.line }));
         if (w.has_photo) kids.push(el('a', { style: S.muted + 'display:inline-block;margin-top:6px;color:#f0c75e', href: '/island_review.html', text: 'This piece has a photo. Open it in Island Approvals to see it.' }));
       }
       if (scoring === key && w.rubric) {

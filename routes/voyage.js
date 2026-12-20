@@ -23,7 +23,7 @@ const SETTING_KEYS = ['tokens_per_publish', 'visit_cap', 'visitor_points', 'auth
 const MAX_RESPONSE = 3000;
 
 module.exports = function registerVoyageRoutes(app, deps) {
-  const { authenticateToken, query, run, island, monsters, points, gods, settlement } = deps;
+  const { authenticateToken, query, run, island, monsters, points, gods, settlement, relics } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const { getPin, getStudent, getQuestion, pinOut } = island;
 
@@ -58,7 +58,9 @@ module.exports = function registerVoyageRoutes(app, deps) {
     return {
       visit_id: v.visit_id, status: v.status, pin_id: v.pin_id,
       owner: { student_id: owner.student_id, name: owner.name, alliance_name: allianceName(owner.alliance_id) },
-      pin: pinOut(pin, false),
+      pin: pinOut(pin, false, getStudent(v.visitor_student_id)),
+      // P9: the relic this piece leaves, named only once the visitor holds it; and any wait before another try
+      relic: relics ? relics.visitView(pin, { student_id: v.visitor_student_id, class_period: v.class_period }) : null,
       question: q ? { prompt: q.prompt, options: q.options, correct_index: done ? q.correct_index : undefined } : null,
       attempts: v.attempts, answer_index: v.answer_index, answer_correct: !!v.answer_correct, answer_revealed: !!v.answer_revealed,
       step: v.status === 'completed' ? 'done' : done ? 'respond' : 'answer',
@@ -189,12 +191,15 @@ module.exports = function registerVoyageRoutes(app, deps) {
       const q = getQuestion(v.pin_id);
       const idx = parseInt((req.body || {}).answer_index);
       if (!q || !Number.isInteger(idx) || idx < 0 || idx >= q.options.length) return res.status(400).json({ error: 'Choose an answer.' });
-      const correct = idx === q.correct_index;
-      const attempts = (v.attempts || 0) + 1;
-      const reveal = !correct && attempts >= 2 ? 1 : 0;
+      // P9: the answer is judged by the relic rules (routes/relics.js), the same for a visitor as for a crewmate.
+      // Under Test Period's rule the answer is shown after two misses, as before. Under the live rule it is never
+      // shown: the visitor waits, rereads and tries again. A right answer earns the piece's relic.
+      const r = relics.answer(me, getPin(v.pin_id), idx);
+      if (r.error) return res.status(400).json({ error: r.error });
+      if (r.waiting) return res.status(429).json({ error: `Read the piece again. You can try once more in ${relics.waitText(r.wait_seconds)}.`, wait_seconds: r.wait_seconds, visit: visitOut(v) });
       run(`UPDATE island_visits SET answer_index = ?, attempts = ?, answer_correct = ?, answer_revealed = ? WHERE visit_id = ?`,
-        [idx, attempts, correct ? 1 : 0, reveal, v.visit_id]);
-      res.json({ correct, revealed: !!reveal, visit: visitOut(getVisit(v.visit_id)) });
+        [idx, (v.attempts || 0) + 1, r.correct ? 1 : 0, r.shown ? 1 : 0, v.visit_id]);
+      res.json({ correct: r.correct, revealed: !!r.shown, relic_earned: r.earned, wait_seconds: r.wait_seconds, visit: visitOut(getVisit(v.visit_id)) });
     } catch (e) { res.status(500).json({ error: 'Could not check the answer. Try again.' }); }
   });
 

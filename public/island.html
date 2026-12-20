@@ -141,6 +141,7 @@
 <div class="next-step" id="trouble" style="display:none;"></div>
 <div class="next-step" id="settlement" style="display:none;"></div>
 <div class="next-step" id="gods-row" style="display:none;"></div>
+<div class="next-step" id="relics" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
   <section class="card">
@@ -161,6 +162,7 @@
 <script src="/js/trouble.js"></script>
 <script src="/js/gods.js"></script>
 <script src="/js/settlement.js"></script>
+<script src="/js/relics.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -206,7 +208,7 @@ async function api(method, url, body) {
   const r = await fetch('/api' + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
   let data = {};
   try { data = await r.json(); } catch (e) {}
-  if (!r.ok) { const err = new Error(data.error || 'Something went wrong. Try again.'); err.status = r.status; throw err; }
+  if (!r.ok) { const err = new Error(data.error || 'Something went wrong. Try again.'); err.status = r.status; err.data = data; throw err; }
   return data;
 }
 function goBack() {
@@ -260,6 +262,7 @@ async function load() {
   renderTrouble();
   renderSettlement();
   renderGods();
+  renderRelics();
   renderAll();
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
 }
@@ -439,11 +442,18 @@ function renderGods() {
   godsShown = box.style.display !== 'none';
 }
 let godsShown = false;
+// Relics (launch set P9): on my island, the relics my pieces leave and the ones I hold; on someone else's, what I hold of theirs
+function renderRelics() {
+  const box = document.getElementById('relics');
+  Relics.shelf(box, { el, mode, shelf: island.relics || null, here: island.relics_here || null, ownerName: island.owner ? island.owner.name : null });
+  relicsShown = box.style.display !== 'none';
+}
+let relicsShown = false;
 
 function pins() { return island.pins || []; }
 function pinById(id) { return pins().find(p => p.pin_id === id); }
 // Fields the student edits locally; a server copy must not overwrite unsaved values.
-const LOCAL_FIELDS = ['title', 'body', 'x_pct', 'y_pct', 'question', 'extra', 'attributes'];
+const LOCAL_FIELDS = ['title', 'body', 'x_pct', 'y_pct', 'question', 'extra', 'attributes', 'relic'];
 function applyServerPin(sp) {
   const local = current && current.pin_id === sp.pin_id ? current : null;
   const keep = local ? Object.fromEntries(LOCAL_FIELDS.map(k => [k, local[k]])) : null;
@@ -499,6 +509,7 @@ function renderHome() {
   document.getElementById('trouble').style.display = (troubleShown && !current) ? '' : 'none';
   document.getElementById('settlement').style.display = (settlementShown && !current) ? '' : 'none';
   document.getElementById('gods-row').style.display = (godsShown && !current) ? '' : 'none';
+  document.getElementById('relics').style.display = (relicsShown && !current) ? '' : 'none';
   const tools = document.getElementById('map-tools');
   if (mode === 'own' && island.map_image) {
     tools.replaceChildren(mapPicker('Replace my map', 'btn small'),
@@ -789,6 +800,14 @@ function renderPinPanel(panel) {
     if (mode === 'view' && visit && visit.status === 'completed') {
       kids.push(el('div', { class: 'banner good', text: 'You visited this piece. Your response goes to your teacher first, then to the author.' }));
     }
+    // P9: the relic. Its author and the teacher see it; a reader sees it once earned, or the question that earns it.
+    if (p.quest_id) {
+      const relicBox = !('has_relic' in p) ? Relics.ownerLine({ el, pin: p })
+        : Relics.readerBox({ el, api, pin: p, ownerName: island.owner ? island.owner.name : null, onChange: () => {
+            if (island.relics_here) { island.relics_here.held = Math.min(island.relics_here.total, island.relics_here.held + 1); renderRelics(); renderHome(); }
+          } });
+      if (relicBox) kids.push(relicBox);
+    }
     if (mode === 'own' && p.status === 'published' && p.quest_id) {
       const rs = myResponses.filter(r => r.pin_id === p.pin_id);
       kids.push(el('h3', { text: 'Responses from visitors' }));
@@ -820,6 +839,9 @@ function renderPinPanel(panel) {
     if (p.pin_type === 'lair') kids.push(lairEditor());
     else if (p.pin_type === 'monster') kids.push(monsterEditor());
     else kids.push(questionEditor(p.pin_type === 'guardian'));
+    // P9: the relic a reader earns by answering that question
+    const relicEd = Relics.editor({ el, pin: p, rules: island.relic_rules || null, onInput: patch => { queueSave(patch); renderSubmitState(); } });
+    if (relicEd) kids.push(relicEd);
   }
   kids.push(el('div', { class: 'actions' },
     el('button', { class: 'btn primary', id: 'submit-btn', onclick: submitPin }, p.status === 'returned' ? 'Submit again' : 'Submit for approval'),
@@ -893,7 +915,7 @@ function submitProblem(p) {
   }
   const qp = questionProblem(p.question);
   if (qp && p.pin_type === 'guardian') return qp.replace('a question for visitors about your piece', 'the Guardian\'s Test').replace('the question visitors will answer', 'the Guardian\'s Test question');
-  return qp;
+  return qp || Relics.problem(p, island.relic_rules || null);
 }
 // Mirrors questionProblem() in routes/island.js
 function questionProblem(q) {
@@ -1032,7 +1054,7 @@ function questionEditor(isGuardian) {
     el('label', { class: 'field', for: 'q-prompt' }, isGuardian ? 'The Guardian\'s Test' : 'Question for visitors'),
     el('div', { class: 'muted', style: 'font-size:0.85rem;margin-bottom:6px',
       text: isGuardian ? 'Every hero must answer this to get past your guardian (two tries). Ask about the myth. Fill in at least two choices and mark the right one.'
-        : 'Students from other crews answer this after reading your piece. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
+        : 'Readers answer this after reading your piece. A right answer earns them your relic. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
     el('input', { type: 'text', id: 'q-prompt', maxlength: '300', value: q.prompt || '', placeholder: 'e.g. What still waits inside the jar?',
       oninput: e => { q.prompt = e.target.value; queueQuestionSave(); } }),
     ...q.options.map((o, i) => el('div', { class: 'q-row' },
@@ -1131,10 +1153,20 @@ function renderVisitPanel(panel, p) {
     else if (v.answer_index === i && !v.answer_correct) cls += ' wrong';
     kids.push(el('button', { class: cls, disabled: answered, onclick: () => answerVisit(i) }, o));
   });
+  const waitLeft = v.relic && !answered ? (v.relic.wait_seconds || 0) : 0;
   if (v.answer_correct) { fb.textContent = '✓ Right!'; fb.style.color = 'var(--green)'; }
   else if (v.answer_revealed) { fb.textContent = `The answer is "${q.options[q.correct_index]}". You can keep going.`; fb.style.color = 'var(--amber)'; }
+  else if (waitLeft > 0) { fb.textContent = `Not quite. Read the piece again. You can try once more in ${Relics.waitText(waitLeft)}.`; fb.style.color = 'var(--amber)'; }
   else if (v.attempts) { fb.textContent = 'Not quite. Read the piece again and try once more.'; fb.style.color = 'var(--amber)'; }
   kids.push(fb);
+  // P9: the relic the piece leaves, shown once it is earned. While a wait runs the choices stay closed, then open by themselves.
+  const relicLine = Relics.visitLine({ el, relic: v.relic });
+  if (relicLine) kids.push(relicLine);
+  clearTimeout(visitWaitTimer);
+  if (waitLeft > 0) {
+    kids.forEach(k => { if (k && k.classList && k.classList.contains('opt')) k.disabled = true; });
+    visitWaitTimer = setTimeout(() => { if (visit && visit.visit_id === v.visit_id && visit.relic) { visit.relic.wait_seconds = 0; renderPanel(); } }, waitLeft * 1000 + 500);
+  }
 
   // Step 3: the response
   if (answered) {
@@ -1160,10 +1192,19 @@ function renderRespCount() {
   box.replaceChildren(el('span', { class: n >= min ? 'ok' : 'short' }, `${n} / ${min} words${n >= min ? ' ✓' : ''}`));
   if (btn) btn.disabled = n < min;
 }
+let visitWaitTimer = null;
 async function answerVisit(i) {
   document.querySelectorAll('.opt').forEach(b => b.disabled = true);
-  try { const r = await api('POST', `/voyage/visits/${visit.visit_id}/answer`, { answer_index: i }); visit = r.visit; renderPanel(); }
-  catch (e) { const m = document.getElementById('answer-msg'); if (m) m.textContent = e.message; document.querySelectorAll('.opt').forEach(b => b.disabled = false); }
+  try {
+    const r = await api('POST', `/voyage/visits/${visit.visit_id}/answer`, { answer_index: i }); visit = r.visit;
+    if (r.relic_earned && island.relics_here) { island.relics_here.held = Math.min(island.relics_here.total, island.relics_here.held + 1); renderRelics(); }
+    renderPanel();
+  }
+  catch (e) {
+    // Too soon after a miss (P9): the server sends the visit back with the wait, and the panel shows it
+    if (e.status === 429 && e.data && e.data.visit) { visit = e.data.visit; renderPanel(); return; }
+    const m = document.getElementById('answer-msg'); if (m) m.textContent = e.message; document.querySelectorAll('.opt').forEach(b => b.disabled = false);
+  }
 }
 async function finishVisit() {
   const btn = document.getElementById('finish-visit'), msg = document.getElementById('finish-msg');
@@ -1172,7 +1213,7 @@ async function finishVisit() {
     const r = await api('POST', `/voyage/visits/${visit.visit_id}/complete`, { response_text: document.getElementById('resp').value });
     try { localStorage.removeItem('visit-draft-' + visit.visit_id); } catch (e) {}
     visit = r.visit;
-    const p = Object.assign({}, current, { visit_status: 'completed' });
+    const p = Object.assign({}, current, r.visit.pin, { visit_id: visit.visit_id, visit_status: 'completed' });
     island.pins = island.pins.map(x => x.pin_id === p.pin_id ? p : x); current = p;
     if (world) world.open_visit = null;
     renderAll();

@@ -72,7 +72,7 @@ function readScores(parts, given) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement, relics } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -121,15 +121,18 @@ module.exports = function registerIslandRoutes(app, deps) {
           if (!(vals[8] > 0)) vals[8] = total;
         }
       }
+      // "relic": what this quest's pieces need (launch set P9, content/relics.json). Left out = the default there.
+      // The sample quests take the setting kept for them, so the older tests written against them still run.
+      const relicNeed = ['required', 'optional', 'none'].includes(q.relic) ? q.relic : (isSample(q) && relics ? relics.config.sample_quests : null);
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, rubric=?, crew_task=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, rubric=?, crew_task=?, relic=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, relicNeed, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, rubric, crew_task, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, rubric, crew_task, relic, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, godKey, unlockQuiz, links, rubric, q.crew_task ? 1 : 0, relicNeed, q.quest_key]);
       }
       n++;
     }
@@ -251,7 +254,9 @@ module.exports = function registerIslandRoutes(app, deps) {
       // what the quest is worth in points, and what this score came to (the same as max and total unless the quest is scaled)
       points_max: quest.points, points: scored ? scaledPoints(scores.reduce((a, b) => a + b, 0), parts.reduce((sum, p) => sum + p.max, 0), quest.points) : null };
   }
-  function pinOut(pin, includePrivate) {
+  // viewer (optional): the student looking at someone else's piece. It adds what that reader may know of the
+  // piece's relic (P9): whether they hold it, and the question to answer for it.
+  function pinOut(pin, includePrivate, viewer) {
     const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
     const out = {
       pin_id: pin.pin_id, quest_id: pin.quest_id, quest_title: quest ? quest.title : null,
@@ -261,6 +266,10 @@ module.exports = function registerIslandRoutes(app, deps) {
       word_count: countWords(pin.body), line_count: countLines(pin.body),
       min_words: quest ? quest.min_words : 0, min_lines: quest ? quest.min_lines : 0
     };
+    if (relics && pin.quest_id) {
+      if (includePrivate) out.relic = relics.ownerCard(pin, quest);
+      else Object.assign(out, relics.readerView(pin, viewer || null));
+    }
     if (includePrivate) Object.assign(out, {
       teacher_note: pin.teacher_note, submitted_at: pin.submitted_at, reviewed_at: pin.reviewed_at,
       updated_at: pin.updated_at, points_awarded: pin.points_awarded,
@@ -312,7 +321,8 @@ module.exports = function registerIslandRoutes(app, deps) {
     return {
       pin_id: pin.pin_id, quest_id: pin.quest_id, quest_title: quest ? quest.title : null,
       owner_student_id: pin.owner_student_id, x_pct: pin.x_pct, y_pct: pin.y_pct, pin_type: pin.pin_type,
-      title: pin.title, status: pin.status, locked: true, has_question: !!getQuestion(pin.pin_id)
+      title: pin.title, status: pin.status, locked: true, has_question: !!getQuestion(pin.pin_id),
+      has_relic: !!(relics && relics.has(pin))
     };
   }
   // Why a pin cannot be submitted yet (null = ready)
@@ -332,7 +342,8 @@ module.exports = function registerIslandRoutes(app, deps) {
     if (pin.pin_type === 'lair' || pin.pin_type === 'monster') return extraProblem(pin);
     const qp = questionProblem(getQuestion(pin.pin_id));
     if (qp && pin.pin_type === 'guardian') return qp.replace('a question for visitors about your piece', 'the Guardian\'s Test').replace('the question visitors will answer', 'the Guardian\'s Test question');
-    return qp;
+    // P9: the question is the piece's challenge; the relic is what a reader earns by answering it
+    return qp || (relics ? relics.problem(pin, quest) : null);
   }
   function photoFile(pin) {
     if (!pin.image_path) return null;
@@ -430,6 +441,8 @@ module.exports = function registerIslandRoutes(app, deps) {
         ...homeState(me, hasMap, quests),
         gods: gods ? gods.mine(me) : null,
         settlement: settlement ? settlement.mine(me) : null,
+        relics: relics ? relics.shelf(me.student_id) : null,
+        relic_rules: relics ? { name_rule: relics.config.name_rule, line_rule: relics.config.line_rule } : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
@@ -452,14 +465,16 @@ module.exports = function registerIslandRoutes(app, deps) {
         [ownerId]);
       const mapRow = query('SELECT map_image FROM students WHERE student_id = ?', [ownerId])[0];
       const regions = monsters ? monsters.regionMonsters(ownerId) : [];
+      // A student reading someone else's island: what they hold of its relics (P9)
+      const reader = !seeAll && req.user.type === 'student' ? getStudent(req.user.id) : null;
       const out = pins.map(p => {
-        if (access === 'full') return Object.assign(pinOut(p, seeAll), regions.length && monsters.inRegion(p, regions) ? { in_monster_region: true } : {});
+        if (access === 'full') return Object.assign(pinOut(p, seeAll, reader), regions.length && monsters.inRegion(p, regions) ? { in_monster_region: true } : {});
         // Visitor: named places are labels anyone may read; quest work stays
         // locked until this student has visited it (and can't be visited
         // while a monster lurks near it).
         const v = myVisit(req, p.pin_id);
         if (!p.quest_id) return pinOut(p, false);
-        if (v) return Object.assign(pinOut(p, false), { visit_id: v.visit_id, visit_status: v.status });
+        if (v) return Object.assign(pinOut(p, false, reader), { visit_id: v.visit_id, visit_status: v.status });
         return Object.assign(pinTeaser(p), regions.length && monsters.inRegion(p, regions) ? { blocked: true } : {});
       });
       res.json({
@@ -473,6 +488,7 @@ module.exports = function registerIslandRoutes(app, deps) {
         // The settlement: its level for anyone; a name and reason only once the teacher has approved them
         settlement: settlement ? (isTeacher(req) ? settlement.mine(owner) : settlement.publicView(ownerId)) : null,
         pins: out,
+        relics_here: relics && reader ? relics.onIsland(reader.student_id, ownerId) : undefined,
         monsters: regions,
         access,
         viewer_is_owner: req.user.id === ownerId && !isTeacher(req)
@@ -487,7 +503,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (!pin || !canViewPin(req, pin)) return res.status(404).json({ error: 'Pin not found' });
       const priv = isTeacher(req) || req.user.id === pin.owner_student_id;
       const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
-      res.json({ pin: pinOut(pin, priv), quest: quest ? { title: quest.title, directions: quest.directions, points: quest.points } : null });
+      res.json({ pin: pinOut(pin, priv, !priv && req.user.type === 'student' ? getStudent(req.user.id) : null), quest: quest ? { title: quest.title, directions: quest.directions, points: quest.points } : null });
     } catch (e) { res.status(500).json({ error: 'Could not load that pin.' }); }
   });
 
@@ -553,6 +569,11 @@ module.exports = function registerIslandRoutes(app, deps) {
         const v = cleanVideoUrl(b.video_url);
         if (v === undefined) return res.status(400).json({ error: 'The video link must start with https:// (for example a YouTube or Google Drive link).' });
         sets.push('video_url=?'); vals.push(v);
+      }
+      // P9: the relic this piece leaves (a name and one line), on quest pieces that have one
+      if (relics && (b.relic_name !== undefined || b.relic_line !== undefined) && relics.need(pin, pin.quest_id ? getQuest(pin.quest_id) : null) !== 'none') {
+        if (b.relic_name !== undefined) { sets.push('relic_name=?'); vals.push(relics.clean(b.relic_name, relics.config.name_rule.max_chars)); }
+        if (b.relic_line !== undefined) { sets.push('relic_line=?'); vals.push(relics.clean(b.relic_line, 240)); }
       }
       if (!sets.length) return res.json({ pin: pinOut(pin, true) });
       run(`UPDATE island_pins SET ${sets.join(', ')}, updated_at=CURRENT_TIMESTAMP WHERE pin_id=?`, [...vals, pin.pin_id]);
@@ -831,6 +852,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       const pins = query('SELECT * FROM island_pins WHERE class_period = ?', [TEST_PERIOD]);
       pins.forEach(removePhotoFile);
       const frameMarks = gods ? gods.resetPeriod(TEST_PERIOD) : 0;   // before the pins go: it clears the gods ticked on them
+      const relicsCleared = relics ? relics.resetPeriod(TEST_PERIOD) : 0;   // also before the pins go
       run(`DELETE FROM island_visits WHERE class_period = ? OR pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD, TEST_PERIOD]);
       run(`DELETE FROM pin_questions WHERE pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD]);
       run(`DELETE FROM monster_attributes WHERE pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD]);
@@ -860,6 +882,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (quizzes) cleared.quiz_attempts = quizzes.resetPeriod(TEST_PERIOD);
       if (gods) cleared.frame_marks = frameMarks;
       if (settlement) cleared.island_settlements = settlement.resetPeriod(TEST_PERIOD);
+      if (relics) cleared.island_relics = relicsCleared;
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
