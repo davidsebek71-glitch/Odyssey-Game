@@ -35,7 +35,7 @@ const words = n => Array.from({ length: n }, (_, i) => ['the', 'beast', 'waits',
   const startQuest = async title => {
     await c.goto(B + '/island.html'); await c.waitForSelector('.quest');
     await c.locator('.quest', { hasText: title }).getByRole('button').click(); await c.waitForSelector('#f-title');
-    const bx = await c.locator('.map-wrap img').boundingBox(); await c.mouse.click(bx.x + bx.width * (0.2 + 0.3 * spot++), bx.y + bx.height * 0.5);
+    await c.locator('.map-wrap img').scrollIntoViewIfNeeded(); const bx = await c.locator('.map-wrap img').boundingBox(); await c.mouse.click(bx.x + bx.width * (0.2 + 0.3 * spot++), bx.y + bx.height * 0.5);
   };
 
   // ── C builds the Lair in the editor

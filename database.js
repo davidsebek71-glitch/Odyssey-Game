@@ -760,6 +760,9 @@ async function initDatabase() {
   // Islands (Stage 1): quest sites and story pins
   ensureIslandTables();
 
+  // Launch set (January 2027): tables added by the launch-set packages
+  ensureLaunchSetTables();
+
   // Stage 3: Oracle Trials, Labyrinth Logic, accommodations
   ensureStage3Tables();
 
@@ -1007,6 +1010,291 @@ function ensureStage3Tables() {
     console.log('✅ Stage 3 tables ready');
   } catch (e) {
     console.log('Migration note: stage 3 tables -', e.message);
+  }
+}
+
+// ==================== LAUNCH SET (January 2027) ====================
+// Tables added by the launch-set packages. Each package adds its own block.
+// island_home_settings (P1): per period, whether students land on their island
+//                            after login. No row means the default (see routes/home.js).
+// crew_settings (P2):        per period, whether crews are locked. No row means
+//                            unlocked (see routes/crews.js).
+// student_point_ledger (P4): every point a student earns, spends or has corrected.
+//                            A student's balance is the sum of their rows
+//                            (see routes/points.js). amount is negative for a
+//                            spend or a correction.
+// island_troubles (P3):      each student's founding trouble. body is what the
+//                            student last typed; approved_body is what visitors
+//                            see (see routes/trouble.js).
+// quiz_attempts (P5):        one row per attempt at a reading quiz. layout is the
+//                            order the questions and choices were shown in.
+// quiz_passes (P5):          one row when a student passes a quiz, with the points
+//                            paid. Its primary key is what makes the payment once-only.
+// quiz_clears (P5):          when the teacher last cleared a student's lock on a quiz.
+// quiz_open (P5):            which quizzes the teacher has opened for each period.
+// quiz_settings (P5):        per period, the cool-down after a first failed attempt.
+//                            (All in routes/quizzes.js.)
+// frame_marks (P6):          a Comprehension Connection frame the teacher has marked
+//                            done for a student. One of the ways to win a god.
+// pin_gods (P6):             the gods the teacher ticked as written into a piece
+//                            when approving it.
+// god_settings (P6):         per period, whether the weekly frame counts toward every
+//                            god read that week. No row means no.
+//                            (All in routes/gods.js. Who has won a god is worked out
+//                            from these and quiz_passes each time; it is not stored.)
+function ensureLaunchSetTables() {
+  try {
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_home_settings (
+        class_period  TEXT PRIMARY KEY,
+        island_home   INTEGER NOT NULL DEFAULT 0,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS crew_settings (
+        class_period  TEXT PRIMARY KEY,
+        locked        INTEGER NOT NULL DEFAULT 0,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_troubles (
+        student_id     INTEGER PRIMARY KEY,
+        class_period   TEXT,
+        body           TEXT NOT NULL DEFAULT '',
+        approved_body  TEXT,
+        status         TEXT NOT NULL DEFAULT 'draft',
+        teacher_note   TEXT,
+        submitted_at   DATETIME,
+        reviewed_at    DATETIME,
+        approved_at    DATETIME,
+        created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS student_point_ledger (
+        entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id  INTEGER NOT NULL,
+        amount      INTEGER NOT NULL,
+        kind        TEXT NOT NULL DEFAULT 'award',
+        category    TEXT NOT NULL,
+        reason      TEXT,
+        teacher_id  INTEGER,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_point_ledger_student ON student_point_ledger (student_id)');
+    // ── P5: quizzes (see routes/quizzes.js). Times are ISO strings written by the server.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_attempts (
+        attempt_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id   INTEGER NOT NULL,
+        class_period TEXT,
+        quiz_key     TEXT NOT NULL,
+        status       TEXT NOT NULL DEFAULT 'open',
+        layout       TEXT NOT NULL DEFAULT '[]',
+        answers      TEXT,
+        correct      INTEGER,
+        total        INTEGER,
+        passed       INTEGER NOT NULL DEFAULT 0,
+        started_at   TEXT,
+        finished_at  TEXT,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_student ON quiz_attempts (student_id, quiz_key)');
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_passes (
+        student_id      INTEGER NOT NULL,
+        quiz_key        TEXT NOT NULL,
+        class_period    TEXT,
+        points          INTEGER NOT NULL DEFAULT 0,
+        average_percent REAL,
+        attempts        INTEGER,
+        passed_at       TEXT,
+        PRIMARY KEY (student_id, quiz_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_clears (
+        student_id  INTEGER NOT NULL,
+        quiz_key    TEXT NOT NULL,
+        cleared_at  TEXT NOT NULL,
+        teacher_id  INTEGER,
+        PRIMARY KEY (student_id, quiz_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_open (
+        class_period TEXT NOT NULL,
+        quiz_key     TEXT NOT NULL,
+        is_open      INTEGER NOT NULL DEFAULT 0,
+        updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (class_period, quiz_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS quiz_settings (
+        class_period     TEXT PRIMARY KEY,
+        cooldown_minutes INTEGER NOT NULL DEFAULT 15,
+        updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    // P5: an island quest can wait on a reading cluster (content/quizzes.json) instead of a myth portal
+    const questCols = (db.exec("PRAGMA table_info(island_quests)")[0] || { values: [] }).values.map(c => c[1]);
+    if (questCols.length && !questCols.includes('unlock_cluster')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_cluster TEXT');
+    // ── P6: gods (see routes/gods.js)
+    // A quest can be a god's side quest (content/island_quests.json: "god": "<god key>")
+    if (questCols.length && !questCols.includes('god')) db.run('ALTER TABLE island_quests ADD COLUMN god TEXT');
+    // A quest can wait on one quiz ("unlock_quiz": a quiz key) and can list links to its sources ("links": [{ label, url }])
+    if (questCols.length && !questCols.includes('unlock_quiz')) db.run('ALTER TABLE island_quests ADD COLUMN unlock_quiz TEXT');
+    if (questCols.length && !questCols.includes('links')) db.run("ALTER TABLE island_quests ADD COLUMN links TEXT DEFAULT '[]'");
+    // ── P8: rubric scoring (see routes/island.js)
+    // A quest can be scored in parts ("rubric" in content/island_quests.json); the parts are kept here as JSON.
+    // A piece keeps the scores the teacher gave it, in the same order as the parts.
+    if (questCols.length && !questCols.includes('rubric')) db.run('ALTER TABLE island_quests ADD COLUMN rubric TEXT');
+    // A crew task ("crew_task": true): one member makes it, and every member of that crew is paid when it is approved
+    if (questCols.length && !questCols.includes('crew_task')) db.run('ALTER TABLE island_quests ADD COLUMN crew_task INTEGER DEFAULT 0');
+    const p8PinCols = (db.exec("PRAGMA table_info(island_pins)")[0] || { values: [] }).values.map(c => c[1]);
+    if (p8PinCols.length && !p8PinCols.includes('rubric_scores')) db.run('ALTER TABLE island_pins ADD COLUMN rubric_scores TEXT');
+    // ── P9: relics (see routes/relics.js and content/relics.json)
+    // Every quest piece leaves a relic: a name and one line, written by the author and approved with the piece.
+    // A quest can say what its pieces need ("relic": "required" | "optional" | "none"); null = the default.
+    if (p8PinCols.length && !p8PinCols.includes('relic_name')) db.run('ALTER TABLE island_pins ADD COLUMN relic_name TEXT');
+    if (p8PinCols.length && !p8PinCols.includes('relic_line')) db.run('ALTER TABLE island_pins ADD COLUMN relic_line TEXT');
+    if (questCols.length && !questCols.includes('relic')) db.run('ALTER TABLE island_quests ADD COLUMN relic TEXT');
+    // island_relics: the relics a student holds. One row for each reader and piece; never removed by a later wrong answer.
+    //   how: 'answer' = the reader answered the question correctly; 'shown' = the answer was shown first (Test Period's rule)
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_relics (
+        relic_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        holder_student_id  INTEGER NOT NULL,
+        pin_id             INTEGER NOT NULL,
+        owner_student_id   INTEGER NOT NULL,
+        how                TEXT NOT NULL DEFAULT 'answer',
+        earned_at          DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (holder_student_id, pin_id),
+        FOREIGN KEY (holder_student_id) REFERENCES students(student_id),
+        FOREIGN KEY (pin_id) REFERENCES island_pins(pin_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_island_relics_owner ON island_relics(owner_student_id)`);
+    // relic_tries: a reader's wrong answers on one piece's question (last_miss_at in milliseconds), for the wait before another try
+    db.run(`
+      CREATE TABLE IF NOT EXISTS relic_tries (
+        student_id    INTEGER NOT NULL,
+        pin_id        INTEGER NOT NULL,
+        misses        INTEGER NOT NULL DEFAULT 0,
+        last_miss_at  INTEGER,
+        shown         INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (student_id, pin_id)
+      )
+    `);
+    // work_credits: a score for work done on paper or in Google Classroom, brought in by the teacher (routes/credits.js).
+    //   kind: 'frame' (a Comprehension Connection), 'side_quest', 'membean', 'citizenship'. One row per student and item.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS work_credits (
+        credit_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id  INTEGER NOT NULL,
+        kind        TEXT NOT NULL,
+        item_key    TEXT NOT NULL,
+        label       TEXT,
+        score       REAL,
+        out_of      REAL,
+        points      INTEGER NOT NULL DEFAULT 0,
+        teacher_id  INTEGER,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (student_id, kind, item_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    // island_steps: a student's own step of their island, one per week (routes/steps.js).
+    //   data = the working draft as JSON; live = the last version whose author opened their own lock (what the teacher approves)
+    //   status: 'draft', 'submitted', 'approved', 'returned'. Editing never changes the status.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_steps (
+        step_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id    INTEGER NOT NULL,
+        week          INTEGER NOT NULL,
+        status        TEXT NOT NULL DEFAULT 'draft',
+        data          TEXT,
+        live          TEXT,
+        tested_at     DATETIME,
+        submitted_at  DATETIME,
+        reviewed_at   DATETIME,
+        reviewed_by   INTEGER,
+        review_note   TEXT,
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (student_id, week),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_island_steps_status ON island_steps(status)`);
+    // A crewmate's play-test of a step (the mini game kind): who played it and which fixed answer they gave
+    const stepCols = (db.exec("PRAGMA table_info(island_steps)")[0] || { values: [] }).values.map(c => c[1]);
+    if (stepCols.length && !stepCols.includes('playtested_by')) db.run('ALTER TABLE island_steps ADD COLUMN playtested_by INTEGER');
+    if (stepCols.length && !stepCols.includes('playtest_result')) db.run('ALTER TABLE island_steps ADD COLUMN playtest_result TEXT');
+    db.run(`
+      CREATE TABLE IF NOT EXISTS frame_marks (
+        student_id  INTEGER NOT NULL,
+        frame_key   TEXT NOT NULL,
+        teacher_id  INTEGER,
+        marked_at   TEXT,
+        PRIMARY KEY (student_id, frame_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS pin_gods (
+        pin_id    INTEGER NOT NULL,
+        god_key   TEXT NOT NULL,
+        PRIMARY KEY (pin_id, god_key)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS god_settings (
+        class_period          TEXT PRIMARY KEY,
+        frame_counts_for_week INTEGER NOT NULL DEFAULT 0,
+        updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    // island_settlements (P7): the one place on each island and the level it has reached
+    // (content/town.json). name and reason are what the student wrote; approved_name and
+    // approved_reason are what visitors see. level_by: student | auto | teacher.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_settlements (
+        student_id      INTEGER PRIMARY KEY,
+        level           INTEGER NOT NULL DEFAULT 0,
+        name            TEXT,
+        reason          TEXT,
+        name_status     TEXT NOT NULL DEFAULT 'none',
+        approved_name   TEXT,
+        approved_reason TEXT,
+        teacher_note    TEXT,
+        x_pct           REAL,
+        y_pct           REAL,
+        patron          TEXT,
+        founded_at      TEXT,
+        submitted_at    TEXT,
+        reviewed_at     TEXT,
+        level_at        TEXT,
+        level_by        TEXT,
+        granted_from    INTEGER,
+        granted_by      INTEGER,
+        updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    console.log('✅ Launch-set tables ready');
+  } catch (err) {
+    console.error('❌ Launch-set tables failed:', err.message);
   }
 }
 
@@ -4176,37 +4464,60 @@ function seedClassicalData() {
   console.log('🏛️ Classical Age data check complete');
 }
 
-// Debounced save to prevent EBUSY errors from rapid writes
+// ── Saving the database to disk ──────────────────────────────────────────────
+// sql.js keeps the whole database in memory. A save writes ALL of it to one file,
+// and nothing else can be answered while that happens. The file holds the map
+// photos, so with a full roster one save is tens of megabytes.
+//
+// Pacing (launch set, December 2026): a save happens at most once every
+// SAVE_INTERVAL_MS. When the game has been quiet, a change is on disk about a
+// tenth of a second later, as before. When a class is typing and submitting,
+// their changes are gathered into one save every couple of seconds instead of
+// up to ten a second. flushDatabase() writes anything still waiting; server.js
+// calls it when Railway stops the server, so a deploy or restart loses nothing.
+const SAVE_INTERVAL_MS = Math.max(100, parseInt(process.env.SAVE_INTERVAL_MS, 10) || 2000);
+const QUIET_SAVE_DELAY_MS = 100;
 let saveTimeout = null;
 let pendingSave = false;
+let lastSaveAt = 0;
+
+// One write of the whole database to its file
+function writeDatabaseFile() {
+  const data = db.export();
+  const buffer = Buffer.from(data);
+  fs.writeFileSync(DB_PATH, buffer);
+  pendingSave = false;
+  lastSaveAt = Date.now();
+}
 
 function saveDatabase() {
   // Mark that we need to save
   pendingSave = true;
-  
-  // If there's already a pending save, don't create another timeout
+
+  // A save is already scheduled; it will include this change
   if (saveTimeout) return;
-  
-  // Debounce: save after 100ms of no new save requests
+
+  // Soon if it has been quiet; otherwise when the interval since the last save is up
+  const sinceLast = Date.now() - lastSaveAt;
+  const delay = Math.max(QUIET_SAVE_DELAY_MS, SAVE_INTERVAL_MS - sinceLast);
   saveTimeout = setTimeout(() => {
-    if (pendingSave) {
-      try {
-        const data = db.export();
-        const buffer = Buffer.from(data);
-        fs.writeFileSync(DB_PATH, buffer);
-        pendingSave = false;
-      } catch (err) {
-        if (err.code === 'EBUSY') {
-          // File is busy, retry after a short delay
-          console.log('Database busy, retrying save in 200ms...');
-          setTimeout(saveDatabase, 200);
-        } else {
-          console.error('Save database error:', err);
-        }
+    saveTimeout = null;
+    if (!pendingSave) return;
+    try {
+      writeDatabaseFile();
+    } catch (err) {
+      if (err.code === 'EBUSY') {
+        // File is busy, retry after a short delay
+        console.log('Database busy, retrying save in 200ms...');
+        setTimeout(saveDatabase, 200);
+      } else {
+        console.error('Save database error:', err);
+        // Still unsaved: try again at the next interval rather than waiting for the next change
+        lastSaveAt = Date.now();
+        saveDatabase();
       }
     }
-    saveTimeout = null;
-  }, 100);
+  }, delay);
 }
 
 // Force immediate save (use sparingly)
@@ -4216,10 +4527,7 @@ function saveDatabaseNow() {
     saveTimeout = null;
   }
   try {
-    const data = db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(DB_PATH, buffer);
-    pendingSave = false;
+    writeDatabaseFile();
   } catch (err) {
     if (err.code === 'EBUSY') {
       console.log('Database busy on immediate save, will retry...');
@@ -4230,6 +4538,15 @@ function saveDatabaseNow() {
       throw err;
     }
   }
+}
+
+// Write anything still waiting, right now. Returns true if the file is up to date.
+// Used at shutdown; never throws, because the server is on its way out.
+function flushDatabase() {
+  if (!db || !pendingSave) return true;
+  if (saveTimeout) { clearTimeout(saveTimeout); saveTimeout = null; }
+  try { writeDatabaseFile(); return true; }
+  catch (err) { console.error('Final database save failed:', err); return false; }
 }
 
 function getDatabase() {
@@ -4273,6 +4590,7 @@ module.exports = {
   getDatabase,
   saveDatabase,
   saveDatabaseNow,
+  flushDatabase,
   query,
   run
 };

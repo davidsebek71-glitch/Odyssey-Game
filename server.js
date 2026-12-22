@@ -487,26 +487,51 @@ function requireDbReady(req, res, next) {
 app.use('/api', requireDbReady);
 
 // Auth middleware
+// Points (launch set P4) — the one way the islands layer gives, spends or takes back points. See routes/points.js.
+const pointRoutes = require('./routes/points')(app, { authenticateToken, query, run });
 // Gods & monsters (Stage 4) — god powers, awakened monsters and what they block,
 // battles. See routes/monsters.js. Registered first: islands and voyages ask it
 // about blocks.
 const monsterRoutes = require('./routes/monsters')(app, { authenticateToken, query, run });
+// Home (launch set P1) — where a student lands after login, per period. See routes/home.js.
+require('./routes/home')(app, { authenticateToken, query, run });
+// Crews (launch set P2) — start, invite, join, leave; teacher moves and locks. See routes/crews.js.
+const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, run });
+// Founding trouble (launch set P3) — what is wrong on each island; teacher-approved. See routes/trouble.js.
+const troubleRoutes = require('./routes/trouble')(app, { authenticateToken, query, run, points: pointRoutes });
+// Quizzes (launch set P5) — a quiz for every reading; reading clusters unlock quests. See routes/quizzes.js.
+const quizRoutes = require('./routes/quizzes')(app, { authenticateToken, query, run, points: pointRoutes });
+// Gods (launch set P6) — thirteen gods, personally won, shown lit or dim. See routes/gods.js.
+const godRoutes = require('./routes/gods')(app, { authenticateToken, query, run, quizzes: quizRoutes });
+// The settlement (launch set P7) — one place per island that grows: settlement, town. See routes/settlement.js.
+const settlementRoutes = require('./routes/settlement')(app, { authenticateToken, query, run, points: pointRoutes, trouble: troubleRoutes, quizzes: quizRoutes, gods: godRoutes });
+// Teacher dashboard home: what is waiting on the teacher, and the class tracker
+// Work credits — scores for paper and Classroom work, brought in by the teacher. See routes/credits.js.
+const creditRoutes = require('./routes/credits')(app, { authenticateToken, query, run, points: pointRoutes, gods: godRoutes });
+// Island steps — a student's own step of their island (a place, a story part, a puzzle), saved in the game. See routes/steps.js.
+const stepRoutes = require('./routes/steps')(app, { authenticateToken, query, run, gods: godRoutes, credits: creditRoutes });
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes });
+// Relics (launch set P9) — what a quest piece leaves for a reader who answers its question. See routes/relics.js.
+const relicRoutes = require('./routes/relics')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes });
+const islandRoutes = registerIslandRoutes(app, { steps: stepRoutes, credits: creditRoutes, authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
+relicRoutes.attach(islandRoutes);
+// The practice island — one finished island to play, the model of what students build. See routes/practice.js.
+require('./routes/practice')(app, { authenticateToken });
 // Voyages (Stage 2) — world map, build/voyage phases, tokens, visits. See routes/voyage.js.
-require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
+require('./routes/voyage')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
 // Terrain (Stage 5) — terrain grid read from each student's map color key. See routes/terrain.js.
 const terrainRoutes = require('./routes/terrain')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
 monsterRoutes.useTerrain(terrainRoutes);
 // Mini games (Stage 7) — WHEN/THEN rule games attached to stories. See routes/games.js and public/js/minigame.js.
 require('./routes/games')(app, { authenticateToken, query, run, island: islandRoutes });
 // Encounters (Stage 4B) — visitors face a student-made Guardian, Lair and Monster. See routes/encounters.js.
-require('./routes/encounters')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes });
+require('./routes/encounters')(app, { authenticateToken, query, run, island: islandRoutes, monsters: monsterRoutes, points: pointRoutes });
 // Stage 3 — Oracle Trials, accommodations and the reading dashboard (routes/oracle.js),
 // Labyrinth Logic puzzles (routes/labyrinth.js, solver in lib/logic.js)
-require('./routes/oracle')(app, { authenticateToken, query, run });
-require('./routes/labyrinth')(app, { authenticateToken, query, run });
+require('./routes/oracle')(app, { authenticateToken, query, run, points: pointRoutes });
+require('./routes/labyrinth')(app, { authenticateToken, query, run, points: pointRoutes });
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -20062,3 +20087,18 @@ registerHeroicResetEndpoints('voyage-log',    'voyage_log_progress',    'voyage_
 registerHeroicResetEndpoints('hercules-log',  'hercules_log_progress',  'hercules_log_completions',  8,  ['hercules_log_completed','hercules_hero_code','hercules_rank_tier']);
 registerHeroicResetEndpoints('theseus-log',   'theseus_log_progress',   'theseus_log_completions',   8,  ['theseus_log_completed','theseus_hero_code','theseus_rank_tier']);
 registerHeroicResetEndpoints('perseus-log',   'perseus_log_progress',   'perseus_log_completions',   8,  ['perseus_log_completed','perseus_hero_code','perseus_rank_tier']);
+
+// ── Shutting down (launch set, December 2026) ───────────────────────────────
+// Railway stops the old server with SIGTERM when a new version deploys or the
+// service restarts. Saves are paced (see database.js), so write anything still
+// waiting before leaving. Ctrl+C in local development does the same.
+let shuttingDown = false;
+function shutDown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const saved = require('./database').flushDatabase();
+  console.log(`🛑 ${signal} received — ${saved ? 'database saved' : 'DATABASE SAVE FAILED'}, shutting down`);
+  process.exit(saved ? 0 : 1);
+}
+process.on('SIGTERM', () => shutDown('SIGTERM'));
+process.on('SIGINT', () => shutDown('SIGINT'));

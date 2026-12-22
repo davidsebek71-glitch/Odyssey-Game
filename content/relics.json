@@ -1,0 +1,20 @@
+{
+  "_readme": [
+    "Relics (launch set package P9). Every quest piece a student places on an island leaves a relic: a name and one line on what it is. The author writes it and the teacher approves it with the piece. A reader who answers the piece's question receives the relic, and it is kept in that reader's collection for that island.",
+    "Read when the server starts by routes/relics.js; the rules are the pure functions in lib/relic_rules.js. Change a value here and restart: nothing else needs editing.",
+    "default_need: what a quest piece needs when its quest says nothing. 'required' = Submit is blocked until the relic is written. 'optional' = the boxes are shown and may be left empty. 'none' = no relic boxes. One quest can differ: add \"relic\": \"optional\" (or \"none\") to it in content/island_quests.json.",
+    "no_relic_pin_types: kinds of piece that never leave a relic. The guardian, lair and monster are the finale, which relics are used against.",
+    "sample_quests: what the SAMPLE quests need. They are used only by the automated tests.",
+    "rules.live applies to every real class period. rules.test applies to Test Period only, so the looser testing rule can never reach a real class: nothing has to be switched over when the game goes live.",
+    "wrong_answer: 'retry' = only a correct answer earns the relic; after a miss the reader waits wait_minutes, rereads and tries again, and the answer is never shown. 'show_and_give' = after `tries` misses the answer is shown and the reader receives the relic anyway. 'show' = after `tries` misses the answer is shown and the reader does not receive the relic."
+  ],
+  "default_need": "required",
+  "sample_quests": "optional",
+  "no_relic_pin_types": ["guardian", "lair", "monster"],
+  "name_rule": { "min_chars": 2, "max_chars": 40 },
+  "line_rule": { "min_words": 3, "max_words": 25 },
+  "rules": {
+    "live": { "wrong_answer": "retry", "wait_minutes": 3 },
+    "test": { "wrong_answer": "show_and_give", "tries": 2 }
+  }
+}
