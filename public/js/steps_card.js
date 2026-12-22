@@ -35,9 +35,11 @@
       kids.push(el('div', { id: 'step-card-lock', style: 'margin:6px 0 2px', text: 'To unlock it, finish ' + u.need + ' of these ' + u.gods.length + ' myths. You have finished ' + u.done + ' of ' + u.need + '.' }));
       kids.push(el('ul', { id: 'step-card-myths', style: 'list-style:none;margin:8px 0 0;padding:0;max-width:560px' }, u.gods.map(function (g) {
         return el('li', { 'data-myth': g.key, 'data-won': g.won ? '1' : '0', style: 'display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;padding:9px 12px;margin:0 0 6px;border-radius:8px;border:1px solid ' + (g.won ? 'rgba(169,220,180,0.6)' : 'rgba(255,255,255,0.16)') + ';background:rgba(255,255,255,0.04)' }, [
-          el('strong', { style: 'min-width:120px;' + (g.won ? 'color:#a9dcb4' : ''), text: (g.won ? '✓ ' : '') + g.name }), part(g.quiz, 'Quiz passed'), part(g.other, 'One more thing')]);
+          el('strong', { style: 'min-width:120px;' + (g.won ? 'color:#a9dcb4' : ''), text: (g.won ? '✓ ' : '') + g.name }), part(g.quiz, 'Quiz'),
+          el('span', { style: 'opacity:0.7;margin-right:18px', text: 'and' }), part(g.frame, 'Comprehension Connection'),
+          g.side_quest_title ? el('span', { style: 'opacity:0.7;margin-right:18px', text: 'or' }) : null, g.side_quest_title ? part(g.side_quest, 'Side quest: ' + g.side_quest_title.replace(/^[^:]+:\s*/, '')) : null]);
       })));
-      kids.push(el('div', { id: 'step-card-help', style: 'margin-top:4px;opacity:0.8;font-size:0.9em', text: '"One more thing" is the myth\'s Comprehension Connection or its side quest.' }));
+      kids.push(el('div', { id: 'step-card-help', style: 'margin-top:4px;opacity:0.8;font-size:0.9em', text: 'A myth is finished when its quiz is passed and your teacher has scored its Comprehension Connection or its side quest.' }));
     } else {
       var name = s && s.data && String(s.data.place_name || '').trim();
       var line = !s ? 'It is unlocked. A place, a story part, a puzzle, a hint, and what the player carries forward.'

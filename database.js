@@ -1195,6 +1195,25 @@ function ensureLaunchSetTables() {
         PRIMARY KEY (student_id, pin_id)
       )
     `);
+    // work_credits: a score for work done on paper or in Google Classroom, brought in by the teacher (routes/credits.js).
+    //   kind: 'frame' (a Comprehension Connection), 'side_quest', 'membean', 'citizenship'. One row per student and item.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS work_credits (
+        credit_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id  INTEGER NOT NULL,
+        kind        TEXT NOT NULL,
+        item_key    TEXT NOT NULL,
+        label       TEXT,
+        score       REAL,
+        out_of      REAL,
+        points      INTEGER NOT NULL DEFAULT 0,
+        teacher_id  INTEGER,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (student_id, kind, item_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
     // island_steps: a student's own step of their island, one per week (routes/steps.js).
     //   data = the working draft as JSON; live = the last version whose author opened their own lock (what the teacher approves)
     //   status: 'draft', 'submitted', 'approved', 'returned'. Editing never changes the status.

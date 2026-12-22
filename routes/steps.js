@@ -52,7 +52,7 @@ const withGames = (t, file) => Object.assign({}, t, { game_templates: loadGameTe
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch (e) { return null; } };
 
 module.exports = function registerStepRoutes(app, deps) {
-  const { authenticateToken, query, run, gods } = deps;
+  const { authenticateToken, query, run, gods, credits } = deps;
   const file = load();
   // Week 1 is the only template so far. A later week adds its own entry here.
   const templates = file ? { 1: withGames(file.week1, file) } : {};
@@ -70,8 +70,11 @@ module.exports = function registerStepRoutes(app, deps) {
     const rule = (templates[week] || {}).unlock || { gods: [], need: 0 };
     // For each myth: its god, whether the quiz is passed, and whether one more thing (any other way of winning the god) is done
     const mine = {}; (gods ? gods.mine(student).gods : []).forEach(g => { mine[g.key] = g; });
-    const list = rule.gods.map(k => { const g = mine[k] || { name: k, won: false, ways: [] };
-      return { key: k, name: g.name, won: !!g.won, quiz: g.ways.some(w => w.way === 'quiz' && w.done), other: g.ways.some(w => w.way !== 'quiz' && w.done) }; });
+    // The two things that can stand beside the quiz are named: the Comprehension Connection, and the myth's side quest by its title
+    const quests = {}; (credits ? credits.items().side_quest : []).forEach(q => { quests[q.key] = q.title; });
+    const list = rule.gods.map(k => { const g = mine[k] || { name: k, won: false, ways: [] }, done = way => g.ways.some(w => w.way === way && w.done);
+      return { key: k, name: g.name, won: !!g.won, quiz: done('quiz'), frame: done('frame'), side_quest: done('work') || done('side_quest'), side_quest_title: quests[k] || null,
+        other: g.ways.some(w => w.way !== 'quiz' && w.done) }; });
     const done = list.filter(g => g.won).length;
     return { need: rule.need, done, gods: list, unlocked: done >= rule.need };
   }

@@ -74,6 +74,9 @@ module.exports = function registerGodRoutes(app, deps) {
     query(`SELECT p.owner_student_id AS student_id, q.god FROM island_pins p JOIN island_quests q ON q.quest_id = p.quest_id
            WHERE p.published_at IS NOT NULL AND q.god IS NOT NULL AND p.owner_student_id IN (${marks})`, ids)
       .forEach(r => out[r.student_id].sideQuests.add(r.god));
+    // A god's side quest done on paper or in Classroom and credited by the teacher (routes/credits.js)
+    query(`SELECT student_id, item_key FROM work_credits WHERE kind = 'side_quest' AND student_id IN (${marks})`, ids)
+      .forEach(r => out[r.student_id].sideQuests.add(r.item_key));
     // Gods the teacher ticked on an approved piece. A god's own side quest is not "another piece".
     query(`SELECT p.owner_student_id AS student_id, g.god_key, q.god AS quest_god FROM pin_gods g
            JOIN island_pins p ON p.pin_id = g.pin_id LEFT JOIN island_quests q ON q.quest_id = p.quest_id

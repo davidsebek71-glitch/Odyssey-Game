@@ -176,3 +176,16 @@ The step template stopped being a teacher-only trial for Test Period students.
 - **Checks:** the engine must find a way to survive. The author's own try is the list of their moves, which the server replays (`StepRules.gameWon`).
 - **Play-test first:** a kind with `"playtest": true` goes to the author's crew before the teacher (status `playtest`). A crewmate plays it at `/step_builder.html?playtest=<id>` and gives one of four fixed answers. "It works" sends it to the teacher; any other returns it with a fixed note. An author with no crewmates skips the play-test. A change after approval needs no second play-test.
 - **`test_period_week`: 3** in the content file puts Test Period ahead, so the mini game can be tried now. Real periods are offered the kinds for the step's own week.
+
+### Work credits: scores for paper and Classroom work (`routes/credits.js`)
+
+How hand-done work gets into the game [David, December 22, 2026]: the teacher brings in the scores.
+
+- **Page:** `public/work_credit.html` (Toolbox → "Bring in scores from Classroom or paper"). The teacher chooses a class period and what the work is, chooses a Classroom grades file (Student work → Settings → "Download these grades as CSV") or pastes rows, checks the list, and approves. The sheet is read in the browser; only names, emails and one score per row are sent.
+- **Kinds** (`content/work_credit.json`): a Comprehension Connection (15 points, marks the frame so it counts toward its god), a god's side quest (15 or 20, counts toward its god), Membean (the score is the points, 45 at most per entry), Citizenship (25 at most per entry).
+- **Scaling:** a score out of N is turned into points out of what the work is worth; halves round up (`lib/credit_rules.js`).
+- **Matching:** by email, then by name when exactly one student in the period has it.
+- **Table `work_credits`,** one row per student and item. The same sheet twice changes nothing; a corrected score pays or takes back the difference through the points ledger (category `credit:<kind>`).
+- **The island card** names each myth's quiz, its Comprehension Connection and its side quest by title.
+- A side quest already approved as a piece on the island is counted with no more points.
+- Tests: `credits_api`, `credits_ui`.

@@ -356,7 +356,7 @@
         // The practice island: a finished island to play (teacher only for now; content/practice_island.json)
         link('Play the practice island', '/practice_island.html'),
         // The week 1 step template, to fill in and play as a student would (teacher only for now; content/step_templates.json)
-        link('Try the week 1 step template', '/step_builder.html')]),
+        link('Try the week 1 step template', '/step_builder.html'), link('Bring in scores from Classroom or paper', '/work_credit.html')]),
       el('p', { style: S.muted + 'margin:10px 0 0', text: 'The old Award Points and Deduct Points cards (now under "Last year\'s tools") still change last year\'s alliance pool, not a student\'s points. Use the adjuster here for this year\'s points. Manage Alliances is just below.' })]));
     show(); gShow();
     return panel;
