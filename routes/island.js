@@ -14,6 +14,7 @@
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
+const { nextStep } = require('../lib/next_step');
 
 const TEST_PERIOD = 'Test';
 const PIN_TYPES = ['shrine', 'creature', 'landmark', 'poem', 'lair', 'guardian', 'monster'];
@@ -44,7 +45,7 @@ function cleanVideoUrl(v) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -63,15 +64,22 @@ module.exports = function registerIslandRoutes(app, deps) {
         q.directions || '', JSON.stringify(Array.isArray(q.images) ? q.images : []),
         parseInt(q.min_words) || 0, parseInt(q.min_lines) || 0, parseInt(q.points) || 0, pinType,
         q.test_only ? 1 : 0, q.active === false ? 0 : 1, parseInt(q.sort_order) || 0];
+      // "god": this quest is that god's side quest (launch set P6, content/gods.json)
+      const godKey = typeof q.god === 'string' && q.god ? q.god : null;
+      if (godKey && gods && !gods.content.byKey[godKey]) console.warn(`island quest ${q.quest_key}: "god": "${godKey}" is not a god in content/gods.json`);
+      // "links": sources shown under the directions. Only http(s) addresses are kept.
+      const links = JSON.stringify((Array.isArray(q.links) ? q.links : [])
+        .filter(l => l && typeof l.label === 'string' && l.label.trim() && typeof l.url === 'string' && /^https?:\/\//i.test(l.url))
+        .map(l => ({ label: l.label.trim().slice(0, 120), url: l.url })));
       const exists = query('SELECT quest_id FROM island_quests WHERE quest_key = ?', [q.quest_key])[0];
       if (exists) {
         run(`UPDATE island_quests SET title=?, age=?, tier=?, unlock_myth=?, directions=?, images=?, min_words=?, min_lines=?,
-             points=?, pin_type=?, test_only=?, active=?, sort_order=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
-          [...vals, q.quest_key]);
+             points=?, pin_type=?, test_only=?, active=?, sort_order=?, unlock_cluster=?, god=?, unlock_quiz=?, links=?, updated_at=CURRENT_TIMESTAMP WHERE quest_key=?`,
+          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
       } else {
         run(`INSERT INTO island_quests (title, age, tier, unlock_myth, directions, images, min_words, min_lines, points,
-             pin_type, test_only, active, sort_order, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [...vals, q.quest_key]);
+             pin_type, test_only, active, sort_order, unlock_cluster, god, unlock_quiz, links, quest_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [...vals, q.unlock_cluster || null, godKey, q.unlock_quiz || null, links, q.quest_key]);
       }
       n++;
     }
@@ -90,12 +98,32 @@ module.exports = function registerIslandRoutes(app, deps) {
     if (quest.test_only && (!student || student.class_period !== TEST_PERIOD)) return false;
     return true;
   }
-  function questUnlocked(quest, studentId) {
-    if (!quest.unlock_myth) return true;
-    return query(
-      `SELECT 1 FROM myth_quiz_attempts a JOIN myth_portals p ON p.portal_id = a.portal_id
-       WHERE a.student_id = ? AND a.passed = 1 AND p.myth_name = ? LIMIT 1`,
-      [studentId, quest.unlock_myth]).length > 0;
+  // Why this quest is still locked for this student (null when it is open).
+  // A quest can wait on a reading cluster (launch set P5: every quiz in the
+  // cluster passed), on one quiz (unlock_quiz), on a myth portal's quiz (the
+  // older nature-myth quizzes), or any mix of them.
+  function questLockReason(quest, studentId) {
+    if (quest.unlock_cluster) {
+      const c = quizzes ? quizzes.clusterStatus(studentId, quest.unlock_cluster) : { known: false, passed: false, remaining: [] };
+      if (!c.passed) {
+        if (!c.known) return 'This quest is not open yet.';
+        return c.remaining.length === 1 ? `Pass the ${c.remaining[0]} quiz to unlock this quest.`
+          : `Pass these quizzes to unlock this quest: ${c.remaining.join(', ')}.`;
+      }
+    }
+    // One quiz (a god's side quest opens when that god's quiz is passed)
+    if (quest.unlock_quiz) {
+      const z = quizzes ? quizzes.quizStatus(studentId, quest.unlock_quiz) : { known: false, passed: false };
+      if (!z.passed) return z.known ? `Pass the ${z.title} quiz to unlock this quest.` : 'This quest is not open yet.';
+    }
+    if (quest.unlock_myth) {
+      const passed = query(
+        `SELECT 1 FROM myth_quiz_attempts a JOIN myth_portals p ON p.portal_id = a.portal_id
+         WHERE a.student_id = ? AND a.passed = 1 AND p.myth_name = ? LIMIT 1`,
+        [studentId, quest.unlock_myth]).length > 0;
+      if (!passed) return `Pass the ${quest.unlock_myth} quiz to unlock this quest.`;
+    }
+    return null;
   }
   // A visit (open or completed) this student made to this pin
   function myVisit(req, pinId) {
@@ -251,29 +279,66 @@ module.exports = function registerIslandRoutes(app, deps) {
   };
 
   // ── STUDENT: my island (map, quests with status, my pins) ─────────────────
+  // The student's quests with lock and pin status (shared by /me and /pulse)
+  function myQuests(me, pins) {
+    const pinByQuest = {};
+    pins.forEach(p => { if (p.quest_id) pinByQuest[p.quest_id] = p; });
+    return query('SELECT * FROM island_quests WHERE active = 1 ORDER BY sort_order, quest_id')
+      .filter(q => questVisibleTo(q, me))
+      .map(q => {
+        const lockReason = questLockReason(q, me.student_id), unlocked = !lockReason;
+        const pin = pinByQuest[q.quest_id];
+        return {
+          quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
+          images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
+          points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth, unlock_cluster: q.unlock_cluster || null, unlock_quiz: q.unlock_quiz || null, god: q.god || null,
+          links: JSON.parse(q.links || '[]'),
+          unlocked, lock_reason: lockReason,
+          pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
+        };
+      });
+  }
+  // The parts of the home screen that change while a student sits on it:
+  // the next step, the founding trouble, points and crew (shared by /me and /pulse)
+  function homeState(me, hasMap, quests) {
+    const crew = crews ? crews.crewState(me.student_id) : null;
+    const quiz = quizzes ? quizzes.quizState(me) : null;
+    return {
+      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: trouble ? trouble.troubleState(me.student_id) : null, quiz }),
+      trouble: trouble ? trouble.mine(me.student_id) : null,
+      points: points ? points.balance(me.student_id) : null,
+      // Keys only: small enough for the frequent check. The full row is in /api/island/me.
+      gods_won: gods ? (gods.wonBy([me.student_id], me.class_period)[me.student_id] || []) : null,
+      crew, quiz
+    };
+  }
+  const hasMapNow = id => query(`SELECT 1 FROM students WHERE student_id = ? AND map_image IS NOT NULL AND map_image != ''`, [id]).length > 0;
+
+  // ── STUDENT: a small, frequent check for news (no map image, no pin bodies) ─
+  // The island page asks this every few seconds so an approval, a returned piece,
+  // new points or a crew invitation show up without a reload.
+  app.get('/api/island/pulse', authenticateToken, (req, res) => {
+    try {
+      const me = studentOnly(req, res); if (!me) return;
+      const pins = query('SELECT pin_id, quest_id, title, status FROM island_pins WHERE owner_student_id = ? ORDER BY pin_id', [me.student_id]);
+      const hasMap = hasMapNow(me.student_id);
+      res.json(Object.assign(homeState(me, hasMap, myQuests(me, pins)), {
+        has_map: hasMap, pins: pins.map(p => ({ pin_id: p.pin_id, status: p.status, title: p.title || 'Untitled' })) }));
+    } catch (e) { console.error('island/pulse:', e); res.status(500).json({ error: 'Could not check for news.' }); }
+  });
+
   app.get('/api/island/me', authenticateToken, (req, res) => {
     try {
       const me = studentOnly(req, res); if (!me) return;
       const mapRow = query('SELECT map_image FROM students WHERE student_id = ?', [me.student_id])[0];
       const pins = query('SELECT * FROM island_pins WHERE owner_student_id = ? ORDER BY pin_id', [me.student_id]);
-      const pinByQuest = {};
-      pins.forEach(p => { if (p.quest_id) pinByQuest[p.quest_id] = p; });
-      const quests = query('SELECT * FROM island_quests WHERE active = 1 ORDER BY sort_order, quest_id')
-        .filter(q => questVisibleTo(q, me))
-        .map(q => {
-          const unlocked = questUnlocked(q, me.student_id);
-          const pin = pinByQuest[q.quest_id];
-          return {
-            quest_id: q.quest_id, title: q.title, age: q.age, tier: q.tier, directions: q.directions,
-            images: JSON.parse(q.images || '[]'), min_words: q.min_words, min_lines: q.min_lines,
-            points: q.points, pin_type: q.pin_type, unlock_myth: q.unlock_myth,
-            unlocked, lock_reason: unlocked ? null : `Pass the ${q.unlock_myth} quiz to unlock this quest.`,
-            pin_id: pin ? pin.pin_id : null, pin_status: pin ? pin.status : null
-          };
-        });
+      const quests = myQuests(me, pins);
+      const hasMap = !!(mapRow && mapRow.map_image);
       res.json({
         student: { student_id: me.student_id, name: me.name, class_period: me.class_period },
-        map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        map_image: hasMap ? mapRow.map_image : null,
+        ...homeState(me, hasMap, quests),
+        gods: gods ? gods.mine(me) : null,
         quests,
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
@@ -309,6 +374,11 @@ module.exports = function registerIslandRoutes(app, deps) {
       res.json({
         owner: { student_id: owner.student_id, name: owner.name, class_period: owner.class_period },
         map_image: mapRow && mapRow.map_image ? mapRow.map_image : null,
+        // Visitors see only approved wording; the teacher also sees what is waiting or in progress
+        founding_trouble: trouble ? trouble.approvedText(ownerId) : null,
+        trouble: trouble && isTeacher(req) ? trouble.mine(ownerId) : undefined,
+        // The row of gods anyone may see: lit or dim. The teacher also sees what each one still needs.
+        gods: gods ? (isTeacher(req) ? gods.mine(owner) : gods.displayFor(owner)) : null,
         pins: out,
         monsters: regions,
         access,
@@ -351,7 +421,8 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (quest_id) {
         const quest = getQuest(parseInt(quest_id));
         if (!questVisibleTo(quest, me)) return res.status(404).json({ error: 'Quest not found.' });
-        if (!questUnlocked(quest, me.student_id)) return res.status(403).json({ error: `Pass the ${quest.unlock_myth} quiz to unlock this quest.` });
+        const lockReason = questLockReason(quest, me.student_id);
+        if (lockReason) return res.status(403).json({ error: lockReason });
         const existing = query('SELECT pin_id FROM island_pins WHERE owner_student_id = ? AND quest_id = ?', [me.student_id, quest.quest_id])[0];
         if (existing) return res.json({ pin: pinOut(getPin(existing.pin_id), true), existing: true });
         pinType = quest.pin_type; qid = quest.quest_id;
@@ -546,13 +617,26 @@ module.exports = function registerIslandRoutes(app, deps) {
         pins: rows.map(r => Object.assign(pinOut(r, true), {
           student_name: r.student_name, alliance_name: r.alliance_name, class_period: r.class_period,
           quest_points: r.quest_id ? (getQuest(r.quest_id) || {}).points || 0 : 0,
+          side_quest_of: r.quest_id ? (getQuest(r.quest_id) || {}).god || null : null,
+          gods: gods && r.quest_id ? gods.pinGods(r.pin_id) : [],
           submit_problem: submitProblem(r)
-        }))
+        })),
+        god_list: gods ? gods.list() : []
       });
     } catch (e) { console.error('island queue:', e); res.status(500).json({ error: 'Could not load the queue.' }); }
   });
 
-  // approve → published (+ quest points to the alliance, once); return → back to the student with a note
+  // How much is waiting in Island Approvals: a count only, for the teacher dashboard
+  app.get('/api/teacher/island/waiting', authenticateToken, (req, res) => {
+    if (!teacherOnly(req, res)) return;
+    try {
+      const pins = query(`SELECT pin_id FROM island_pins WHERE status = 'submitted'`).length;
+      const troubles = trouble ? trouble.waitingCount() : 0;
+      res.json({ pins, troubles, total: pins + troubles });
+    } catch (e) { console.error('island waiting:', e); res.status(500).json({ error: 'Could not count what is waiting.' }); }
+  });
+
+  // approve → published (+ quest points to the student, once); return → back to the student with a note
   app.post('/api/teacher/island/pins/:id/review', authenticateToken, (req, res) => {
     if (!teacherOnly(req, res)) return;
     try {
@@ -565,13 +649,10 @@ module.exports = function registerIslandRoutes(app, deps) {
         let award = 0;
         const quest = pin.quest_id ? getQuest(pin.quest_id) : null;
         const owner = getStudent(pin.owner_student_id);
-        const allianceId = owner && owner.alliance_id;   // the alliance the student is in NOW
-        if (quest && quest.points > 0 && !pin.points_awarded && allianceId) {
-          award = quest.points;
-          run('UPDATE alliances SET total_points = total_points + ? WHERE alliance_id = ?', [award, allianceId]);
-          run(`INSERT INTO point_transactions (alliance_id, student_id, amount, category, reason, teacher_id)
-               VALUES (?,?,?,?,?,?)`,
-            [allianceId, pin.owner_student_id, award, 'island_quest', `Island quest approved: ${quest.title}`, req.user.id]);
+        const allianceId = owner && owner.alliance_id;   // the crew the student is in NOW (for voyage tokens)
+        // Points go to the student who made the piece, once (routes/points.js)
+        if (quest && quest.points > 0 && !pin.points_awarded && owner) {
+          award = points.award(owner.student_id, quest.points, 'island_quest', `Island quest approved: ${quest.title}`, { teacherId: req.user.id }).amount;
         }
         // Voyage tokens for the alliance (Stage 2): once per published quest piece
         let tokens = 0;
@@ -583,7 +664,9 @@ module.exports = function registerIslandRoutes(app, deps) {
              published_at=COALESCE(published_at, CURRENT_TIMESTAMP), points_awarded=points_awarded+?,
              tokens_awarded=tokens_awarded+?, updated_at=CURRENT_TIMESTAMP
              WHERE pin_id=?`, [note || null, award, tokens, pin.pin_id]);
-        return res.json({ pin: pinOut(getPin(pin.pin_id), true), points_awarded: award, tokens_awarded: tokens });
+        // Launch set P6: the gods the teacher ticked as written into this piece (one of the ways to win a god)
+        const ticked = gods && quest && Array.isArray((req.body || {}).gods) ? gods.setPinGods(pin.pin_id, req.body.gods) : undefined;
+        return res.json({ pin: pinOut(getPin(pin.pin_id), true), points_awarded: award, tokens_awarded: tokens, gods: ticked });
       }
       if (action === 'return') {
         if (!note) return res.status(400).json({ error: 'Add a note telling the student what to change.' });
@@ -626,6 +709,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if ((req.body || {}).confirm_period !== TEST_PERIOD) return res.status(400).json({ error: `confirm_period must be "${TEST_PERIOD}"` });
       const pins = query('SELECT * FROM island_pins WHERE class_period = ?', [TEST_PERIOD]);
       pins.forEach(removePhotoFile);
+      const frameMarks = gods ? gods.resetPeriod(TEST_PERIOD) : 0;   // before the pins go: it clears the gods ticked on them
       run(`DELETE FROM island_visits WHERE class_period = ? OR pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD, TEST_PERIOD]);
       run(`DELETE FROM pin_questions WHERE pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD]);
       run(`DELETE FROM monster_attributes WHERE pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [TEST_PERIOD]);
@@ -649,6 +733,11 @@ module.exports = function registerIslandRoutes(app, deps) {
       del('challenge_assignments', 'class_period = ?', [TEST_PERIOD]);
       del('student_accommodations', `student_id IN ${STU}`, [TEST_PERIOD]);
       del('ai_helper_settings', 'class_period = ?', [TEST_PERIOD]);          // AI helper back to off
+      del('crew_settings', 'class_period = ?', [TEST_PERIOD]);               // crews unlocked again (crews themselves stay)
+      if (trouble) cleared.island_troubles = trouble.resetPeriod(TEST_PERIOD);
+      if (points) cleared.student_point_ledger = points.resetPeriod(TEST_PERIOD);
+      if (quizzes) cleared.quiz_attempts = quizzes.resetPeriod(TEST_PERIOD);
+      if (gods) cleared.frame_marks = frameMarks;
       res.json({ reset: true, pins_removed: pins.length, cleared });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
