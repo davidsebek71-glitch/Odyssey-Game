@@ -760,6 +760,9 @@ async function initDatabase() {
   // Islands (Stage 1): quest sites and story pins
   ensureIslandTables();
 
+  // Launch set (January 2027): tables added by the launch-set packages
+  ensureLaunchSetTables();
+
   // Stage 3: Oracle Trials, Labyrinth Logic, accommodations
   ensureStage3Tables();
 
@@ -1007,6 +1010,71 @@ function ensureStage3Tables() {
     console.log('✅ Stage 3 tables ready');
   } catch (e) {
     console.log('Migration note: stage 3 tables -', e.message);
+  }
+}
+
+// ==================== LAUNCH SET (January 2027) ====================
+// Tables added by the launch-set packages. Each package adds its own block.
+// island_home_settings (P1): per period, whether students land on their island
+//                            after login. No row means the default (see routes/home.js).
+// crew_settings (P2):        per period, whether crews are locked. No row means
+//                            unlocked (see routes/crews.js).
+// student_point_ledger (P4): every point a student earns, spends or has corrected.
+//                            A student's balance is the sum of their rows
+//                            (see routes/points.js). amount is negative for a
+//                            spend or a correction.
+// island_troubles (P3):      each student's founding trouble. body is what the
+//                            student last typed; approved_body is what visitors
+//                            see (see routes/trouble.js).
+function ensureLaunchSetTables() {
+  try {
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_home_settings (
+        class_period  TEXT PRIMARY KEY,
+        island_home   INTEGER NOT NULL DEFAULT 0,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS crew_settings (
+        class_period  TEXT PRIMARY KEY,
+        locked        INTEGER NOT NULL DEFAULT 0,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_troubles (
+        student_id     INTEGER PRIMARY KEY,
+        class_period   TEXT,
+        body           TEXT NOT NULL DEFAULT '',
+        approved_body  TEXT,
+        status         TEXT NOT NULL DEFAULT 'draft',
+        teacher_note   TEXT,
+        submitted_at   DATETIME,
+        reviewed_at    DATETIME,
+        approved_at    DATETIME,
+        created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`
+      CREATE TABLE IF NOT EXISTS student_point_ledger (
+        entry_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id  INTEGER NOT NULL,
+        amount      INTEGER NOT NULL,
+        kind        TEXT NOT NULL DEFAULT 'award',
+        category    TEXT NOT NULL,
+        reason      TEXT,
+        teacher_id  INTEGER,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_point_ledger_student ON student_point_ledger (student_id)');
+    console.log('✅ Launch-set tables ready');
+  } catch (err) {
+    console.error('❌ Launch-set tables failed:', err.message);
   }
 }
 
