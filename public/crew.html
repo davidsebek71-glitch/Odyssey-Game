@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Crew — Odyssey to Olympus</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Launch set P2: the crew screen. Same look as the island pages. */
+  :root { --gold: #f0c75e; --gold-dim: #b8860b; --violet: #a78bfa; --line: rgba(167,139,250,0.3); --text: #f3e8ff; --muted: #b9a8d9;
+          --panel: rgba(30, 18, 56, 0.9); --green: #6ee7a0; --red: #f87171; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', sans-serif; color: var(--text); background: linear-gradient(135deg, #0f0a1e, #1a0b2e 50%, #0f0a1e); min-height: 100vh; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+            background: rgba(20,10,40,0.85); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+  .topbar h1 { font-family: 'Cinzel', serif; font-size: 1.25rem; margin: 0; color: var(--gold); flex: 1; }
+  .btn { background: rgba(167,139,250,0.14); border: 1px solid var(--line); color: var(--text); padding: 8px 14px; border-radius: 8px;
+         cursor: pointer; text-decoration: none; display: inline-block; font: inherit; }
+  .btn:hover { border-color: var(--violet); }
+  .btn:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .btn.primary { background: linear-gradient(135deg, #d4a017, #a16207); border-color: #d4a017; color: #1a0b2e; font-weight: 700; }
+  .btn.small { padding: 5px 10px; font-size: 0.85rem; }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-family: 'Cinzel', serif; font-size: 1.05rem; color: var(--gold); margin: 0 0 10px; }
+  p { line-height: 1.5; margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .row:first-of-type { border-top: none; }
+  .row .who { font-weight: 600; flex: 1; min-width: 140px; }
+  input[type=text] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(10,6,22,0.85); color: var(--text); font: inherit; }
+  .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .msg.good { border-color: var(--green); } .msg.bad { border-color: var(--red); }
+  .empty { text-align: center; padding: 40px; color: var(--muted); }
+  .chip { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid #fbbf24; color: #fbbf24; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="btn small" href="/island.html">← My Island</a>
+  <h1>My Crew</h1>
+</div>
+<main>
+  <div id="msg" aria-live="polite"></div>
+  <div id="main"><div class="empty">Loading…</div></div>
+</main>
+
+<script>
+const token = localStorage.getItem('token');
+if (!token) location.href = '/index.html';
+const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+let data = null;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(k => { if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(k)); });
+  return e;
+}
+async function api(method, url, body) {
+  const r = await fetch('/api' + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (r.status === 401) { location.href = '/index.html'; throw new Error('Please log in again.'); }
+  if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+  return d;
+}
+function say(text, good) {
+  document.getElementById('msg').replaceChildren(text ? el('div', { class: 'msg ' + (good ? 'good' : 'bad'), text }) : '');
+}
+// Run an action, then reload the screen whether it worked or not (someone else may have changed things)
+async function act(fn, okText) {
+  try { await fn(); await load(); say(okText, true); }
+  catch (e) { await load().catch(() => {}); say(e.message, false); }
+}
+async function load() {
+  data = await api('GET', '/crew');
+  render();
+}
+const names = c => c.members.map(m => m.name).join(', ');
+const sizeText = c => `${c.size} of ${data.max_size}`;
+
+function render() {
+  const main = document.getElementById('main');
+  const kids = [];
+  if (data.locked) kids.push(el('div', { class: 'card', id: 'locked-note' },
+    el('p', { style: 'margin:0', text: 'Your teacher has set the crews for now. If something needs to change, ask your teacher.' })));
+
+  if (data.crew) {
+    const c = data.crew;
+    const card = el('div', { class: 'card', id: 'my-crew' },
+      el('h2', { text: c.name }),
+      el('p', { class: 'muted', text: `Your crew · ${sizeText(c)} students. Crewmates try out each other's islands and say where they got stuck.` }),
+      ...c.members.map(m => el('div', { class: 'row member' }, el('span', { class: 'who', text: m.name + (m.student_id === data.me.student_id ? ' (you)' : '') }))));
+    if (c.size < data.min_size) card.append(el('p', { class: 'muted', style: 'margin-top:10px', text: `A crew needs ${data.min_size} or ${data.max_size} students. Invite ${data.min_size - c.size} more.` }));
+    kids.push(card);
+
+    if (!data.locked) {
+      const invite = el('div', { class: 'card', id: 'invite-card' }, el('h2', { text: 'Invite a classmate' }));
+      if (!c.has_room) invite.append(el('p', { class: 'muted', style: 'margin:0', text: `Your crew is full (${data.max_size} is the most).` }));
+      else if (!data.can_invite.length) invite.append(el('p', { class: 'muted', style: 'margin:0', text: 'Everyone else in your class is in a crew or already invited.' }));
+      else data.can_invite.forEach(s => invite.append(el('div', { class: 'row candidate' }, el('span', { class: 'who', text: s.name }),
+        el('button', { class: 'btn small', onclick: () => act(() => api('POST', '/crew/invite', { student_id: s.student_id }), `Invitation sent to ${s.name}.`) }, 'Invite'))));
+      if (data.sent.length) invite.append(el('div', { id: 'sent-list', style: 'margin-top:14px' },
+        el('h2', { style: 'font-size:0.95rem', text: 'Invitations sent' }),
+        data.sent.map(s => el('div', { class: 'row sent' }, el('span', { class: 'who', text: s.name }),
+          el('span', { class: 'chip', text: 'Invited · waiting for their answer' }))),
+        el('p', { class: 'muted', style: 'margin:8px 0 0;font-size:0.9rem', text: 'They will see the invitation on their island. This page updates by itself when they answer.' })));
+      kids.push(invite);
+      kids.push(el('div', { class: 'card' },
+        el('button', { class: 'btn small', id: 'leave-btn', onclick: () => {
+          if (confirm(`Leave ${c.name}? You will need a new invitation to come back.`)) act(() => api('POST', '/crew/leave'), `You left ${c.name}.`);
+        } }, 'Leave this crew')));
+    }
+  } else {
+    if (data.invitations.length) {
+      kids.push(el('div', { class: 'card', id: 'invitations' }, el('h2', { text: 'Invitations' }),
+        ...data.invitations.map(i => el('div', { class: 'row invitation' },
+          el('span', { class: 'who' }, el('div', { text: i.crew.name }),
+            el('div', { class: 'muted', style: 'font-weight:400;font-size:0.9rem', text: `${i.invited_by} invited you · In this crew now: ${names(i.crew)}` })),
+          el('button', { class: 'btn small primary', disabled: data.locked || !i.crew.has_room,
+            onclick: () => act(() => api('POST', '/crew/invitations/' + i.invitation_id, { accept: true }), `You joined ${i.crew.name}.`) }, i.crew.has_room ? 'Join' : 'Full'),
+          el('button', { class: 'btn small', onclick: () => act(() => api('POST', '/crew/invitations/' + i.invitation_id, { accept: false }), 'Invitation declined.') }, 'No thanks')))));
+    }
+    if (!data.locked) {
+      const input = el('input', { type: 'text', id: 'crew-name', maxlength: '40', placeholder: 'A name from the myths works well', 'aria-label': 'Crew name' });
+      const start = () => act(() => api('POST', '/crew', { name: input.value }), 'Your crew is started. Now invite your crewmates.');
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+      kids.push(el('div', { class: 'card', id: 'start-card' }, el('h2', { text: 'Start a crew' }),
+        el('p', { class: 'muted', text: `A crew is ${data.min_size} or ${data.max_size} students. Start one and invite classmates, or wait for an invitation from a crew that has room.` }),
+        input, el('div', { style: 'margin-top:10px' }, el('button', { class: 'btn primary', id: 'start-btn', onclick: start }, 'Start this crew'))));
+    } else if (!data.invitations.length) {
+      kids.push(el('div', { class: 'card' }, el('p', { style: 'margin:0', text: 'You are not in a crew yet. Ask your teacher to place you in one.' })));
+    }
+  }
+  main.replaceChildren(...kids);
+}
+load().catch(e => document.getElementById('main').replaceChildren(el('div', { class: 'empty', text: e.message })));
+
+// Keep the screen current without a reload: look for a new invitation, a classmate who
+// joined or left, or a change made by the teacher, and say what changed.
+// Kept gentle on the server: one small read-only request, about every 15 seconds only
+// while an invitation is open or the student has no crew, about once a minute otherwise,
+// never while the tab is hidden, slower after a failed request, and spread out.
+function whatChanged(before, after) {
+  const names = c => c ? c.members.map(m => m.name) : [];
+  if (before.crew && after.crew && before.crew.crew_id === after.crew.crew_id) {
+    const joined = names(after.crew).filter(n => !names(before.crew).includes(n)), left = names(before.crew).filter(n => !names(after.crew).includes(n));
+    if (joined.length) return `${joined.join(' and ')} joined your crew.`;
+    if (left.length) return `${left.join(' and ')} left your crew.`;
+    const declined = before.sent.filter(s => !after.sent.some(x => x.student_id === s.student_id)).map(s => s.name);
+    if (declined.length) return `${declined.join(' and ')} did not join.`;
+  }
+  if (!before.crew && after.crew) return `You are now in ${after.crew.name}.`;
+  if (before.crew && !after.crew) return `You are no longer in ${before.crew.name}.`;
+  const fresh = after.invitations.filter(i => !before.invitations.some(b => b.invitation_id === i.invitation_id));
+  if (fresh.length) return `${fresh[0].invited_by} invited you to join ${fresh[0].crew.name}.`;
+  if (before.locked !== after.locked) return after.locked ? 'Your teacher has set the crews.' : 'Crews are open again.';
+  return null;
+}
+let checkFailures = 0;
+async function checkCrew() {
+  if (document.hidden || !data) return;
+  lastCheckAt = Date.now();
+  const typing = document.getElementById('crew-name');
+  if (typing && typing.value) return;            // never redraw over a name being typed
+  try {
+    const fresh = await api('GET', '/crew'); checkFailures = 0;
+    if (JSON.stringify(fresh) === JSON.stringify(data)) return;
+    const note = whatChanged(data, fresh);
+    data = fresh; render();
+    if (note) say(note, true);
+  } catch (e) { checkFailures = Math.min(checkFailures + 1, 3); }
+}
+// A local clock ticks every 5 seconds (no network) and asks the server only when the current gap has passed
+const CHECK_SPREAD = 0.8 + Math.random() * 0.4;
+let lastCheckAt = Date.now();
+setInterval(() => {
+  const waiting = data && (!data.crew || data.sent.length > 0 || data.invitations.length > 0);
+  const gap = Math.min(120000, (waiting ? 15000 : 60000) * Math.pow(2, checkFailures)) * CHECK_SPREAD;
+  if (Date.now() - lastCheckAt >= gap) checkCrew();
+}, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkCrew(); });
+</script>
+</body>
+</html>

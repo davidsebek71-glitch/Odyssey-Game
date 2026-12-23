@@ -23,7 +23,7 @@ const SETTING_KEYS = ['tokens_per_publish', 'visit_cap', 'visitor_points', 'auth
 const MAX_RESPONSE = 3000;
 
 module.exports = function registerVoyageRoutes(app, deps) {
-  const { authenticateToken, query, run, island, monsters } = deps;
+  const { authenticateToken, query, run, island, monsters, points, gods, settlement } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const { getPin, getStudent, getQuestion, pinOut } = island;
 
@@ -94,10 +94,32 @@ module.exports = function registerVoyageRoutes(app, deps) {
           })
         };
       });
+      // Students in no crew yet still have an island and a row of gods (launch set P6)
+      const unassigned = query(
+        `SELECT s.student_id, s.name, CASE WHEN s.map_image IS NOT NULL AND s.map_image != '' THEN 1 ELSE 0 END AS has_map
+         FROM students s LEFT JOIN alliances a ON a.alliance_id = s.alliance_id AND (a.is_disbanded = 0 OR a.is_disbanded IS NULL)
+         WHERE s.class_period = ? AND (s.is_ghost = 0 OR s.is_ghost IS NULL) AND a.alliance_id IS NULL ORDER BY s.name`, [period])
+        .map(m => ({ student_id: m.student_id, name: m.name, has_map: !!m.has_map, is_me: !!(me && me.student_id === m.student_id) }));
+      // The gods each student has won, for the row shown beside every name. No ranking.
+      if (gods) {
+        const everyone = out.flatMap(a => a.members).concat(unassigned);
+        const won = gods.wonBy(everyone.map(m => m.student_id), period);
+        everyone.forEach(m => { m.gods_won = won[m.student_id] || []; });
+      }
+      // The level of each student's settlement, shown beside the gods (launch set P7).
+      // A name is shown only once the teacher has approved it.
+      if (settlement) {
+        const levels = settlement.levelsFor();
+        out.flatMap(a => a.members).concat(unassigned).forEach(m => {
+          const l = levels[m.student_id];
+          m.settlement = l && l.level ? { level: l.level, level_name: l.current.name, icon: l.current.icon, name: l.name } : null;
+        });
+      }
       const open = me ? openVisitFor(me.student_id) : null;
       res.json({
         period, mode: s.mode, visit_cap: s.visit_cap, min_response_words: s.min_response_words,
-        my_alliance_id: me ? me.alliance_id : null,
+        gods: gods ? gods.list() : [], unassigned,
+        my_alliance_id: me ? me.alliance_id : null, my_student_id: me ? me.student_id : null,
         tokens: me ? voyage.getBalance(me.alliance_id) : null,
         harbor_blocked_by: me && monsters ? monsters.harborBlockedBy(me.alliance_id) : null,
         visits_used: me ? visitsThisVoyage(me.student_id, s.window_id) : null,
@@ -192,11 +214,12 @@ module.exports = function registerVoyageRoutes(app, deps) {
       const pin = getPin(v.pin_id);
       const owner = getStudent(pin.owner_student_id);
       const authorAlliance = owner ? owner.alliance_id : v.author_alliance_id;
-      voyage.addPoints(v.visitor_alliance_id, me.student_id, s.visitor_points, 'voyage_visit', `Visited "${pin.title}"`);
-      voyage.addPoints(authorAlliance, pin.owner_student_id, s.author_points, 'voyage_visited', `"${pin.title}" was visited`);
+      // Points go to the two students themselves (routes/points.js)
+      const gotVisitor = s.visitor_points > 0 ? points.award(me.student_id, s.visitor_points, 'voyage_visit', `Visited "${pin.title}"`).amount : 0;
+      const gotAuthor = owner && s.author_points > 0 ? points.award(owner.student_id, s.author_points, 'voyage_visited', `"${pin.title}" was visited`).amount : 0;
       run(`UPDATE island_visits SET status = 'completed', response_text = ?, response_status = 'pending', completed_at = CURRENT_TIMESTAMP,
            points_visitor = ?, points_author = ?, author_alliance_id = ? WHERE visit_id = ?`,
-        [text, v.visitor_alliance_id ? s.visitor_points : 0, authorAlliance ? s.author_points : 0, authorAlliance || null, v.visit_id]);
+        [text, gotVisitor, gotAuthor, authorAlliance || null, v.visit_id]);
       res.json({ visit: visitOut(getVisit(v.visit_id)) });
     } catch (e) { console.error('voyage complete:', e); res.status(500).json({ error: 'Could not finish the visit. Your response is still on screen — try again.' }); }
   });
@@ -325,8 +348,8 @@ module.exports = function registerVoyageRoutes(app, deps) {
       if (action === 'hide') {
         if (v.response_status !== 'hidden') {
           const pin = getPin(v.pin_id);
-          if (v.points_visitor) voyage.addPoints(v.visitor_alliance_id, v.visitor_student_id, -v.points_visitor, 'voyage_visit', `Visit response hidden by teacher ("${pin.title}")`, req.user.id);
-          if (v.points_author) voyage.addPoints(v.author_alliance_id, pin.owner_student_id, -v.points_author, 'voyage_visited', `Visit response hidden by teacher ("${pin.title}")`, req.user.id);
+          if (v.points_visitor) points.takeBack(v.visitor_student_id, v.points_visitor, 'voyage_visit', `Visit response hidden by teacher ("${pin.title}")`, { teacherId: req.user.id });
+          if (v.points_author) points.takeBack(pin.owner_student_id, v.points_author, 'voyage_visited', `Visit response hidden by teacher ("${pin.title}")`, { teacherId: req.user.id });
           run(`UPDATE island_visits SET response_status = 'hidden', points_visitor = 0, points_author = 0, reviewed_at = CURRENT_TIMESTAMP WHERE visit_id = ?`, [v.visit_id]);
         }
         return res.json({ response_status: 'hidden', points_removed: (v.points_visitor || 0) + (v.points_author || 0) });

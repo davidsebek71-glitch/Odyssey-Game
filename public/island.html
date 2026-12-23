@@ -38,6 +38,10 @@
   .map-hint { margin: 10px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
   .map-hint.active { color: var(--gold); font-weight: 600; }
   .no-map { padding: 40px 20px; text-align: center; color: var(--muted); line-height: 1.6; }
+  .next-step { max-width: 1400px; margin: 16px auto 0; padding: 0 16px; }
+  .next-step .box { border: 1px solid var(--gold); background: rgba(240,199,94,0.1); border-radius: 12px; padding: 12px 16px; line-height: 1.5; }
+  .next-step .label { color: var(--gold); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.78rem; margin-right: 8px; }
+  .map-tools { margin-top: 10px; font-size: 0.85rem; }
   .pin { position: absolute; transform: translate(-50%, -100%); width: 38px; height: 38px; border-radius: 50% 50% 50% 0;
          rotate: -45deg; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid var(--gold);
          background: rgba(26, 11, 46, 0.92); box-shadow: 0 3px 10px rgba(0,0,0,0.5); padding: 0; z-index: 3; }
@@ -46,6 +50,9 @@
   .pin.submitted { border-color: var(--amber); }
   .pin.returned { border-color: var(--red); }
   .pin.published { border-color: var(--gold); background: rgba(60, 35, 5, 0.95); }
+  .pin.settlement { width: 44px; height: 44px; border-color: var(--green); background: rgba(8, 40, 24, 0.95); z-index: 3; }
+  .pin.settlement span { font-size: 22px; }
+  .pin.settlement.draft { border-style: dashed; opacity: 1; }
   .pin.current { border-width: 3px; box-shadow: 0 0 0 4px rgba(240,199,94,0.45), 0 3px 10px rgba(0,0,0,0.5); z-index: 4; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; margin-right: 5px; vertical-align: -2px; }
@@ -116,13 +123,24 @@
 </head>
 <body>
 <div class="topbar">
-  <button class="btn small" onclick="goBack()">← Back</button>
+  <button class="btn small" id="back-btn" onclick="goBack()">← Back</button>
   <h1 id="page-title">My Island</h1>
   <a class="btn small" href="/walk.html" id="walk-link" style="text-decoration:none">🚶 Walk</a>
   <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none">⛰️ Terrain</a>
+  <a class="btn small" href="/crew.html" id="crew-link" style="text-decoration:none;display:none">👥 Crew</a>
+  <a class="btn small" href="/quiz.html" id="quiz-link" style="text-decoration:none;display:none">📜 Quizzes</a>
   <a class="btn small" href="/world.html" style="text-decoration:none">🌍 World Map</a>
+  <span id="my-points" style="display:none;font-weight:700;color:var(--gold)" title="Points you have earned. They are yours to spend on your settlement."></span>
   <span id="topbar-status" class="muted" style="font-size:0.85rem;"></span>
+  <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
+
+<div class="next-step" id="island-news" style="display:none;" role="status" aria-live="polite"></div>
+<div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
+<div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
+<div class="next-step" id="trouble" style="display:none;"></div>
+<div class="next-step" id="settlement" style="display:none;"></div>
+<div class="next-step" id="gods-row" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
   <section class="card">
@@ -134,11 +152,15 @@
       <span><i style="border-color:var(--red)"></i>Returned</span>
       <span><i style="border-color:var(--gold)"></i>Published</span>
     </div>
+    <div class="map-tools" id="map-tools"></div>
   </section>
   <aside class="card" id="panel" aria-live="polite"></aside>
 </div>
 <div id="fatal" class="err-page" style="display:none;"></div>
 
+<script src="/js/trouble.js"></script>
+<script src="/js/gods.js"></script>
+<script src="/js/settlement.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -149,6 +171,7 @@ const ICONS = { shrine:'🏛️', creature:'🐉', landmark:'🗿', poem:'📜',
 const STATUS_TEXT = { draft:'Draft', submitted:'Waiting for approval', returned:'Returned — see note', published:'Published' };
 
 let island = null;      // /api/island/me or /api/island/view response
+let ISLAND_HOME = false; // true when this student's home screen is the island (routes/home.js)
 let mode = 'own';       // 'own' | 'view'
 let current = null;     // pin being edited / viewed
 let saveTimer = null, saving = false, pendingPatch = {};
@@ -191,16 +214,23 @@ function goBack() {
   if (current) { current = null; renderAll(); return; }
   // A teacher (or visitor) who opened this from another page goes back there
   if (mode === 'view' && document.referrer && new URL(document.referrer).origin === location.origin) { history.back(); return; }
-  location.href = '/student.html';
+  location.href = ISLAND_HOME ? '/island.html' : '/student.html';
+}
+function logOut() {
+  flushSave().catch(() => {}).then(() => { localStorage.clear(); location.href = '/index.html'; });
 }
 function fatal(msg) {
   document.getElementById('layout').style.display = 'none';
   const f = document.getElementById('fatal'); f.style.display = 'block'; f.replaceChildren(
-    el('h2', { text: msg }), el('p', {}, el('a', { href: '/student.html', text: 'Back to the dashboard' })));
+    el('h2', { text: msg }), el('p', {}, ISLAND_HOME
+      ? el('a', { href: '/island.html', text: 'Back to my island' })
+      : el('a', { href: '/student.html', text: 'Back to the dashboard' })));
 }
 
 // ── Load ─────────────────────────────────────────────────────────────────────
 async function load() {
+  // Where "back" leads: the island when it is this student's home, else the old dashboard
+  try { const h = await api('GET', '/home'); ISLAND_HOME = h.type === 'student' && !!h.island_home; } catch (e) { ISLAND_HOME = false; }
   try {
     if (VIEW_ID) {
       island = await api('GET', '/island/view/' + VIEW_ID);
@@ -227,9 +257,188 @@ async function load() {
   document.getElementById('page-title').textContent = mode === 'view' ? `${island.owner.name}'s Island` : 'My Island';
   if (mode === 'view') document.getElementById('terrain-link').style.display = 'none';
   document.getElementById('walk-link').href = '/walk.html' + (mode === 'view' ? '?student=' + island.owner.student_id : '');
+  renderTrouble();
+  renderSettlement();
+  renderGods();
   renderAll();
   if (OPEN_PIN && pinById(OPEN_PIN)) openPin(OPEN_PIN);
 }
+
+// ── Crew invitations: a notice on the island and a count on the Crew button, whatever
+//    the "Next" line says. Kept current by pulse() below. ──
+function renderCrewNotice() {
+  const box = document.getElementById('crew-notice'), link = document.getElementById('crew-link');
+  const c = (mode === 'own' && ISLAND_HOME) ? island.crew : null;
+  const from = c && !c.has_crew ? (c.invitation_from || []) : [];
+  link.textContent = from.length ? `👥 Crew · ${from.length} invitation${from.length === 1 ? '' : 's'}` : '👥 Crew';
+  link.classList.toggle('primary', from.length > 0);
+  if (!from.length || current) { box.style.display = 'none'; return; }
+  const text = from.length === 1 ? `${from[0].invited_by} invited you to join the crew "${from[0].crew_name}".`
+    : `You have ${from.length} crew invitations: ${from.map(f => `"${f.crew_name}"`).join(', ')}.`;
+  box.style.display = '';
+  box.replaceChildren(el('div', { class: 'box', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' },
+    el('span', { style: 'flex:1;min-width:200px' }, el('span', { class: 'label', text: 'Crew' }), text),
+    el('a', { class: 'btn small primary', href: '/crew.html', style: 'text-decoration:none', text: 'Open Crew' })));
+}
+// ── News without a reload: ask the server what changed while this page was open (a
+//    teacher's approval or note, new points, a crew invitation) and show it. Nothing a
+//    student is typing is ever redrawn.
+//    Kept gentle on the server: one small read-only request (no map image, nothing
+//    saved), about every 20 seconds only while the student is waiting on something,
+//    about once a minute otherwise, never while the tab is hidden, never two at once,
+//    slower after a failed request, and spread out so a class does not ask in step. ──
+const PULSE_WAITING_MS = 20000, PULSE_IDLE_MS = 60000, PULSE_MAX_MS = 120000;
+let pulseFailures = 0, pulseBusy = false;
+function waitingOnSomething() {
+  if (!island || mode !== 'own') return false;
+  return (island.trouble && island.trouble.status === 'submitted') || pins().some(p => p.status === 'submitted')
+    || (island.crew && !island.crew.has_crew);
+}
+// A local clock ticks every 5 seconds (no network) and asks the server only when the
+// current gap has passed, so the pace follows what the student is doing right now.
+const PULSE_SPREAD = 0.8 + Math.random() * 0.4;   // each browser keeps its own slightly different pace
+let lastPulseAt = Date.now();
+function schedulePulse() {
+  setInterval(() => {
+    const gap = Math.min(PULSE_MAX_MS, (waitingOnSomething() ? PULSE_WAITING_MS : PULSE_IDLE_MS) * Math.pow(2, pulseFailures)) * PULSE_SPREAD;
+    if (Date.now() - lastPulseAt >= gap) pulse();
+  }, 5000);
+}
+// Coming back to the tab checks straight away (the timer does nothing while it is hidden)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pulse(); });
+function showNews(lines) {
+  const box = document.getElementById('island-news');
+  const list = box.querySelector('ul') || el('ul', { style: 'margin:0;padding-left:18px;flex:1' });
+  lines.forEach(t => list.append(el('li', { text: t })));
+  box.style.display = '';
+  box.replaceChildren(el('div', { class: 'box', style: 'display:flex;gap:12px;align-items:flex-start;border-color:var(--green);background:rgba(110,231,160,0.1)' },
+    list, el('button', { class: 'btn small', 'aria-label': 'Dismiss', onclick: () => { box.style.display = 'none'; box.replaceChildren(); } }, 'OK')));
+}
+async function pulse() {
+  if (document.hidden || !island || mode !== 'own' || pulseBusy) return;
+  let p; pulseBusy = true; lastPulseAt = Date.now();
+  try { p = await api('GET', '/island/pulse'); pulseFailures = 0; }
+  catch (e) { pulseFailures = Math.min(pulseFailures + 1, 3); return; }
+  finally { pulseBusy = false; }
+  const news = [];
+  // Founding trouble: only while it was waiting for the teacher (so there is no open text box to disturb)
+  if (p.trouble && island.trouble && island.trouble.status === 'submitted' && p.trouble.status !== 'submitted') {
+    island.founding_points = p.founding_points || island.founding_points;
+    island.trouble = p.trouble; renderTrouble();
+    news.push(p.trouble.status === 'approved' ? 'Your teacher approved your founding trouble.' : 'Your teacher returned your founding trouble with a note.');
+  }
+  // Pieces that were waiting and have now been approved or returned
+  // (also catches a piece this page has not seen, for example one submitted from another device)
+  const decided = (p.pins || []).filter(n => { const o = pinById(n.pin_id); return (n.status === 'published' || n.status === 'returned') && (!o || o.status !== n.status); });
+  for (const n of decided) {
+    try { replacePin((await api('GET', '/island/pins/' + n.pin_id)).pin); } catch (e) { continue; }
+    news.push(n.status === 'published' ? `"${n.title}" was approved and is now published.` : `Your teacher returned "${n.title}" with a note.`);
+  }
+  if (Number.isInteger(p.points) && Number.isInteger(island.points) && p.points > island.points) news.push(`You earned ${p.points - island.points} points.`);
+  // A quiz the teacher opened while this page was up
+  if (p.quiz && island.quiz && p.quiz.ready_count > island.quiz.ready_count) {
+    news.push(island.quiz.ready_count === 0 && p.quiz.ready_count === 1 ? `The ${p.quiz.ready_title} quiz is open. Open Quizzes to take it.` : 'There are new quizzes to take. Open Quizzes.');
+  }
+  // A god won while this page was up (a quiz passed in another tab, a frame the teacher marked, an approved piece)
+  if (Array.isArray(p.gods_won) && island.gods) {
+    const before = new Set(island.gods.gods.filter(g => g.won).map(g => g.key));
+    const changed = p.gods_won.length !== before.size || p.gods_won.some(k => !before.has(k));
+    if (changed) {
+      try { island.gods = await api('GET', '/gods/display'); renderGods(); } catch (e) { /* the row catches up on the next check */ }
+      const fresh = island.gods.gods.filter(g => g.won && !before.has(g.key)).map(g => g.name);
+      if (fresh.length) news.push(`You won ${fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1]}. Look at your row of gods.`);
+    }
+  }
+  // The settlement (P7): a town reached, a name approved or returned, or a step met since the last look.
+  // Never redrawn while its form is open, so typing is not interrupted.
+  if (p.settlement_state && island.settlement && !Settlement.isEditing()) {
+    const was = island.settlement, now = p.settlement_state;
+    const moved = now.level !== was.level || now.name_status !== was.name_status || (was.level === 0 && !!(was.next && was.next.ready) !== !!now.can_found) || p.points !== island.points || news.length > 0;
+    if (moved) {
+      try { island.settlement = (await api('GET', '/settlement/me')).settlement; renderSettlement(); renderMap(); } catch (e) { /* it catches up on the next check */ }
+      if (now.level > was.level && island.settlement.current) news.push(`Your settlement has grown into a ${island.settlement.current.name.toLowerCase()}.`);
+      if (was.name_status === 'submitted' && now.name_status === 'approved') news.push('Your teacher approved your settlement\'s name.');
+      if (was.name_status !== 'returned' && now.name_status === 'returned') news.push('Your teacher removed your settlement\'s name. Read the note and choose a new one.');
+    }
+  }
+  island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
+  // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
+  if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
+  if (news.length) showNews(news);
+}
+schedulePulse();
+
+// ── Founding trouble (launch set P3): drawn once, and again only when its status changes,
+//    so typing in it is never interrupted. renderHome() just shows or hides it. ──
+function renderTrouble() {
+  FoundingTrouble.render(document.getElementById('trouble'), {
+    mode, el, api, trouble: island.trouble, approved: island.founding_trouble, founding: island.founding_points || null, onChange: async t => {
+      island.trouble = t;
+      try { const fresh = await api('GET', '/island/me'); island.next_step = fresh.next_step; } catch (e) { /* the line updates on the next load */ }
+      renderHome();
+    } });
+  troubleShown = document.getElementById('trouble').style.display !== 'none';
+}
+let troubleShown = false;
+
+// ── The settlement (launch set P7): one place per island that grows into a town. The owner
+//    chooses its spot by tapping the map (or with the arrow keys on its marker) while the
+//    form is open; settleDraft is that spot before it is saved. ──
+let settlementShown = false, settlePlacing = false, settleDraft = null, settleMoved = null;
+function renderSettlement() {
+  const box = document.getElementById('settlement');
+  const show = island.settlement && (mode === 'view' || ISLAND_HOME);
+  Settlement.render(box, {
+    mode, el, api, data: show ? island.settlement : null, ownerName: island.owner ? island.owner.name : null,
+    map: {
+      begin(pos, onMove) {
+        settlePlacing = true; settleMoved = onMove; settleDraft = pos || { x: 50, y: 50 };
+        renderMap();
+        const area = document.getElementById('map-area'); if (area && area.scrollIntoView) area.scrollIntoView({ block: 'nearest' });
+      },
+      end() { settlePlacing = false; settleDraft = null; settleMoved = null; if (island.map_image) renderMap(); }
+    },
+    onChange: async s => {
+      island.settlement = s;
+      try { const fresh = await api('GET', '/island/pulse'); island.next_step = fresh.next_step; island.points = fresh.points; } catch (e) { /* the line updates on the next check */ }
+      renderMap(); renderHome();
+    } });
+  settlementShown = box.style.display !== 'none';
+}
+function setSettleDraft(x, y) {
+  settleDraft = { x: Math.round(Math.min(100, Math.max(0, x)) * 100) / 100, y: Math.round(Math.min(100, Math.max(0, y)) * 100) / 100 };
+  if (settleMoved) settleMoved(settleDraft.x, settleDraft.y);
+  renderMap();
+  const again = mapWrap && mapWrap.querySelector('.pin.settlement'); if (again && settlePlacing) again.focus();
+}
+// The settlement's marker on the map: where it is, or where the owner is about to put it
+function settlementMarker() {
+  const s = island.settlement;
+  const at = settlePlacing && settleDraft ? settleDraft : (s && s.level >= 1 && s.x_pct !== null && s.x_pct !== undefined ? { x: s.x_pct, y: s.y_pct } : null);
+  if (!s || !at || !settlementShown) return null;
+  const icon = s.current ? s.current.icon : '🏕️', label = s.current ? s.current.name : 'Settlement', name = s.name || s.approved_name;
+  return el('button', {
+    class: `pin settlement ${settlePlacing ? 'current draft' : 'published'}`, id: 'settlement-pin', style: `left:${at.x}%;top:${at.y}%;`,
+    'aria-label': settlePlacing ? 'Your settlement. Use the arrow keys to move it.' : `${label}${name ? ' of ' + name : ''}`, title: name ? `${label} of ${name}` : label,
+    onclick: e => { e.stopPropagation(); const b = document.getElementById('settlement'); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+    onkeydown: e => {
+      if (!settlePlacing) return;
+      const step = e.shiftKey ? 5 : 1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return;
+      e.preventDefault(); setSettleDraft(settleDraft.x + d[0], settleDraft.y + d[1]);
+    }
+  }, el('span', { text: icon }));
+}
+
+// ── The row of gods (launch set P6): thirteen gods, lit when won. The owner (and the teacher)
+//    can choose a god to see what it still needs; everyone else just sees lit or dim. ──
+function renderGods() {
+  const box = document.getElementById('gods-row');
+  const show = island.gods && (mode === 'view' || ISLAND_HOME);
+  GodsRow.render(box, { el, data: show ? island.gods : null, own: mode === 'own', ownerName: island.owner ? island.owner.name : null });
+  godsShown = box.style.display !== 'none';
+}
+let godsShown = false;
 
 function pins() { return island.pins || []; }
 function pinById(id) { return pins().find(p => p.pin_id === id); }
@@ -260,6 +469,68 @@ function renderAll() {
   document.getElementById('topbar-status').textContent = mode === 'view'
     ? `${pins().length} published`
     : `${counts.published} published · ${counts.submitted} waiting · ${counts.returned} returned`;
+  renderHome();
+}
+
+// ── Home screen pieces (launch set P1): next step, log out, no dead-end Back ──
+function renderHome() {
+  const atHome = mode === 'own' && !current;
+  // On the student's own home screen there is nowhere "back" to go
+  document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
+  document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  // Quizzes (launch set P5): the button says how many the student can take right now
+  const quizLink = document.getElementById('quiz-link'), quizReady = (mode === 'own' && island.quiz) ? island.quiz.ready_count : 0;
+  quizLink.style.display = (ISLAND_HOME && mode === 'own' && island.quiz) ? '' : 'none';
+  quizLink.textContent = quizReady ? `📜 Quizzes · ${quizReady} to take` : '📜 Quizzes';
+  quizLink.classList.toggle('primary', quizReady > 0);
+  renderCrewNotice();
+  const pts = document.getElementById('my-points');
+  if (mode === 'own' && Number.isInteger(island.points)) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }
+  else pts.style.display = 'none';
+  const box = document.getElementById('next-step');
+  if (atHome && island.next_step && island.next_step.text) {
+    box.style.display = '';
+    box.replaceChildren(el('div', { class: 'box' }, el('span', { class: 'label', text: 'Next' }), island.next_step.text));
+  } else {
+    box.style.display = 'none';
+  }
+  // The founding trouble sits at the top of the island, out of the way while a piece is open
+  document.getElementById('trouble').style.display = (troubleShown && !current) ? '' : 'none';
+  document.getElementById('settlement').style.display = (settlementShown && !current) ? '' : 'none';
+  document.getElementById('gods-row').style.display = (godsShown && !current) ? '' : 'none';
+  const tools = document.getElementById('map-tools');
+  if (mode === 'own' && island.map_image) {
+    tools.replaceChildren(mapPicker('Replace my map', 'btn small'),
+      el('span', { class: 'muted', id: 'map-msg', style: 'margin-left:8px', 'aria-live': 'polite' }));
+  } else {
+    tools.replaceChildren();   // with no map yet, the upload button is in the map area itself
+  }
+}
+// A button that opens the file picker and uploads the chosen photo as the island map
+function mapPicker(label, cls) {
+  const input = el('input', { type: 'file', accept: 'image/*', id: 'map-file', style: 'display:none',
+    onchange: e => { uploadMap(e.target.files[0]); e.target.value = ''; } });
+  const btn = el('button', { class: cls, id: 'map-upload-btn', onclick: () => input.click() }, label);
+  return el('span', {}, btn, input);
+}
+async function uploadMap(file) {
+  if (!file) return;
+  const replacing = !!island.map_image;
+  if (replacing && !confirm('Replace your map with this picture? Your pins stay where they are on the page, so check that they still sit in the right places.')) return;
+  const say = t => { const m = document.getElementById('map-msg'); if (m) m.textContent = t; };
+  say('Uploading your map…');
+  try {
+    const data = await shrinkImage(file);
+    await flushSave();   // nothing typed is lost when the island reloads below
+    await api('POST', '/student/upload-map', { map_image: data });
+    const fresh = await api('GET', '/island/me');
+    // Keep the pin being edited, if any; everything else comes from the server
+    island = fresh; mapWrap = null;
+    if (current) current = pinById(current.pin_id) || null;
+    renderAll();
+    say(replacing ? 'Map replaced.' : '');
+  } catch (e) { say(e.message || 'The map could not be uploaded. Try again.'); }
 }
 
 // ── Map, pins and fog ────────────────────────────────────────────────────────
@@ -270,7 +541,10 @@ function renderMap() {
     area.replaceChildren(el('div', { class: 'no-map' },
       el('div', { style: 'font-size:2rem' }, '🗺️'),
       mode === 'view' ? 'This island has no map yet.'
-        : el('span', {}, 'Upload your island map first: go to the dashboard and open ', el('strong', { text: 'My Map' }), '. Then come back to place your quests.')));
+        : el('div', {},
+            el('p', { style: 'margin:0 0 14px' }, 'Every island starts with a map. Take a clear photo of your hand-drawn map and upload it here.'),
+            mapPicker('Upload my map', 'btn primary'),
+            el('div', { class: 'muted', id: 'map-msg', style: 'margin-top:10px;font-size:0.9rem', 'aria-live': 'polite' }))));
     setHint(mode === 'view' ? '' : 'You can read your quests now, but you need a map to place them.');
     return;
   }
@@ -299,12 +573,16 @@ function renderMap() {
     }, el('span', { text: ICONS[p.pin_type] || '📍' }));
     mapWrap.append(b);
   });
-  mapWrap.classList.toggle('placing', !!(current && editable(current)));
+  const marker = settlementMarker();
+  if (marker) mapWrap.append(marker);
+  mapWrap.classList.toggle('placing', !!(current && editable(current)) || settlePlacing);
   drawFog();
-  if (current && editable(current)) {
+  if (settlePlacing && !current) {
+    setHint('Tap your map where your settlement stands, or select its marker and use the arrow keys.', true);
+  } else if (current && editable(current)) {
     setHint(current.x_pct === null ? 'Tap your map where this belongs.' : 'Tap the map to move it, or select the pin and use the arrow keys.', true);
   } else if ((island.monsters || []).length) {
-    setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your alliance defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
+    setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your crew defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
   } else if (mode === 'own') {
     setHint('Published work clears the fog around it. Choose a quest to begin.');
   } else {
@@ -344,10 +622,12 @@ function drawFog() {
 }
 
 function onMapClick(e) {
-  if (!current || !editable(current)) return;
+  const placingSettlement = settlePlacing && !current;
+  if (!placingSettlement && (!current || !editable(current))) return;
   const rect = mapImg.getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width * 100, y = (e.clientY - rect.top) / rect.height * 100;
   if (x < 0 || x > 100 || y < 0 || y > 100) return;
+  if (placingSettlement) return setSettleDraft(x, y);
   setPosition(x, y);
 }
 function nudgePin(e, p) {
@@ -411,7 +691,7 @@ function renderPanel() {
       kids.push(el('div', { class: `quest${q.unlocked ? '' : ' locked'}` },
         el('div', { class: 'row' }, el('span', { text: ICONS[q.pin_type] || '📍' }),
           el('span', { class: 'title' }, q.title), el('span', { class: `chip ${status}`, text: chipText })),
-        el('div', { class: 'meta', text: [q.points ? `${q.points} points` : null,
+        el('div', { class: 'meta', text: [q.points ? `${q.rubric ? 'up to ' : ''}${q.points} points${q.crew_task ? ' for each crew member' : ''}` : null,
           q.min_words ? `${q.min_words}+ words` : null, q.min_lines ? `${q.min_lines}+ lines` : null].filter(Boolean).join(' · ') }),
         !q.unlocked ? el('div', { class: 'meta', text: q.lock_reason }) :
           el('button', { class: 'btn small' + (q.pin_id ? '' : ' primary'), onclick: () => startQuest(q) }, btnText)));
@@ -469,11 +749,21 @@ function renderPinPanel(panel) {
     if (p.status === 'draft') kids.push(el('div', { class: 'banner info', text: 'Draft — saves automatically. Submit it when it\'s ready for your teacher.' }));
     if (p.status === 'submitted') kids.push(el('div', { class: 'banner warn', text: 'Waiting for teacher approval. You can\'t change it until your teacher reviews it.' }));
     if (p.status === 'returned') kids.push(el('div', { class: 'banner bad' }, el('strong', { text: 'Returned with a note: ' }), p.teacher_note || '', el('br'), 'Make the changes, then submit again.'));
-    if (p.status === 'published') kids.push(el('div', { class: 'banner good' }, 'Published! Your alliance can read it on your island.',
+    if (p.status === 'published') kids.push(el('div', { class: 'banner good' }, 'Published! Your crew can read it on your island.',
       p.teacher_note ? el('div', { style: 'margin-top:6px' }, el('strong', { text: 'Teacher: ' }), p.teacher_note) : null));
+    // P8: the scores the teacher gave each part of a rubric piece (shown to the author only)
+    if (p.status === 'published' && p.rubric && p.rubric.total !== null) kids.push(el('div', { class: 'box', id: 'piece-scores', style: 'border-color:var(--line);background:var(--panel)' },
+      el('strong', { text: p.rubric.points_max !== p.rubric.max ? `Your score: ${p.rubric.total} of ${p.rubric.max} on the rubric, which is ${p.rubric.points} of ${p.rubric.points_max} points` : `Your score: ${p.rubric.total} of ${p.rubric.max} points` }),
+      el('ul', { style: 'margin:6px 0 0;padding-left:20px;line-height:1.6' }, p.rubric.parts.map(x => el('li', { text: `${x.label}: ${x.score} of ${x.max}` })))));
   }
   if (q && editable(p)) {
     kids.push(el('div', { class: 'directions', text: q.directions || '' }));
+    // P8: what the teacher will score, so the student can check the piece against it before submitting
+    if (q.rubric && q.rubric.length) kids.push(el('div', { class: 'directions', id: 'quest-rubric', style: 'margin-top:8px' },
+      el('strong', { text: q.rubric.reduce((n, x) => n + x.max, 0) !== q.points ? `How it is scored (${q.rubric.reduce((n, x) => n + x.max, 0)} on the rubric, counted as up to ${q.points} points):` : `How it is scored (up to ${q.points} points):` }),
+      el('ul', { style: 'margin:4px 0 0;padding-left:20px' }, q.rubric.map(x => el('li', { text: `${x.label}: up to ${x.max}` })))));
+    if (q.links && q.links.length) kids.push(el('ul', { class: 'quest-links', style: 'margin:8px 0;padding-left:20px;line-height:1.6' },
+      q.links.map(l => el('li', {}, el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.label })))));
     if (q.images && q.images.length) kids.push(el('div', { class: 'ref-images' }, q.images.map(src => el('img', { src, alt: 'Reference picture for this quest' }))));
   }
 
@@ -577,7 +867,7 @@ function renderCounts() {
 // Mirrors the server's submitProblem() so the button explains itself
 function submitProblem(p) {
   if (p.x_pct === null || p.y_pct === null) return 'Tap your map to choose where this goes.';
-  if (!island.map_image) return 'Upload your island map first (Dashboard → My Map).';
+  if (!island.map_image) return 'Upload your island map first.';
   if (!p.title || !p.title.trim()) return 'Give it a title.';
   const q = (island.quests || []).find(x => x.quest_id === p.quest_id);
   const w = countWords(p.body), l = countLines(p.body);
@@ -742,7 +1032,7 @@ function questionEditor(isGuardian) {
     el('label', { class: 'field', for: 'q-prompt' }, isGuardian ? 'The Guardian\'s Test' : 'Question for visitors'),
     el('div', { class: 'muted', style: 'font-size:0.85rem;margin-bottom:6px',
       text: isGuardian ? 'Every hero must answer this to get past your guardian (two tries). Ask about the myth. Fill in at least two choices and mark the right one.'
-        : 'Students from other alliances answer this after reading your piece. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
+        : 'Students from other crews answer this after reading your piece. Ask about something in your work. Fill in at least two choices and mark the right one.' }),
     el('input', { type: 'text', id: 'q-prompt', maxlength: '300', value: q.prompt || '', placeholder: 'e.g. What still waits inside the jar?',
       oninput: e => { q.prompt = e.target.value; queueQuestionSave(); } }),
     ...q.options.map((o, i) => el('div', { class: 'q-row' },
@@ -773,7 +1063,7 @@ function voyageBox() {
   const w = world;
   if (w.mode !== 'voyage') return el('div', { class: 'voyage-box', text: '🏗️ Build time. Voyages are closed — your teacher will open the next voyage.' });
   return el('div', { class: 'voyage-box' },
-    el('div', {}, el('strong', { text: `⛵ Voyage open · ` }), `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.`),
+    el('div', {}, el('strong', { text: `⛵ Voyage open · ` }), `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.`),
     w.open_visit ? el('div', { style: 'margin-top:4px;color:var(--amber)' }, `You have a visit in progress: "${w.open_visit.pin_title}". `,
       w.open_visit.owner_student_id !== island.owner.student_id ? el('a', { href: `/island.html?student=${w.open_visit.owner_student_id}` }, 'Go back to it') : null) : null);
 }
@@ -782,12 +1072,12 @@ function visitBlockReason(p) {
   if (!world) return 'Voyages aren\'t open for you.';
   if (world.mode !== 'voyage') return 'Voyages are closed right now.';
   if (world.harbor_blocked_by) return `${world.harbor_blocked_by} is guarding your harbor. Defeat it before you can sail.`;
-  if (p.blocked) return 'A monster lurks near this piece. Its alliance must defeat it first.';
+  if (p.blocked) return 'A monster lurks near this piece. Its crew must defeat it first.';
   if (['guardian', 'lair', 'monster'].includes(p.pin_type)) return 'Faced in the encounter above, not visited.';
   if (!p.has_question) return 'Not ready for visitors yet.';
   if (world.open_visit && world.open_visit.pin_id !== p.pin_id) return 'Finish the visit you already started first.';
   if (world.visits_used >= world.visit_cap) return `You've made ${world.visits_used} of ${world.visit_cap} visits this voyage.`;
-  if (world.tokens < 1) return 'Your alliance has no voyage tokens. Publishing approved work earns more.';
+  if (world.tokens < 1) return 'Your crew has no voyage tokens. Publishing approved work earns more.';
   return null;
 }
 async function startVisit(p) {
@@ -813,7 +1103,7 @@ function renderVisitPanel(panel, p) {
     panel.replaceChildren(...[back, world ? voyageBox() : null,
       el('h2', { style: 'margin-top:12px' }, `${ICONS[p.pin_type] || '📍'} ${p.title || 'Untitled'}`),
       p.quest_title ? el('div', { class: 'muted', text: p.quest_title }) : el('span'),
-      el('p', { style: 'line-height:1.5', text: `To read this piece, spend one of your alliance's voyage tokens. Then answer ${island.owner.name}'s question and write them a response.` }),
+      el('p', { style: 'line-height:1.5', text: `To read this piece, spend one of your crew's voyage tokens. Then answer ${island.owner.name}'s question and write them a response.` }),
       el('button', { class: 'btn primary', id: 'start-visit', disabled: !!why, onclick: () => startVisit(p) }, '⛵ Spend 1 token and visit'),
       el('div', { class: 'why-not', id: 'visit-msg', text: why || '' })].filter(Boolean));
     return;
@@ -886,11 +1176,11 @@ async function finishVisit() {
     island.pins = island.pins.map(x => x.pin_id === p.pin_id ? p : x); current = p;
     if (world) world.open_visit = null;
     renderAll();
-    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for your alliance.` }));
+    document.getElementById('panel').prepend(el('div', { class: 'banner good', text: `⛵ Visit complete! +${r.visit.points_visitor || 0} points for you.` }));
   } catch (e) { msg.textContent = e.message; btn.disabled = false; btn.textContent = 'Finish visit'; }
 }
 async function leaveVisit() {
-  if (!confirm('Leave this visit? Your alliance gets its token back, and you can visit again later.')) return;
+  if (!confirm('Leave this visit? Your crew gets its token back, and you can visit again later.')) return;
   try {
     const r = await api('POST', `/voyage/visits/${visit.visit_id}/cancel`);
     const p = pinById(current.pin_id);
@@ -1062,7 +1352,7 @@ function renderEncounter(panel) {
       if (a.counter_type === 'god') {
         if (a.result === null) box.append(a.alliance_has_power
           ? el('button', { class: 'btn small primary', onclick: () => encAct('counter', { attribute: a.index }) }, `Use ${a.god_emoji} ${a.god_name}'s ${a.god_power}`)
-          : el('div', {}, el('div', { class: 'meta', text: `Only ${a.god_emoji} ${a.god_name}'s power counters this, and your alliance doesn't hold it.` }),
+          : el('div', {}, el('div', { class: 'meta', text: `Only ${a.god_emoji} ${a.god_name}'s power counters this, and your crew doesn't hold it.` }),
               el('button', { class: 'btn small', onclick: () => encAct('counter', { attribute: a.index }) }, 'Face it anyway')));
       } else {
         box.append(el('div', { style: 'margin:4px 0', text: a.question.prompt }));
@@ -1074,7 +1364,7 @@ function renderEncounter(panel) {
     });
     if (e.stage === 'done') {
       kids.push(e.outcome === 'defeated'
-        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for your alliance.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
+        ? el('div', { class: 'banner good' }, el('strong', { text: `Victory! You countered ${m.countered} of 4. ` }), `+${e.points_awarded} points for you.`, el('br'), el('strong', { text: 'The hero gains: ' }), e.hero_gains)
         : el('div', { class: 'banner bad', text: `${m.title} escapes — you countered ${m.countered} of 4. Earn more god powers and try another monster.` }));
     }
   }

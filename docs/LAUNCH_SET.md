@@ -23,8 +23,8 @@ planning documents live in the "Odyssey to Olympus" Claude project:
 
 ## Starting point
 
-- Tag `pre-launch-set-2026-12-18` marks `main` before any launch-set work
-  (commit `8f97e87`, November 29, 2026).
+- Branch `backup/pre-launch-set-2026-12-18` marks `main` before any launch-set
+  work (commit `8f97e87`, November 29, 2026).
 - Baseline on December 18, 2026, before any change: API tests 8 of 8 files
   passed; browser tests 11 of 11 files passed.
 
@@ -46,7 +46,93 @@ NODE_PATH=/path/to/tools/node_modules NODE_OPTIONS="-r /path/to/pw-preload.js" t
 |---|---|---|
 | P0 | Safety net: tag, branch, baseline | Done, except the Railway database backup (David) |
 | P1 | The island is home | Pull request open |
-| P2 | Crews | Not started |
-| P3 | Founding trouble | Not started |
-| P4 | Points belong to the student | Not started |
-| P5–P12 | See the plan | Not started |
+| P2 | Crews | Pull request open |
+| P3 | Founding trouble | Pull request open |
+| P4 | Points belong to the student | Pull request open |
+| Save pacing | Database saves at most once every 2 seconds; final save on shutdown | Pull request open |
+| P5 | Quizzes for every reading | Pull request open |
+| P6 | Gods on display | Pull request open |
+| P6b | The quiz plus one other; short readings for six god quests; the Ares quiz | Pull request open |
+| Teacher dashboard home | Waiting on you, the class tracker, the Toolbox; unused cards behind one button | Pull request open |
+| P7 | The settlement and the town | Pull request open |
+| P8 | Real quests and rubric scoring: the Inkblot Poem (site 1), the origin myth (site 2), the crew shield, scores on approval, 30 points for the map and founding trouble | Pull request open |
+| P9–P12 | See the plan | Not started |
+
+## P5: how the quizzes work
+
+- Questions are in `content/quizzes.json` (12 quizzes offered, 70 questions, copied from David's Google Forms). The rules are pure functions in `lib/quiz_rules.js`; `routes/quizzes.js` stores attempts and applies them; the student page is `public/quiz.html`; the teacher's controls are the Quizzes tab of Island Approvals.
+- A quiz is closed for a period until the teacher opens it (one quiz, or a whole week at once).
+- Every quiz is worth 10 points. One attempt at 80% or better passes. The grade is the average of every attempt. Points are paid once, at the pass, through `routes/points.js`, rounded to the nearest point with halves up. A passed quiz cannot be retaken.
+- A first failed attempt in a school day starts a cool-down (15 minutes; the teacher can change it per period, 0 to 240). A second locks the quiz until the next day. The day is counted in `SCHOOL_TZ` (default `America/Chicago`), not the server's clock. The teacher's clear button removes either and starts the count again.
+- A retake asks the same questions in a new order, with the choices in a new order. To vary the questions, add more to a quiz and set `"draw": N`.
+- The answer key never leaves the server. After an attempt a student sees the score and which questions were missed.
+- Reading clusters (`week1`, `week2`, `week3`) are in the same file. A quest with `"unlock_cluster": "week1"` in `content/island_quests.json` opens when every quiz in that cluster is passed. `sample_week1_site` (Test Period only) is there to check this until P8 adds the real quests.
+- Hades is offered as **extra reading** (`"extra": true`, `"week": null`; David, December 19): an optional quiz on the Underworld text. It pays its 10 points and counts toward winning Hades. It is in no reading cluster, is listed under "Extra reading", is not opened by "open all of week 3", and is never the student's Next step. The Persephone story is the Demeter reading and quiz.
+
+## P6: how the gods work
+
+- Thirteen gods (Prometheus added). The rule is configuration in `content/gods.json`, read by the pure functions in `lib/god_rules.js`; `routes/gods.js` gathers what each student has done and applies it; the row is drawn by `public/js/gods.js` on `island.html` and `world.html`; the teacher's controls are the Gods tab of Island Approvals.
+- A student wins a god by passing its quiz and doing one other of that god's ways (David, December 19, 4:09 pm: "a quiz plus one other item"; before that it was any two). In the file this is `"rule": {"need": 2, "must": ["quiz"]}`; take `must` out to go back to any two. The ways: **quiz** (the god's quiz passed), **frame** (the god's Comprehension Connection frame, which the teacher marks done), **work** (the god's side quest approved, or the god ticked by the teacher on an approved piece). Apollo and Artemis share a quiz and a frame. The Nine Muses quiz counts toward no god.
+- Hades: his optional quiz and his side quest (the Underworld map). Ares (December 19): his own optional quiz, on the short reading "Ares: The God of War", and his side quest on the four children. Both are just different `ways` lists in the file. Each Ares quiz question ends with where to look back in the reading (story and paragraph).
+- Gods are personal. Nothing is shared with the crew. Who has won a god is never stored: it is worked out each time from `quiz_passes`, `frame_marks`, approved side-quest pieces (`island_quests.god`) and `pin_gods`. So changing the rule in the file, or the setting below, takes effect at once with nothing to repair.
+- A piece counts from the first time it is approved (`published_at`), so reopening a piece to revise it later will not dim a god.
+- Per-period setting, off by default: "the weekly frame counts toward every god read that week" (`god_settings`). It is the first step back if the quiz plus one other proves too hard.
+- Display: the owner's island shows the row with what each god still needs, the quiz marked "(required)"; in the teacher's table a cell reads "quiz?" when a student has two items done but not the quiz; a visitor sees lit or dim only; the world map lists every student of the period by crew, names in ABC order, with no counts and no ranking. Students in no crew are listed too.
+- **Teacher dashboard home (December 19).** David wants the most important information on the dashboard itself, with nothing to click first. `public/js/teacher_home.js` (one script tag in `teacher.html`) draws a section above the cards from `GET /api/teacher/dashboard` (`routes/dashboard.js`, read only): a "Waiting on you" list, oldest first (island pieces and founding troubles with Read, Return and Approve; locked quizzes with Unlock), and a class tracker with one row per student (map, founding trouble, required quizzes passed by week, gods, pieces, points, town steps). It checks again about every 30 seconds while on screen, redraws only on a change, and never while the teacher is typing in it. The four hero log cards are moved (not removed) behind one "Journey logs" button. The five old boxes under the cards (Leaderboard, Pending Approvals, Side Quest Approvals, Building Requests, Recent Activity) are moved behind one "Last year's panels" button, and Manage Alliances shows under the Toolbox. These boxes are never taken out of the page, only shown or hidden, because `teacher.html`'s own code keeps writing into them by id; the Side Quest pop-up is moved to the end of the page so it can still open. A Toolbox button holds the points adjuster and shortcuts to Alliance Doctor, Manage Students and the Island Approvals tabs (`island_review.html?tab=quizzes&period=1st` now opens on that tab and period).
+- **Points adjuster:** `POST /api/teacher/points/adjust` `{ student_id, amount, reason }` in `routes/points.js`; a whole number up to 500 either way, a reason required, written to the ledger as category `teacher_adjust`; a balance never goes below zero. Points are the grade for now (David, December 19). The old Award Points and Deduct Points cards still change only the old alliance pool.
+- **Town steps** come from `content/town.json` (map, founding trouble approved, 9 of the 11 required quizzes, 6 gods; price and sites not set). David agreed these as the criteria for the Classical Age, judged per student. Nothing grants a town yet: that is P7, which should read the same file.
+- **The dashboard's cards (December 19, evening).** After his hand check David said the buttons the new section replaces were still there and the page still looked busy. Only four cards stay on the page: Spin Fate Wheel, Gods & Monsters, Oracle & Labyrinth and Island Approvals (`KEEP_CARDS` in `teacher_home.js`; add a piece of a card's `onclick` text to bring one back). The other twelve are moved, not removed, behind "Last year's tools" with the five old boxes. Manage Students and Alliance Doctor are also buttons in the Toolbox.
+- The teacher's Quizzes and Gods tabs keep themselves up to date (December 19): while one is on screen `island_review.html` asks again about every 30 seconds (`quietCheck`) and redraws only when the answer changed, keeping the scroll position and any open list of attempts. It asks nothing while the browser tab is hidden, while the teacher is typing in a box or choosing from a list, or while a student's pieces are open on the Gods tab; after a failed request the gap doubles, up to four minutes. The other Island Approvals tabs still load only when opened.
+- The island's frequent check (`/api/island/pulse`) carries only the keys of the gods won; the page fetches the full row only when that changes.
+- A quest with `"god": "<key>"` in `content/island_quests.json` is that god's side quest. The ten `god_*_bonus` quests are David's Archaic bonus assignments from the old game (his wording, links and points: 15 each, 10 for Prometheus and Aphrodite), for every period. Each opens when its god's quiz is passed (`"unlock_quiz"`); Ares's opens on the Ares quiz (it was the Aphrodite quiz until December 19). Poseidon's old bonus is not there, because it is the week 3 required piece. Apollo's is the inkblot poem: give that quest `"god": "apollo"` when P8 adds it. Artemis has none. The two sample god quests are switched off.
+- Quests can list source links (`"links": [{ "label", "url" }]`), shown under the directions. On December 19 the six quests that pointed at the Rick Riordan book and audio (Zeus, Athena, Aphrodite, Hephaestus, Hades, Ares) were reworded to point at David's short readings, which students get as hard copies with Google Doc backups; their book and audio links are gone. Ares keeps his four website links, and Hera, Hermes, Demeter and Prometheus keep theirs.
+- The "Next" line treats optional quests as side quests: a locked one is never mentioned, and an open one is offered only when nothing required is left.
+- For P11: `routes/gods.js` returns `setFrame(studentId, frameKey, done, teacherId)`. When a frame's score is entered, call it so the teacher does not mark the frame twice.
+- Switched off for a period whose home is the island: the student Gods & Monsters page (`monsters.html` sends the student to the island) and, on the teacher's `monsters_admin.html`, the Evidence cards and Monsters tabs (so no "awaken a monster"). The student-made encounters tab stays. Periods still on the old dashboard are unchanged. The server routes behind those screens are still there, parked.
+
+## P7: how the settlement and the town work
+
+- Each island has **one place that grows**: settlement, town, city, capital. The levels, their steps and their prices are configuration in `content/town.json`; the rules are the pure functions in `lib/settlement_rules.js`; `routes/settlement.js` gathers the facts about a student, stores the place (table `island_settlements`, one row per student) and applies the rules; the box on the island is `public/js/settlement.js`.
+- Each level has a `how`: `found` (the student places it on the map, names it and pays the price), `automatic` (granted the moment every step is met, at no cost), `buy` (the student presses a button and pays once every step is met), or `off`. City and capital are `off`.
+- **The settlement (level 1)** needs the map uploaded, the founding trouble approved and 40 points to spend. The student taps the map (or uses the arrow keys on the marker), gives a name from the myths (2 to 40 letters) and a one-line reason (3 to 30 words), and presses "Found it for 40 points". It is founded at once. The points are spent through `points.spend`, category `settlement`.
+- **Names show at once; the teacher can remove one** (David, December 19, 8:37 pm: "I don't need to approve settlement names but I do need the ability to delete names and tell students to try again"). The Toolbox on the teacher dashboard lists every settlement name with its student and reason, newest first. Remove takes a name down with a note: visitors and the world map then show "Settlement" with no name, the student's island shows the note, and the Next line tells the student to choose a new one. The same name cannot be sent again. Nothing is refunded or lost: the settlement and its level stay. `"approval": true` under `name_rule` in `town.json` brings back approval before a name is shown.
+- **The town (level 2) is how the Classical Age opens** (David, December 19): judged for each student, never for a crew. Its steps are the settlement founded, the map, the founding trouble approved, 9 of the 11 required reading quizzes and 6 gods. David chose **automatic and free for now**. It is granted when the student's island next checks for news, or when the teacher's dashboard next loads, whichever comes first. To give it a price later, set `"how": "buy"` and a `price` in `town.json`.
+- **A town is stored and kept.** Gods are worked out each time and can go dim; a town cannot be lost that way. The teacher can give a town by hand in the Toolbox and take a hand-given one back; a town a student earned is never taken back.
+- **Spending does not lower the grade** (David, December 19). The grade is points earned: awards less teacher corrections. The class tracker shows that number, with "(N to spend)" beside it when the two differ. The student's island shows points left to spend.
+- The Next line offers the settlement only when it can be founded right now, after an open quiz and before unfinished drafts. A returned name comes near the top.
+- Nothing in the game is locked behind the town yet. Later packages can ask `settlement.state(student).level`.
+- Display: a box on the island under the founding trouble, a marker on the map, the level (and approved name) beside each student's gods on the world map, and the Town column of the class tracker.
+- Cost on the server: the island's check for news reads one more row (the settlement), plus the student's quiz passes while the next level is the town.
+
+## P8: real quests and rubric scoring
+
+- **Site 1 is the Inkblot Poem** (`site1_apollo_poem` in `content/island_quests.json`): required, at least 16 lines, opened by the Nine Muses and the Apollo and Artemis quizzes (David, December 19: not the whole week 2 set), and it counts toward Apollo. Its directions and its rubric come from David's two documents in his Grace school Drive, "Apollo and the Nine Muses" (the poetic elements menu) and "Apollo and the Nine Muses Student Rubric" (David, December 19: combine them). The rubric `poem` has four parts: Brainstorming and Idea 8, Mini-Epic Structure 8, Poetic Elements 22, Language and Imagery 6. The rubric adds to 44 and the poem is worth 40 (David, December 20), so the score is scaled: `scaledPoints` in `routes/island.js`, nearest whole point, halves up (30 of 44 pays 27). Any rubric quest whose `points` differ from its rubric's total is scaled the same way.
+- **Site 2 is the pattern origin myth** (`site2_origin_myth`, "A New Origin Myth"): required, at least 350 words (the directions say 350 to 400; the game has no maximum), opened by all three week 3 quizzes (`"unlock_cluster": "week3"`), and it counts toward Poseidon. It is scored on the rubric `site`: four parts of 10 from the unit plan (source myth, form, the question, the founding trouble), 40 in all.
+- **The crew shield** (`crew_shield`, optional, 15 points) is a crew task (`"crew_task": true`, column `island_quests.crew_task`). A student needs a crew to start it. One member places it; crewmates are told who has it and cannot start a second. When it is approved every member of that crew is paid 15, each once (ledger category `crew_task:crew_shield`).
+- **`unlock_quiz` can be a list.** The quest opens when every quiz in the list is passed. It is kept in the column as `a,b`.
+- **Rubric scoring.** `"rubrics"` in the same file holds named lists of parts (`key`, `label`, `max`). A quest with `"rubric"` is scored part by part when the teacher approves it: one whole number per part, from 0 to that part's max, and the sum is what the student is paid through `routes/points.js`. The quest's points are the total of its parts. The parts are copied to `island_quests.rubric`; a piece's scores are kept in `island_pins.rubric_scores`. Approving without all the scores is refused and nothing is written. A piece is scored once, the first time it is approved. Returning a piece needs no scores. All zeros publish the piece and pay nothing.
+- **Where the teacher scores:** the dashboard's "Waiting on you" (the button reads "Score and approve" and opens the score boxes) and the review card in Island Approvals. **What the student sees:** the parts under the directions while writing, and the score for each part on the published piece. Crewmates and visitors never see scores.
+- **The map and the founding trouble pay 30 points together, once** (`"milestones"` in the same file; `payFounding` in `routes/trouble.js`). It is paid when the teacher approves the founding trouble, or, if the map came later, on the island's next check for news. The ledger row (category `map_and_trouble`) is the record, so it is never paid twice.
+- **The sample quests are off.** Quests whose key begins `sample_` stay in the file because the automated tests are written against them, and the server shows them only when started with `SHOW_SAMPLE_QUESTS=1`, which `tests/run.sh` does. Nobody on Railway sees them, Test Period included.
+- **A god's required quest is not called a side quest.** The gods row says `Finish "The Inkblot Poem", or write Apollo into a piece your teacher approves.`
+- **Naming the setting (David, December 20).** The old "map with myth names" project is not a quest. A myth must happen in a specifically named place on the island: the origin myth's directions ask for it, and part 4 of the `site` rubric reads "It happens in a named place on the island and touches the founding trouble."
+- Not built here: points for a marked frame (David: wait for P11). Poseidon's old bonus does not come back (David, December 19).
+
+## Known gaps to pick up later
+
+- Map photos are stored inside the database, so every save rewrites them all
+  (about 20 MB with 52 maps). Moving them to files, as pin photos already are,
+  would make a save about a millisecond. It touches about twenty places in
+  `server.js`.
+- A save writes straight over the database file. Writing to a temporary file
+  and renaming it would protect the file if the server died mid-write.
+
+- `POST /api/teacher/island/pins/:id/review` will approve a pin that was never
+  submitted (a draft). The approval screen only lists submitted pins, so it does
+  not happen in normal use. Found while writing the P4 tests; left as it was.
+- Built-in monster battles (`routes/monsters.js`) still read and change the old
+  alliance pool. They are parked and get switched off with the other section 5
+  items.
+- A student in no crew is not one of the crew islands on the world map. Since P6 they are listed in the gods display there, under "Not in a crew yet".
+- The old shared god powers (`alliancePowers` in `routes/monsters.js`) are still read by the parked built-in battles and by the god-power counter on student-made monsters (`routes/encounters.js`). The change list (C6) replaces that counter with relics for the finale in week 7.
+- The full planning documents are in the Claude project, not yet copied here.
