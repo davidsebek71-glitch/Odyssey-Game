@@ -1,0 +1,830 @@
+{
+  "_readme": [
+    "Step templates: the fill-in forms a student uses to build one step of their island. This file holds the week 1 template, for trying out (David, December 20, 2026).",
+    "A step is one place on the island: a story part, a lock that only a careful reader can open, and something the player carries forward to the island's final puzzle.",
+    "Week 1's lock is the simplest kind: the answer is a word (up to answer.max_words words) taken from the student's own story part.",
+    "hint: a player may buy the author's hint. cost is what it costs; purse is what a player starts with in this trial; unit is what the cost is called. In the real game the cost would come out of the player's own points.",
+    "open_to: 'teacher' = only the teacher can open the trial page (Toolbox on the teacher dashboard). 'everyone' = students can open /step_builder.html too.",
+    "Served by routes/practice.js. The checks are the pure functions in public/js/step_rules.js. Nothing is stored on the server: the trial page keeps the draft in the browser.",
+    "types: the kinds of puzzle a step can have. A type with \"built\": false is planned and not yet offered. Each type says what the student is told and which tools the form gives.",
+    "opens: which types open in which week of the island. A student is offered every type opened so far, less the types they have already used on earlier steps (David, December 20, 2026), so each step is a new kind of puzzle. Week 1 offers two easy ones.",
+    "The puzzle's rules must be in the story part (David, December 20, 2026): for a lock, the answer is a word in the story part; for a riddle, the riddle itself is asked in the story part, word for word.",
+    "Trying it: the teacher can set which week is being tried and which kinds count as already used, at the top of the trial page. That is for the trial only; in the game the week comes from the class and the used kinds from the student's own earlier steps."
+  ],
+  "open_to": "teacher",
+  "hint": {
+    "cost": 2,
+    "purse": 10,
+    "unit": "coins"
+  },
+  "week1": {
+    "key": "week1_lock",
+    "title": "Week 1: a place with a puzzle",
+    "goal": "You are building an island that tells a story. Classmates will play it and try to get through. This week you build the first place they visit.",
+    "myths": [
+      "Zeus",
+      "Hera",
+      "Athena",
+      "Prometheus"
+    ],
+    "place_name": {
+      "min_chars": 2,
+      "max_chars": 40
+    },
+    "borrowed": {
+      "min_words": 4,
+      "max_words": 30
+    },
+    "story": {
+      "min_words": 175,
+      "max_words": 300
+    },
+    "question": {
+      "min_chars": 10,
+      "max_chars": 200
+    },
+    "answer": {
+      "max_words": 3
+    },
+    "hint_text": {
+      "min_words": 4,
+      "max_words": 30
+    },
+    "carry_name": {
+      "min_chars": 2,
+      "max_chars": 40
+    },
+    "carry_line": {
+      "min_words": 3,
+      "max_words": 25
+    },
+    "plan": {
+      "min_words": 4,
+      "max_words": 40
+    },
+    "hint_starters": [
+      "Look again at the sentence that begins",
+      "Count the letters:",
+      "It is something the story says about",
+      "Read the part where"
+    ],
+    "example": {
+      "place_name": "The Ash Shelf",
+      "myth": "Prometheus",
+      "borrowed": "Someone carries fire down to people who need it, and pays a price for it.",
+      "story": "You climb the goat track out of the village until the houses are small below you. The wind up here smells of old smoke. At the top you step onto a shelf of black rock, wide as a threshing floor, where nothing grows. A shepherd's hut stands at the back of the shelf with its door open and its hearth cold. Nobody has slept here for a long time. Dust lies on the bed, and a crook leans in the corner where a hand last set it down. On the table lies a hollow fennel stalk, burned black at one end. Beside it, words are scratched deep into the tabletop, as if the writer wanted them to last: I carried the ember down in this, the way the old thief did. The village had been dark all winter and the children were sick with cold. I knew the mountain would want something back. It took my flock, one sheep each night, until none were left. The ember is in the village now. I do not regret it. Below you, far down, one thin line of smoke still rises from the village. The door at the back of the hut is shut, and it has no handle.",
+      "question": "What did the mountain take from the shepherd in return for the ember?",
+      "answer": "flock",
+      "hint_text": "Look again at the sentence that begins \"It took.\"",
+      "carry_name": "The Fennel Stalk",
+      "carry_line": "A hollow stalk, burned at one end, that can hide an ember.",
+      "plan": "At the end of my island the player will need it to carry fire to the last place.",
+      "type": "lock"
+    },
+    "week": 1,
+    "riddle": {
+      "min_words": 6,
+      "max_words": 80
+    },
+    "lead": {
+      "min_chars": 10,
+      "max_chars": 200
+    },
+    "stones": {
+      "min": 3,
+      "max": 6,
+      "total": 12
+    }
+  },
+  "types": {
+    "lock": {
+      "name": "A lock to open",
+      "built": true,
+      "blurb": "A question that only a careful reader can answer. The answer is a word in your story part.",
+      "rule": "The answer has to be in your story part, word for word.",
+      "styles": {
+        "word": "A word to type",
+        "wheels": "Three wheels to turn"
+      },
+      "blurb_wheels": "Three wheels, each showing things your story part names. The player turns them until the right three line up in the right order.",
+      "pictures": {
+        "beaver": "🦫",
+        "duck": "🦆",
+        "turtle": "🐢",
+        "tortoise": "🐢",
+        "owl": "🦉",
+        "dolphin": "🐬",
+        "star": "⭐",
+        "heron": "🪶",
+        "otter": "🦦",
+        "frog": "🐸",
+        "fish": "🐟",
+        "shark": "🦈",
+        "whale": "🐋",
+        "octopus": "🐙",
+        "crab": "🦀",
+        "snake": "🐍",
+        "serpent": "🐍",
+        "lizard": "🦎",
+        "dragon": "🐉",
+        "horse": "🐎",
+        "bull": "🐂",
+        "ox": "🐂",
+        "cow": "🐄",
+        "goat": "🐐",
+        "ram": "🐏",
+        "sheep": "🐑",
+        "lamb": "🐑",
+        "pig": "🐖",
+        "boar": "🐗",
+        "deer": "🦌",
+        "stag": "🦌",
+        "wolf": "🐺",
+        "dog": "🐕",
+        "hound": "🐕",
+        "cat": "🐈",
+        "lion": "🦁",
+        "tiger": "🐅",
+        "bear": "🐻",
+        "fox": "🦊",
+        "rabbit": "🐇",
+        "hare": "🐇",
+        "mouse": "🐁",
+        "rat": "🐀",
+        "bat": "🦇",
+        "monkey": "🐒",
+        "elephant": "🐘",
+        "eagle": "🦅",
+        "hawk": "🦅",
+        "dove": "🕊️",
+        "swan": "🦢",
+        "peacock": "🦚",
+        "crow": "🐦‍⬛",
+        "raven": "🐦‍⬛",
+        "bird": "🐦",
+        "rooster": "🐓",
+        "hen": "🐔",
+        "goose": "🪿",
+        "bee": "🐝",
+        "butterfly": "🦋",
+        "spider": "🕷️",
+        "web": "🕸️",
+        "scorpion": "🦂",
+        "ant": "🐜",
+        "snail": "🐌",
+        "worm": "🪱",
+        "sun": "☀️",
+        "moon": "🌙",
+        "cloud": "☁️",
+        "rain": "🌧️",
+        "lightning": "⚡",
+        "thunderbolt": "⚡",
+        "bolt": "⚡",
+        "fire": "🔥",
+        "flame": "🔥",
+        "torch": "🔥",
+        "water": "💧",
+        "wave": "🌊",
+        "sea": "🌊",
+        "mountain": "⛰️",
+        "volcano": "🌋",
+        "island": "🏝️",
+        "tree": "🌳",
+        "olive": "🫒",
+        "leaf": "🍃",
+        "flower": "🌸",
+        "rose": "🌹",
+        "wheat": "🌾",
+        "grain": "🌾",
+        "grape": "🍇",
+        "apple": "🍎",
+        "pomegranate": "🍎",
+        "fig": "🫐",
+        "honey": "🍯",
+        "bread": "🍞",
+        "egg": "🥚",
+        "shell": "🐚",
+        "feather": "🪶",
+        "bone": "🦴",
+        "rock": "🪨",
+        "stone": "🪨",
+        "gem": "💎",
+        "jewel": "💎",
+        "crown": "👑",
+        "ring": "💍",
+        "key": "🗝️",
+        "lock": "🔒",
+        "door": "🚪",
+        "bell": "🔔",
+        "lamp": "🪔",
+        "candle": "🕯️",
+        "mirror": "🪞",
+        "scroll": "📜",
+        "book": "📖",
+        "coin": "🪙",
+        "cup": "🏆",
+        "jar": "🏺",
+        "urn": "🏺",
+        "vase": "🏺",
+        "bowl": "🥣",
+        "thread": "🧵",
+        "rope": "🪢",
+        "net": "🕸️",
+        "hammer": "🔨",
+        "anvil": "🔨",
+        "axe": "🪓",
+        "sword": "🗡️",
+        "dagger": "🗡️",
+        "shield": "🛡️",
+        "bow": "🏹",
+        "arrow": "🏹",
+        "trident": "🔱",
+        "spear": "🔱",
+        "helmet": "🪖",
+        "anchor": "⚓",
+        "ship": "⛵",
+        "boat": "⛵",
+        "sail": "⛵",
+        "wheel": "🛞",
+        "chariot": "🛞",
+        "lyre": "🎵",
+        "harp": "🎵",
+        "flute": "🎶",
+        "drum": "🥁",
+        "mask": "🎭",
+        "temple": "🏛️",
+        "tower": "🗼",
+        "bridge": "🌉",
+        "eye": "👁️",
+        "hand": "✋",
+        "heart": "❤️",
+        "skull": "💀",
+        "ghost": "👻",
+        "wing": "🪽",
+        "wings": "🪽",
+        "hourglass": "⏳",
+        "scales": "⚖️",
+        "map": "🗺️",
+        "compass": "🧭",
+        "girl": "👧",
+        "boy": "👦",
+        "king": "🤴",
+        "queen": "👸",
+        "goddess": "🧝‍♀️",
+        "spindle": "🧵",
+        "shuttle": "🧵"
+      }
+    },
+    "riddle": {
+      "name": "A riddle to answer",
+      "built": true,
+      "blurb": "Someone or something in your story part asks a riddle. The player has to work out the answer. The riddle workshop below helps you build one clue at a time.",
+      "rule": "The riddle has to be asked in your story part, word for word.",
+      "workshop": {
+        "_readme": "The riddle workshop: how the form helps a student write a riddle. The steps follow how riddle writing is taught (ReadWriteThink, 'What Am I? Teaching Poetry through Riddles'; Kenn Nesbitt, poetry4kids): start with the answer, collect true things about it, speak as the thing, twist a clue with 'but', keep it short, save the clue that gives most away for last, and try it on someone.",
+        "lines": {
+          "min": 3,
+          "max": 6
+        },
+        "intro": "Riddles are older than the myths you are reading. The Sphinx sat at the gates of Thebes and asked every traveller one. A good riddle tells the truth in a way that sends the listener the wrong way.",
+        "models": [
+          {
+            "riddle": "I have a mouth but never speak, and a bed but never sleep. I run, but I have no legs. What am I?",
+            "answer": "A river",
+            "how": "This is the \"I have … but no …\" clue, three times. A river shares the words mouth, bed and run with living things, and the riddle uses the wrong meaning on purpose."
+          },
+          {
+            "riddle": "I walk on four legs in the morning, two legs at noon, and three legs in the evening. What am I?",
+            "answer": "A person",
+            "how": "This is the Sphinx's riddle. It shows one thing at three different times: a baby crawls, a grown person walks, an old person leans on a stick. Morning, noon and evening stand for a whole life."
+          },
+          {
+            "riddle": "The more of me you take, the more you leave behind. What am I?",
+            "answer": "Footsteps",
+            "how": "This is a \"the more …, the …\" clue. It sounds impossible until you see it, and then it is plainly true."
+          }
+        ],
+        "frames": [
+          {
+            "key": "has",
+            "label": "I have … but no …",
+            "text": "I have {a} but no {b}.",
+            "a": "a mouth",
+            "b": "voice",
+            "tip": "Best with a word your answer shares with a living thing."
+          },
+          {
+            "key": "does",
+            "label": "I … but never …",
+            "text": "I {a} but never {b}.",
+            "a": "run",
+            "b": "walk",
+            "tip": "Something it does, and something you would expect to go with that."
+          },
+          {
+            "key": "like",
+            "label": "I am like … when …",
+            "text": "I am like {a} when {b}.",
+            "a": "a mirror",
+            "b": "I am still",
+            "tip": "Compare it to something very different that it sometimes looks or acts like."
+          },
+          {
+            "key": "when",
+            "label": "When I am …, I …",
+            "text": "When I am {a}, I {b}.",
+            "a": "young",
+            "b": "stand tall",
+            "tip": "Use two of these to show how it changes, the way the Sphinx did."
+          },
+          {
+            "key": "more",
+            "label": "The more …, the …",
+            "text": "The more {a}, the {b}.",
+            "a": "you take from me",
+            "b": "bigger I grow",
+            "tip": "Something that sounds backwards and is still true."
+          },
+          {
+            "key": "find",
+            "label": "You will find me …",
+            "text": "You will find me {a}.",
+            "a": "wherever the ground is lowest",
+            "tip": "Where it is, without naming the place too plainly."
+          },
+          {
+            "key": "own",
+            "label": "A clue in my own words",
+            "text": "{a}",
+            "a": "I am older than the hills I cut through.",
+            "tip": "Speak as the thing: start with I."
+          }
+        ],
+        "notes_prompt": "What is true about it? What does it look like, where is it, what does it do, what does it have, what is it missing?",
+        "wordplay": {
+          "river": [
+            "mouth",
+            "bed",
+            "bank",
+            "runs",
+            "falls"
+          ],
+          "stream": [
+            "bed",
+            "runs",
+            "babbles"
+          ],
+          "sea": [
+            "arms",
+            "bed",
+            "waves",
+            "roars"
+          ],
+          "wave": [
+            "crest",
+            "breaks",
+            "waves hello"
+          ],
+          "clock": [
+            "hands",
+            "face",
+            "ticks",
+            "tells"
+          ],
+          "sundial": [
+            "face",
+            "tells time",
+            "shadow"
+          ],
+          "needle": [
+            "eye",
+            "point"
+          ],
+          "comb": [
+            "teeth"
+          ],
+          "saw": [
+            "teeth",
+            "bites"
+          ],
+          "key": [
+            "teeth",
+            "turns",
+            "opens"
+          ],
+          "bottle": [
+            "neck",
+            "mouth"
+          ],
+          "jar": [
+            "mouth",
+            "neck",
+            "lid"
+          ],
+          "cup": [
+            "lip",
+            "handle",
+            "holds"
+          ],
+          "bowl": [
+            "lip",
+            "holds"
+          ],
+          "shoe": [
+            "tongue",
+            "sole",
+            "eyes"
+          ],
+          "sandal": [
+            "sole",
+            "straps"
+          ],
+          "table": [
+            "legs",
+            "top"
+          ],
+          "chair": [
+            "arms",
+            "legs",
+            "back"
+          ],
+          "bed": [
+            "head",
+            "foot",
+            "legs"
+          ],
+          "mountain": [
+            "foot",
+            "face",
+            "shoulder",
+            "crown"
+          ],
+          "hill": [
+            "foot",
+            "brow"
+          ],
+          "cave": [
+            "mouth",
+            "throat",
+            "echoes"
+          ],
+          "nail": [
+            "head",
+            "point"
+          ],
+          "hammer": [
+            "head",
+            "face",
+            "claw"
+          ],
+          "arrow": [
+            "head",
+            "flies",
+            "point"
+          ],
+          "bow": [
+            "arms",
+            "string",
+            "bends"
+          ],
+          "sword": [
+            "tongue",
+            "edge",
+            "bites",
+            "sings"
+          ],
+          "shield": [
+            "face",
+            "boss",
+            "arm"
+          ],
+          "ship": [
+            "bow",
+            "ribs",
+            "belly",
+            "runs"
+          ],
+          "boat": [
+            "ribs",
+            "belly",
+            "nose"
+          ],
+          "sail": [
+            "belly",
+            "drinks the wind"
+          ],
+          "anchor": [
+            "arms",
+            "bites",
+            "holds"
+          ],
+          "net": [
+            "mouth",
+            "eyes",
+            "catches"
+          ],
+          "tree": [
+            "bark",
+            "trunk",
+            "limbs",
+            "rings",
+            "crown",
+            "leaves"
+          ],
+          "olive": [
+            "pit",
+            "skin",
+            "branch"
+          ],
+          "corn": [
+            "ears",
+            "silk"
+          ],
+          "wheat": [
+            "ears",
+            "head",
+            "beard"
+          ],
+          "grape": [
+            "skin",
+            "bunch"
+          ],
+          "potato": [
+            "eyes",
+            "skin"
+          ],
+          "fire": [
+            "tongues",
+            "eats",
+            "dances",
+            "breath"
+          ],
+          "flame": [
+            "tongue",
+            "licks",
+            "dances"
+          ],
+          "candle": [
+            "wick",
+            "weeps",
+            "grows shorter"
+          ],
+          "lamp": [
+            "neck",
+            "tongue",
+            "eye"
+          ],
+          "torch": [
+            "head",
+            "tongue"
+          ],
+          "ember": [
+            "glows",
+            "sleeps",
+            "eye"
+          ],
+          "wind": [
+            "breath",
+            "howls",
+            "fingers",
+            "whispers"
+          ],
+          "storm": [
+            "eye",
+            "roars",
+            "tears"
+          ],
+          "cloud": [
+            "weeps",
+            "belly",
+            "wanders"
+          ],
+          "rain": [
+            "falls",
+            "drums",
+            "feet"
+          ],
+          "shadow": [
+            "follows",
+            "grows",
+            "has no weight"
+          ],
+          "echo": [
+            "answers",
+            "voice",
+            "has no mouth"
+          ],
+          "moon": [
+            "face",
+            "horns",
+            "wanes"
+          ],
+          "sun": [
+            "face",
+            "eye",
+            "rises",
+            "sets"
+          ],
+          "star": [
+            "points",
+            "falls",
+            "eye"
+          ],
+          "road": [
+            "runs",
+            "forks",
+            "shoulder"
+          ],
+          "path": [
+            "runs",
+            "winds",
+            "forks"
+          ],
+          "bridge": [
+            "arms",
+            "back",
+            "feet"
+          ],
+          "door": [
+            "jaw",
+            "mouth",
+            "knocks"
+          ],
+          "gate": [
+            "mouth",
+            "bars",
+            "swings"
+          ],
+          "wall": [
+            "face",
+            "foot",
+            "ears"
+          ],
+          "tower": [
+            "foot",
+            "crown",
+            "eye"
+          ],
+          "well": [
+            "mouth",
+            "throat",
+            "eye"
+          ],
+          "loom": [
+            "teeth",
+            "arms",
+            "sings"
+          ],
+          "thread": [
+            "tail",
+            "runs",
+            "ties"
+          ],
+          "rope": [
+            "tail",
+            "bites",
+            "holds"
+          ],
+          "book": [
+            "spine",
+            "leaves",
+            "speaks"
+          ],
+          "scroll": [
+            "tongue",
+            "sleeps rolled up"
+          ],
+          "mirror": [
+            "face",
+            "answers",
+            "never lies"
+          ],
+          "bell": [
+            "tongue",
+            "mouth",
+            "lip",
+            "sings"
+          ],
+          "lyre": [
+            "arms",
+            "strings",
+            "voice"
+          ],
+          "flute": [
+            "mouth",
+            "throat",
+            "voice",
+            "holes"
+          ],
+          "drum": [
+            "skin",
+            "belly",
+            "voice"
+          ],
+          "coin": [
+            "head",
+            "tail",
+            "face"
+          ],
+          "ring": [
+            "no beginning",
+            "no end",
+            "mouth"
+          ],
+          "egg": [
+            "shell",
+            "no door"
+          ],
+          "snake": [
+            "tongue",
+            "skin it leaves"
+          ],
+          "spider": [
+            "web",
+            "eight legs",
+            "spins"
+          ],
+          "owl": [
+            "face",
+            "asks who"
+          ],
+          "bee": [
+            "sting",
+            "sings"
+          ],
+          "horse": [
+            "shoes",
+            "mane"
+          ],
+          "fish": [
+            "scales",
+            "school"
+          ],
+          "bone": [
+            "marrow",
+            "white"
+          ],
+          "tooth": [
+            "root",
+            "crown",
+            "bites"
+          ]
+        },
+        "friend": {
+          "first": "Too easy is the easiest thing to fix. Find the clue that gave it away and move it to the bottom with the ↓ button, or give it a twist with \"but\".",
+          "thinking": "That is exactly right. A good riddle makes the solver think, and then say \"of course.\" Keep it.",
+          "never": "Ask what they guessed. If their guess fits every clue, your clues are true of too many things. Add one clue that only your answer fits, and put it last. Then make sure your hint points the right way."
+        }
+      }
+    },
+    "word": {
+      "name": "A word puzzle",
+      "built": true,
+      "blurb": "A secret word from your story part, written in a code or scrambled. The game does the coding for you, and shows the player the key.",
+      "rule": "The secret word has to be in your story part.",
+      "codes": {
+        "morse": "Morse code",
+        "pigpen": "Pigpen cipher",
+        "atbash": "Atbash (the alphabet backwards)",
+        "numbers": "Numbers for letters (A is 1)",
+        "scramble": "Scrambled letters"
+      }
+    },
+    "order": {
+      "name": "Things in order",
+      "built": true,
+      "blurb": "The player sets three wheels to three things your story part names, in the right order, like turning a lock.",
+      "rule": "All six things, the three right ones and the three decoys, have to be named in your story part."
+    },
+    "stones": {
+      "name": "Stepping stones",
+      "built": true,
+      "blurb": "A bit of math. The player chooses stepping stones that add up to a number your story part gives. You choose the stones that work, and the game adds others.",
+      "rule": "The number the player has to reach has to be in your story part."
+    },
+    "picture": {
+      "name": "A picture puzzle",
+      "built": true,
+      "blurb": "The answer is a detail in your own drawing. Your teacher will check that it can be found.",
+      "rule": "Your story part has to name the thing the picture shows."
+    }
+  },
+  "opens": {
+    "1": [
+      "lock",
+      "riddle"
+    ],
+    "2": [
+      "word"
+    ],
+    "3": [
+      "order"
+    ],
+    "4": [
+      "stones"
+    ],
+    "5": [
+      "picture"
+    ]
+  }
+}

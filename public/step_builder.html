@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build a Step — Odyssey to Olympus</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #e9e4d4; --muted: rgba(233,228,212,0.7); --bronze: #c9a25a; --bronze-dim: rgba(201,162,90,0.38); --sea: #0b1f24; --sea2: #06141a;
+          --panel: #101d20; --line: rgba(201,162,90,0.22); --lamp: #f3d38a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--sea2); font-family: 'Inter', system-ui, sans-serif; line-height: 1.5; }
+  button, input, textarea, select { font: inherit; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: #0a1719; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  .top h1 { font-family: 'Cinzel', serif; font-weight: 600; font-size: 1.1rem; letter-spacing: 0.08em; color: var(--bronze); margin: 0; flex: 1; }
+  .btn { background: rgba(201,162,90,0.1); border: 1px solid var(--line); color: var(--ink); padding: 8px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn:hover:not([disabled]) { border-color: var(--bronze); }
+  .btn.go { background: var(--bronze); color: #1a1408; border-color: var(--bronze); font-weight: 600; }
+  .btn.on { border-color: var(--lamp); color: var(--lamp); }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); gap: 18px; align-items: start; }
+  @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; } }
+  .goal { max-width: 1280px; margin: 14px auto 0; padding: 0 16px; }
+  .goal div { border: 1px solid var(--bronze); border-radius: 10px; padding: 10px 14px; background: rgba(201,162,90,0.08); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h2 { font-family: 'Cinzel', serif; font-weight: 600; font-size: 1rem; letter-spacing: 0.06em; color: var(--bronze); margin: 0 0 4px; }
+  .card h2 .num { display: inline-block; width: 1.7em; height: 1.7em; line-height: 1.7em; text-align: center; border-radius: 50%; background: var(--bronze); color: #1a1408; margin-right: 8px; font-family: 'Inter', sans-serif; font-size: 0.85rem; }
+  .help { color: var(--muted); font-size: 0.9rem; margin: 0 0 10px; }
+  label { display: block; font-weight: 600; font-size: 0.9rem; margin: 10px 0 4px; }
+  /* Everything typed or read is black print on white */
+  input[type=text], textarea, select { width: 100%; background: #ffffff; color: #111111; border: 1px solid #b9b3a3; border-radius: 6px; padding: 9px 10px; }
+  textarea { min-height: 190px; resize: vertical; font-family: Georgia, 'Times New Roman', serif; font-size: 1.02rem; line-height: 1.6; }
+  .count { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+  .page { background: #ffffff; color: #111111; border-radius: 8px; padding: 12px 14px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.04rem; line-height: 1.7; }
+  .pick .w { cursor: pointer; border-radius: 3px; padding: 1px 1px; }
+  .pick .w:hover { background: #f1e3bd; }
+  .pick .w.sel { background: #c9a25a; color: #111; font-weight: 700; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chip { font-size: 0.82rem; border: 1px dashed var(--bronze-dim); border-radius: 999px; padding: 3px 10px; cursor: pointer; background: none; color: var(--ink); }
+  .map { position: relative; background: radial-gradient(ellipse at 40% 35%, #143039 0%, var(--sea) 60%, var(--sea2) 100%); border-radius: 8px; overflow: hidden; cursor: crosshair; }
+  .map svg { display: block; width: 100%; height: auto; }
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li { padding: 5px 0 5px 26px; position: relative; font-size: 0.93rem; }
+  .list li::before { content: '○'; position: absolute; left: 4px; color: var(--muted); }
+  .list li.ok { color: #a9dcb4; }
+  .list li.ok::before { content: '✓'; color: #a9dcb4; }
+  .side { position: sticky; top: 64px; }
+  .msg { margin: 10px 0; padding: 10px 12px; border-radius: 6px; background: #ffffff; color: #111111; }
+  .msg.bad { border-left: 6px solid #b3402e; }
+  .msg.good { border-left: 6px solid #2e7d46; }
+  .relic { border: 2px solid var(--bronze); border-radius: 8px; padding: 12px 14px; background: #ffffff; color: #111111; margin-top: 10px; }
+  .relic .tag { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: #6b4e12; font-weight: 600; }
+  .relic .name { font-family: 'Cinzel', serif; font-weight: 700; }
+  .purse { font-weight: 600; color: var(--lamp); }
+  .err { max-width: 560px; margin: 80px auto; padding: 0 20px; text-align: center; }
+  details.example summary { cursor: pointer; color: var(--bronze); font-weight: 600; }
+  .trial { max-width: 1280px; margin: 12px auto 0; padding: 0 16px; }
+  .trial div { border: 1px dashed var(--bronze-dim); border-radius: 10px; padding: 8px 14px; font-size: 0.88rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .trial select { width: auto; padding: 4px 8px; }
+  .trial label { display: inline; margin: 0; font-weight: 500; }
+  .seq { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .seq .slot { border: 1px solid var(--bronze-dim); border-radius: 8px; padding: 6px 10px; min-width: 110px; font-size: 0.92rem; }
+  .seq .slot.empty { border-style: dashed; color: var(--muted); }
+  .coded { background: #ffffff; color: #111111; border-radius: 8px; padding: 14px; font-family: 'Courier New', monospace; font-size: 1.25rem; letter-spacing: 0.08em; text-align: center; word-break: break-word; }
+  .coded svg { width: 34px; height: 34px; margin: 2px 3px; vertical-align: middle; }
+  .key { background: #ffffff; color: #111111; border-radius: 8px; padding: 10px; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px 8px; font-family: 'Courier New', monospace; font-size: 0.86rem; }
+  .key span { white-space: nowrap; }
+  .key svg { width: 20px; height: 20px; vertical-align: middle; }
+  .stones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stone { padding: 12px 4px; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: #2a3532; border: 1px solid #47544f; cursor: pointer; font-family: 'Cinzel', serif; color: var(--ink); }
+  .stone[aria-pressed="true"] { background: #5b4a22; border-color: var(--lamp); color: var(--lamp); }
+  .wheels { display: grid; gap: 10px; max-width: 340px; }
+  .wheel { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 6px; background: radial-gradient(circle at 50% 30%, #3b3320, #1c1a12); }
+  .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; color: var(--ink); }
+  .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.06em; }
+  .wheels.pics { max-width: 380px; }
+  .wheels.pics .wheel { border-radius: 22px; padding: 8px; }
+  .wheel .face .wpic { display: block; font-size: 3rem; line-height: 1.15; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
+  .tile { background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 6px; text-align: center; font-size: 0.88rem; }
+  .tile .wpic { display: block; font-size: 2.2rem; line-height: 1.2; min-height: 2.7rem; }
+  .tile select { margin-top: 4px; padding: 3px 4px; font-size: 0.8rem; }
+  .notes li { font-size: 0.86rem; }
+  .notes li.bad { color: #f0b3a6; }
+  .notes li.bad::before { content: '✗'; color: #f0b3a6; }
+  /* The riddle workshop */
+  .stage { border-left: 3px solid var(--bronze-dim); padding: 2px 0 6px 14px; margin: 18px 0 0; }
+  .stage h3 { font-family: 'Cinzel', serif; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--lamp); margin: 0 0 4px; }
+  .stage h3 .n { color: var(--bronze); margin-right: 8px; }
+  .stage textarea { min-height: 84px; }
+  .stage textarea#f-question { min-height: 170px; }
+  .model { margin: 8px 0; }
+  .model summary { cursor: pointer; color: var(--bronze); font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+  .verse { white-space: pre-line; }
+  .clue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #ffffff; color: #111111; border-radius: 8px; padding: 8px 10px; margin: 6px 0 2px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.02rem; }
+  .clue input[type=text] { width: auto; flex: 1 1 120px; min-width: 90px; padding: 5px 8px; border-color: #c9a25a; }
+  .clue .tools { margin-left: auto; display: flex; gap: 4px; }
+  .clue .tools button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid #b9b3a3; background: #f4f1e8; color: #111; cursor: pointer; }
+  .clue .tools button[disabled] { opacity: 0.35; cursor: default; }
+  .cluetip { font-size: 0.8rem; color: var(--muted); margin: 0 0 6px 4px; }
+  .idea { font-size: 0.82rem; border: 1px solid var(--bronze-dim); border-radius: 999px; padding: 3px 10px; cursor: pointer; background: rgba(201,162,90,0.12); color: var(--ink); }
+  .veil { position: fixed; inset: 0; background: #0b1518; z-index: 50; display: grid; place-items: center; padding: 20px; overflow: auto; }
+  .veil .inner { max-width: 640px; width: 100%; }
+  .veil .page { font-size: 1.5rem; line-height: 1.8; padding: 26px 28px; }
+  .pic { max-width: 100%; border-radius: 8px; display: block; background: #fff; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 id="title">Build a Step</h1>
+  <button class="btn on" id="tab-build">Build</button>
+  <button class="btn" id="tab-play">Play it</button>
+  <button class="btn" id="start-over">Start over</button>
+  <a class="btn" id="leave" href="/teacher.html">← Back</a>
+</div>
+<div class="goal" id="goal" style="display:none"></div>
+<div class="trial" id="trial" style="display:none"></div>
+<div class="wrap" id="build" style="display:none">
+  <div id="form"></div>
+  <aside class="side" id="side"></aside>
+</div>
+<div class="wrap" id="play" style="display:none"></div>
+<div id="fatal" class="err" style="display:none"></div>
+
+<script src="/js/step_rules.js"></script>
+<script>
+// ── The step template, as a trial (content/step_templates.json, routes/practice.js, public/js/step_rules.js).
+//    One step of a student's island: a named place, a story part, one puzzle, a hint, and what the player
+//    carries forward. The draft lives in this browser only. Nothing is sent to the server. ──
+const token = localStorage.getItem('token');
+const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+const SAVE = 'step-builder-week1-v2', TRIAL = 'step-builder-trial-v1';
+let T = null, HINT = null, TYPES = {}, OPENS = {}, ALLOWED = [];
+const BLANK = () => ({ type: '', place_name: '', x: null, y: null, myth: '', borrowed: '', story: '', question: '', answer: '', code: '', items: [], decoys: ['', '', ''],
+  target: null, stones_text: '', stones: [], image: '', subject: '', hint_text: '', carry_name: '', carry_line: '', plan: '', tested: false,
+  lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' });
+let step = BLANK();
+try { step = Object.assign(step, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
+// For the trial only: which week is being tried, and which kinds count as already used
+let trial = { week: 1, used: [] };
+try { trial = Object.assign(trial, JSON.parse(localStorage.getItem(TRIAL) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(step)); localStorage.setItem(TRIAL, JSON.stringify(trial)); } catch (e) { /* a very large photo may not fit; the draft stays on screen */ } };
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'text') n.textContent = v; else if (k === 'value') n.value = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(k => { if (k !== null && k !== undefined && k !== false) n.append(k); });
+  return n;
+}
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); kids.forEach(k => n.append(k)); return n; };
+// A stand-in island. In the game this is the student's own uploaded map.
+function mapSvg(onTap) {
+  const svg = svgEl('svg', { viewBox: '0 0 100 62', role: 'img', 'aria-label': 'A stand-in map of an island' });
+  svg.append(svgEl('path', { d: 'M12 40 C6 28 14 14 30 10 C46 4 70 6 82 16 C94 26 90 42 80 50 C68 60 44 60 30 56 C20 54 15 48 12 40 Z', fill: '#3f4a3a', stroke: '#16292c', 'stroke-width': '2' }));
+  svg.append(svgEl('path', { d: 'M40 22 l5 -8 l5 8 z M52 26 l4 -6 l4 6 z', fill: '#5c5a4c' }), svgEl('path', { d: 'M22 38 q6 -4 12 0 t12 0', fill: 'none', stroke: '#2c4a44', 'stroke-width': '1.2' }));
+  if (typeof step.x === 'number') {
+    svg.append(svgEl('circle', { cx: step.x, cy: step.y * 0.62, r: 4.2, fill: '#f3d38a', opacity: '0.25' }), svgEl('circle', { id: 'spot', cx: step.x, cy: step.y * 0.62, r: 1.6, fill: '#f3d38a', stroke: '#3a2c10', 'stroke-width': '0.3' }));
+    const label = svgEl('text', { x: step.x, y: step.y * 0.62 - 3.4, 'text-anchor': 'middle', 'font-size': '3', fill: '#e9e4d4', 'font-family': 'Cinzel, serif', 'paint-order': 'stroke', stroke: '#08161a', 'stroke-width': '0.8' });
+    label.textContent = step.place_name.trim() || 'Your place'; svg.append(label);
+  }
+  if (onTap) svg.addEventListener('click', e => { const r = svg.getBoundingClientRect(); onTap(Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10); });
+  return svg;
+}
+
+// ── Pigpen: each letter is the piece of a grid (or of an X) it sits in; the second set of each has a dot ──
+function pigpen(letter) {
+  const i = letter.charCodeAt(0) - 97, svg = svgEl('svg', { viewBox: '0 0 24 24', role: 'img', 'aria-label': 'a pigpen sign' });
+  const line = (x1, y1, x2, y2) => svg.append(svgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': '2.4', 'stroke-linecap': 'round' }));
+  if (i < 18) {
+    const pos = i % 9, col = pos % 3, row = Math.floor(pos / 3);
+    if (row > 0) line(4, 4, 20, 4); if (row < 2) line(4, 20, 20, 20); if (col > 0) line(4, 4, 4, 20); if (col < 2) line(20, 4, 20, 20);
+    if (i >= 9) svg.append(svgEl('circle', { cx: 12, cy: 12, r: 2, fill: '#111' }));
+  } else {
+    const q = (i - 18) % 4;   // 0 top (a V), 1 left (>), 2 right (<), 3 bottom (^)
+    if (q === 0) { line(4, 5, 12, 19); line(20, 5, 12, 19); } if (q === 1) { line(5, 4, 19, 12); line(5, 20, 19, 12); }
+    if (q === 2) { line(19, 4, 5, 12); line(19, 20, 5, 12); } if (q === 3) { line(4, 19, 12, 5); line(20, 19, 12, 5); }
+    if (i >= 22) svg.append(svgEl('circle', { cx: 12, cy: q === 0 ? 8 : q === 3 ? 16 : 12, r: 1.8, fill: '#111', ...(q === 1 ? { cx: 9 } : q === 2 ? { cx: 15 } : {}) }));
+  }
+  return svg;
+}
+const ALPHA = 'abcdefghijklmnopqrstuvwxyz'.split('');
+// The secret word as the player sees it, and the key that goes with the code
+function codedView(word, code) {
+  const w = StepRules.letters(word);
+  if (code === 'pigpen') return el('div', { class: 'coded', id: 'coded' }, w.split('').map(c => c === ' ' ? el('span', { style: 'display:inline-block;width:22px' }) : pigpen(c)));
+  return el('div', { class: 'coded', id: 'coded', text: StepRules.encode(w, code) });
+}
+function keyView(code) {
+  if (code === 'scramble') return el('div', { class: 'help', id: 'code-key', style: 'margin-top:8px', text: 'The letters are all there. Put them in the right order.' });
+  return el('div', { class: 'key', id: 'code-key' }, ALPHA.map(c => el('span', {}, c.toUpperCase() + ' ',
+    code === 'pigpen' ? pigpen(c) : code === 'morse' ? StepRules.MORSE[c] : code === 'atbash' ? '→ ' + String.fromCharCode(219 - c.charCodeAt(0)).toUpperCase() : '= ' + (c.charCodeAt(0) - 96))));
+}
+
+// ── Build ────────────────────────────────────────────────────────────────────
+const set = (key, value) => { if (step[key] === value) return; step[key] = value; if (key !== 'tested') step.tested = false; save(); drawSide(); };
+function field(key, labelText, opts = {}) {
+  const input = opts.area ? el('textarea', { id: 'f-' + key, oninput: e => { set(key, e.target.value); if (opts.after) opts.after(); } })
+    : el('input', { type: 'text', id: 'f-' + key, maxlength: opts.max || 200, placeholder: opts.placeholder || '', oninput: e => { set(key, e.target.value); if (opts.after) opts.after(); } });
+  input.value = step[key] || '';
+  return [el('label', { for: 'f-' + key, text: labelText }), input];
+}
+const card = (num, title, help, ...kids) => el('section', { class: 'card', id: 'card-' + num }, el('h2', {}, el('span', { class: 'num', text: String(num) }), title), help ? el('p', { class: 'help', text: help }) : null, ...kids);
+const storyCountText = () => `${StepRules.count(step.story)} words (at least ${T.story.min_words}, at most ${T.story.max_words})`;
+
+// The story part as words to tap. mode 'range': one answer of up to max words in a row. mode 'multi': up to max separate words, in the order tapped.
+let redrawPick = () => {};
+function storyPicker(mode, max, empty) {
+  const box = el('div', { class: 'page pick', id: 'pick' });
+  redrawPick = () => {
+    const parts = String(step.story || '').split(/(\s+)/), wordIdx = []; parts.forEach((p, i) => { if (p.trim()) wordIdx.push(i); });
+    const word = i => StepRules.norm(parts[wordIdx[i]]);
+    let start = -1, len = 0; const picked = new Set();
+    if (mode === 'range') { const chosen = StepRules.norm(step.answer).split(' ').filter(Boolean); len = chosen.length;
+      if (len) for (let i = 0; i + len <= wordIdx.length; i++) { if (chosen.every((c, j) => word(i + j) === c)) { start = i; break; } }
+      for (let i = start; start >= 0 && i < start + len; i++) picked.add(i);
+    } else (step.items || []).forEach(it => { for (let i = 0; i < wordIdx.length; i++) if (word(i) === StepRules.norm(it)) { picked.add(i); break; } });
+    const tap = at => {
+      if (!word(at)) return;
+      if (mode === 'range') { let from = at, to = at;
+        if (start >= 0 && at === start + len && len < max) from = start; else if (start >= 0 && at === start - 1 && len < max) to = start + len - 1;
+        const ans = []; for (let i = from; i <= to; i++) if (word(i)) ans.push(word(i));
+        set('answer', ans.join(' '));
+      } else { const w = word(at), items = (step.items || []).slice(), had = items.indexOf(w);
+        if (had !== -1) items.splice(had, 1); else if (items.length < max) items.push(w);
+        set('items', items);
+      }
+      redrawPick(); redrawChosen();
+    };
+    box.replaceChildren(...(wordIdx.length ? parts.map((p, i) => { if (!p.trim()) return document.createTextNode(p); const at = wordIdx.indexOf(i);
+      return el('span', { class: 'w' + (picked.has(at) ? ' sel' : ''), tabindex: '0', role: 'button', onclick: () => tap(at), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(at); } } }, p); })
+      : [el('span', { style: 'color:#666', text: empty })]));
+  };
+  redrawPick();
+  return box;
+}
+let redrawChosen = () => {}, redrawStory = () => {};
+
+// A lock opens with a word or with three wheels; the wheels use the tools of "things in order"
+// The picture on a wheel for a thing: the author's choice if they made one, or the game's own for that word
+const picOf = w => { const k = StepRules.norm(w); return step.pics && k in step.pics ? step.pics[k] : StepRules.picture(k, (TYPES.lock || {}).pictures); };
+const kindNow = () => step.type === 'lock' && step.lock_style === 'wheels' ? 'order' : step.type;
+// Part 4: the boxes and tools for the kind of puzzle chosen
+function puzzleFields() {
+  const k = kindNow(), out = [];
+  if (!k) return out;
+  if (step.type === 'lock') { const styles = TYPES.lock.styles || {}, now = step.lock_style === 'wheels' ? 'wheels' : 'word';
+    out.push(el('label', { text: 'How does your lock open?' }), el('div', { id: 'lock-style', style: 'display:flex;gap:8px;flex-wrap:wrap' }, Object.keys(styles).map(v => el('button', { class: 'btn' + (v === now ? ' on' : ''), type: 'button', id: 'lock-style-' + v, 'aria-pressed': String(v === now),
+      onclick: () => { if (v === now) return; Object.assign(step, { lock_style: v === 'wheels' ? 'wheels' : '', question: '', answer: '', items: [], decoys: ['', '', ''], tested: false }); save(); drawForm(); drawSide(); } }, styles[v]))),
+      step.lock_style === 'wheels' ? el('p', { class: 'help', id: 'lock-style-blurb', style: 'margin:8px 0 0' }, TYPES.lock.blurb_wheels, ' ', el('strong', { text: TYPES.order.rule })) : null); }
+  const pickLabel = text => el('label', { text });
+  if (k === 'lock' || k === 'word') {
+    const line = el('div', { class: 'count', id: 'answer-line' });
+    redrawChosen = () => line.replaceChildren(step.answer ? (k === 'lock' ? 'The lock opens with: ' : 'The secret word: ') : (k === 'lock' ? 'No answer chosen yet.' : 'No secret word chosen yet.'),
+      step.answer ? el('strong', { id: 'answer-shown', style: 'color:var(--lamp)', text: step.answer }) : '',
+      step.answer ? el('button', { class: 'chip', id: 'answer-clear', style: 'margin-left:10px', onclick: () => { set('answer', ''); redrawPick(); redrawChosen(); drawPreview(); } }, 'Clear') : '');
+    if (k === 'lock') out.push(...field('question', 'The question', { max: T.question.max_chars, placeholder: 'A question only a careful reader of your story part can answer.' }),
+      pickLabel(`Tap the answer in your story part (up to ${T.answer.max_words} words in a row)`), storyPicker('range', T.answer.max_words, 'Your story part will appear here. Then tap the word that opens the lock.'), line);
+    else {
+      const codeSel = el('select', { id: 'f-code', onchange: e => { set('code', e.target.value); drawPreview(); } }, el('option', { value: '', text: 'Choose a code…' }), Object.entries(TYPES.word.codes).map(([v, t]) => el('option', { value: v, text: t })));
+      codeSel.value = step.code || '';
+      out.push(...field('question', 'What the player is told (where the coded message is, or who left it)', { max: T.lead.max_chars, placeholder: 'e.g. Scratched under the windowsill, in signs you half remember:' }),
+        pickLabel(`Tap the secret word in your story part (up to ${T.answer.max_words} words in a row)`), storyPicker('range', T.answer.max_words, 'Your story part will appear here. Then tap the secret word.'), line,
+        el('label', { for: 'f-code', text: 'Which code? The game writes your word in it.' }), codeSel, el('div', { id: 'preview' }));
+    }
+  }
+  if (k === 'riddle') out.push(...riddleWorkshop());
+  if (k === 'order') {
+    const seq = el('div', { class: 'seq', id: 'seq' });
+    redrawChosen = () => seq.replaceChildren(...[0, 1, 2].map(i => el('div', { class: 'slot' + ((step.items || [])[i] ? '' : ' empty') }, `${['First', 'Second', 'Third'][i]}: `, (step.items || [])[i] ? el('strong', { text: step.items[i] }) : 'tap a word')));
+    // Decoys are typed, so each one is checked against the story part as it is typed
+    const notes = el('ul', { class: 'list notes', id: 'decoy-notes' }), tiles = el('div', { class: 'tiles', id: 'wheel-pics' });
+    const PICS = (TYPES.lock || {}).pictures || {}, choices = [...new Set(Object.values(PICS))];
+    const decoyNotes = () => { const items = (step.items || []).map(StepRules.norm), seen = [];
+      notes.replaceChildren(...(step.decoys || []).map((raw, i) => { const d = StepRules.norm(raw); if (!d) return null;
+        const twice = items.indexOf(d) !== -1 || seen.indexOf(d) !== -1; seen.push(d);
+        const found = StepRules.holds(step.story, d);
+        return el('li', { class: found && !twice ? 'ok' : 'bad', 'data-decoy': String(i), text: twice ? `"${raw.trim()}" is already on the wheels. Choose a different decoy.` : found ? `"${raw.trim()}" is in your story part.` : `"${raw.trim()}" is not in your story part. Check the spelling: it has to match letter for letter.` }); }).filter(Boolean)); };
+    const drawPics = () => { const things = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter((w, i, a) => w && a.indexOf(w) === i);
+      tiles.replaceChildren(...things.map(w => { const now = picOf(w);
+        const sel = el('select', { 'aria-label': `Picture for ${w}`, 'data-thing': w, onchange: e => { step.pics = Object.assign({}, step.pics, { [w]: e.target.value }); step.tested = false; save(); drawPics(); drawSide(); } },
+          el('option', { value: '', text: 'No picture' }), choices.map(c => el('option', { value: c, text: c })));
+        sel.value = now;
+        return el('div', { class: 'tile', 'data-thing': w }, el('span', { class: 'wpic', text: now }), w, sel); })); };
+    const decoy = i => { const inp = el('input', { type: 'text', id: 'f-decoy-' + i, maxlength: '30', placeholder: `Decoy ${i + 1}`, autocapitalize: 'off', spellcheck: 'true', oninput: e => { const d = (step.decoys || ['', '', '']).slice(); d[i] = e.target.value; set('decoys', d); decoyNotes(); drawPics(); } }); inp.value = (step.decoys || [])[i] || ''; return inp; };
+    const drawSeq = redrawChosen; redrawChosen = () => { drawSeq(); decoyNotes(); drawPics(); }; redrawStory = decoyNotes;
+    out.push(...field('question', 'What the player is told to do', { max: T.lead.max_chars, placeholder: 'e.g. Set the three wheels to what came to the tower, first night to last.' }),
+      pickLabel('Tap three things in your story part, in the right order. Tap one again to take it out.'), storyPicker('multi', 3, 'Your story part will appear here. Then tap three things in order.'), seq,
+      el('label', { text: 'Three decoys: other things your story part names, to fill the wheels' }),
+      el('p', { class: 'help', id: 'decoy-help', style: 'margin:0 0 6px', text: 'You type these, so spelling matters. Each decoy has to be spelled exactly as it is in your story part, or it will not count. Capital letters do not matter.' }),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' }, decoy(0), decoy(1), decoy(2)), notes,
+      el('label', { text: 'Pictures on the wheels' }), el('p', { class: 'help', style: 'margin:0 0 4px', text: 'The game puts a picture on a wheel when it has one for your word. You can change it or take it off.' }), tiles);
+  }
+  if (k === 'stones') {
+    const tgt = el('input', { type: 'text', id: 'f-target', inputmode: 'numeric', maxlength: '5', placeholder: 'e.g. 100', oninput: e => { const n = StepRules.numbers(e.target.value); set('target', n.length === 1 && !isNaN(n[0]) ? n[0] : null); drawPreview(); } });
+    tgt.value = typeof step.target === 'number' ? String(step.target) : '';
+    const mine = el('input', { type: 'text', id: 'f-stones', maxlength: '80', placeholder: 'e.g. 38, -12, 45, -7, 23, 13', oninput: e => { step.stones_text = e.target.value; set('stones', StepRules.numbers(e.target.value)); drawPreview(); } });
+    mine.value = step.stones_text || '';
+    out.push(...field('question', 'What the player is told to do', { max: T.lead.max_chars, placeholder: 'e.g. Choose six stones. You must arrive on exactly the hundredth step.' }),
+      el('label', { for: 'f-target', text: 'The number the player has to reach (it must be in your story part, in digits)' }), tgt,
+      el('label', { for: 'f-stones', text: `Your stones that reach it: ${T.stones.min} to ${T.stones.max} whole numbers with commas between. A stone that slides the player back is a minus number.` }), mine, el('div', { id: 'preview' }));
+  }
+  if (k === 'picture') {
+    const holder = el('div', { id: 'pic-holder' });
+    const showPic = () => holder.replaceChildren(step.image ? el('img', { class: 'pic', id: 'pic', src: step.image, alt: 'Your drawing' }) : el('div', { class: 'help', text: 'No picture yet.' }));
+    const file = el('input', { type: 'file', id: 'f-image', accept: 'image/*', style: 'color:var(--ink)', onchange: e => { const f = e.target.files[0]; if (!f) return; const img = new Image();
+      img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height); set('image', c.toDataURL('image/jpeg', 0.82)); showPic(); URL.revokeObjectURL(img.src); };
+      img.src = URL.createObjectURL(f); } });
+    showPic();
+    out.push(el('label', { for: 'f-image', text: 'A photo of your own drawing' }), file, holder,
+      ...field('subject', 'What does your picture show? (a word or two that are in your story part)', { max: 40, placeholder: 'e.g. keys' }),
+      ...field('question', 'The question the player answers from the picture', { max: T.question.max_chars, placeholder: 'e.g. Put the keys in order from smallest to largest. What number do they make?' }),
+      ...field('answer', `The exact answer (up to ${T.answer.max_words} words, or a number)`, { max: 60 }));
+  }
+  return out;
+}
+// Part 4, a riddle: the riddle workshop. It walks a student through the way riddle writing is taught:
+// solve a few, start from the answer, collect true things about it, turn them into clues with a twist,
+// put the clue that gives most away last, place the riddle in the story part, and try it on someone.
+// Only the riddle box (#f-question) and the answer (#f-answer) are checked; everything else is help.
+function riddleWorkshop() {
+  const W = TYPES.riddle.workshop || { frames: [], models: [], lines: { min: 3, max: 6 }, wordplay: {}, friend: {} };
+  const built = () => StepRules.riddle(step.riddle_lines, W.frames);
+  const keep = () => { step.tested = false; save(); };
+  const stage = (n, title, help, ...kids) => el('div', { class: 'stage', id: 'riddle-stage-' + n }, el('h3', {}, el('span', { class: 'n', text: String(n) }), title), help ? el('p', { class: 'help', text: help }) : null, ...kids);
+
+  // 5 (made first, the other stages write into it): the riddle itself, coaching, and the button that places it in the story part
+  const box = el('textarea', { id: 'f-question', maxlength: '600', placeholder: 'Your clues will appear here, one to a line. You can also write or polish your riddle here by hand.',
+    oninput: e => { set('question', e.target.value); step.riddle_hand = e.target.value.trim() !== built().trim(); save(); coach(); } });
+  box.value = step.question || '';
+  const coachBox = el('div', { id: 'riddle-coach-box' }), placeLine = el('div', { class: 'count', id: 'riddle-place-line' });
+  const inStory = () => !!step.question.trim() && StepRules.holds(step.story, step.question);
+  function coach() {
+    const q = step.question.trim();
+    const rebuild = step.riddle_hand && built() ? el('button', { class: 'chip', id: 'riddle-rebuild', type: 'button', onclick: () => { step.riddle_hand = false; write(); } }, 'Write it again from my clues') : null;
+    coachBox.replaceChildren(...(q ? [el('ul', { class: 'list', id: 'riddle-coach' }, StepRules.coach(q, step.answer, W.lines).map(c => el('li', { class: c.ok && !c.tip ? 'ok' : '', 'data-key': c.key, text: c.text })))] : []), rebuild || '');
+    placeLine.textContent = !q ? '' : inStory() ? 'Your riddle is in your story part. Go up and write a sentence before it that says who asks it, or where it is carved.' : 'Your riddle is not in your story part yet.';
+    const b = document.getElementById('riddle-place'); if (b) b.disabled = !q || inStory();
+  }
+  // Clues → the riddle box, unless the student has taken over the wording by hand
+  function write() { if (!step.riddle_hand) { box.value = built(); set('question', box.value); } coach(); }
+  const place = () => { const q = step.question.trim(); if (!q) return; let s = step.story || '';
+    if (step.riddle_placed && s.indexOf(step.riddle_placed) !== -1) s = s.split(step.riddle_placed).join(q); else s = s.replace(/\s+$/, '') + (s.trim() ? '\n\n' : '') + q;
+    step.riddle_placed = q; document.getElementById('f-story').value = s; set('story', s); document.getElementById('story-count').textContent = storyCountText(); coach(); };
+
+  // 3: what is true about the answer, and words it shares with living things
+  const notes = el('textarea', { id: 'f-riddle-notes', maxlength: '600', placeholder: 'Jot down anything. Nobody marks this. e.g. cold, always moving, has a mouth and a bed, starts small in the hills, you can never step in the same one twice', oninput: e => { step.riddle_notes = e.target.value; save(); } });
+  notes.value = step.riddle_notes || '';
+  const shared = el('div', { id: 'riddle-shared' });
+  const jot = w => { notes.value = (notes.value.trim() ? notes.value.replace(/\s+$/, '') + ', ' : '') + w; step.riddle_notes = notes.value; save(); notes.focus(); };
+  function drawShared() {
+    const a = StepRules.bare(step.answer), words = StepRules.wordplay(step.answer, W.wordplay);
+    shared.replaceChildren(...(!a ? [] : words.length ? [el('p', { class: 'help', style: 'margin:8px 0 4px', text: `Riddle gold: words that go with "${a}" and also with people or animals. Tap one to add it to your notes.` }),
+      el('div', { class: 'chips' }, words.map(w => el('button', { class: 'idea', type: 'button', onclick: () => jot(w) }, w)))]
+      : [el('p', { class: 'help', style: 'margin:8px 0 0', text: 'Hunt for riddle gold: does it have a part named like a body part (a mouth, an eye, teeth, legs, a face, a tongue)? Does it do something people do (run, sing, sleep, eat, weep)?' })]));
+  }
+
+  // 4: clues from frames. Each clue is a sentence with gaps.
+  const rows = el('div', { id: 'riddle-clues' }), adders = el('div', { class: 'chips', id: 'riddle-frames' });
+  function drawRows() {
+    const L = step.riddle_lines, move = (i, by) => { const x = L.splice(i, 1)[0]; L.splice(i + by, 0, x); keep(); drawRows(); write(); };
+    rows.replaceChildren(...(L.length ? L.flatMap((line, i) => { const f = W.frames.find(x => x.key === line.f); if (!f) return [];
+      const gap = g => { const inp = el('input', { type: 'text', id: `clue-${i}-${g}`, maxlength: '80', placeholder: 'e.g. ' + f[g], 'aria-label': `Clue ${i + 1}, gap ${g === 'a' ? 1 : 2}`, oninput: e => { line[g] = e.target.value; keep(); write(); } }); inp.value = line[g] || ''; return inp; };
+      const parts = f.text.split(/(\{a\}|\{b\})/).filter(Boolean).map(p => p === '{a}' ? gap('a') : p === '{b}' ? gap('b') : el('span', { text: p.trim() }));
+      return [el('div', { class: 'clue', 'data-frame': f.key }, ...parts, el('span', { class: 'tools' },
+        el('button', { type: 'button', 'aria-label': `Move clue ${i + 1} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+        el('button', { type: 'button', 'aria-label': `Move clue ${i + 1} down`, disabled: i === L.length - 1, onclick: () => move(i, 1) }, '↓'),
+        el('button', { type: 'button', 'aria-label': `Remove clue ${i + 1}`, onclick: () => { L.splice(i, 1); keep(); drawRows(); write(); } }, '✕'))),
+        el('div', { class: 'cluetip', text: f.tip })]; })
+      : [el('p', { class: 'help', style: 'margin:6px 0', text: 'No clues yet. Tap a clue shape above to start. Three is enough.' })]));
+    adders.replaceChildren(...W.frames.map(f => el('button', { class: 'chip', type: 'button', disabled: L.length >= W.lines.max, onclick: () => { L.push({ f: f.key, a: '', b: '' }); keep(); drawRows(); const inp = document.getElementById(`clue-${L.length - 1}-a`); if (inp) inp.focus(); } }, f.label)));
+  }
+
+  // 6: try it on someone. The riddle alone fills the screen, so the answer on the form stays hidden.
+  const advice = el('div', { id: 'riddle-friend-advice' });
+  const drawAdvice = () => advice.replaceChildren(...(step.riddle_friend && W.friend[step.riddle_friend] ? [el('div', { class: 'msg good', text: W.friend[step.riddle_friend] })] : []));
+  const showFriend = () => { const veil = el('div', { class: 'veil', id: 'riddle-veil', role: 'dialog', 'aria-label': 'Your riddle, for a friend to try' });
+    const done = key => { veil.remove(); if (key) { step.riddle_friend = key; save(); drawAdvice(); } };
+    veil.append(el('div', { class: 'inner' }, el('p', { class: 'help', text: 'Read it out, or turn the screen. Do not help.' }), el('div', { class: 'page verse', id: 'riddle-veil-text', text: step.question.trim() }),
+      el('p', { class: 'help', style: 'margin:16px 0 6px', text: 'What happened?' }),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, el('button', { class: 'btn', id: 'friend-first', onclick: () => done('first') }, 'They got it at the first clue'), el('button', { class: 'btn go', id: 'friend-thinking', onclick: () => done('thinking') }, 'They got it after thinking'),
+        el('button', { class: 'btn', id: 'friend-never', onclick: () => done('never') }, 'They could not get it'), el('button', { class: 'btn', id: 'friend-close', onclick: () => done('') }, 'Close'))));
+    document.body.append(veil); };
+
+  const answer = field('answer', `The answer (up to ${T.answer.max_words} words)`, { max: 60, placeholder: 'e.g. a river', after: () => { drawShared(); coach(); } });
+  drawShared(); drawRows(); drawAdvice();
+  const out = [
+    el('p', { class: 'help', id: 'riddle-intro', style: 'margin:12px 0 0', text: W.intro }),
+    stage(1, 'Warm up: solve three', 'Guess each one before you look. Then see how it was made. You are about to use the same tricks.',
+      W.models.map((m, i) => el('div', { class: 'model' }, el('div', { class: 'page verse', text: m.riddle }), el('details', { id: 'model-' + i }, el('summary', { text: 'Show the answer and how it works' }), el('p', { style: 'margin:6px 0 0' }, el('strong', { text: m.answer + '. ' }), m.how))))),
+    stage(2, 'Start with your answer', 'Riddle writers work backwards: the answer comes first. Choose a thing a player could see or touch in your story part, such as an object, an animal or a place. A thing is far easier to riddle than an idea like "courage."', ...answer),
+    stage(3, 'Collect what is true about it', W.notes_prompt, el('label', { for: 'f-riddle-notes', text: 'Your notes' }), notes, shared),
+    stage(4, 'Turn your notes into clues', `Tap a clue shape and fill the gaps. Speak as the thing itself. Every clue must be true. Aim for ${W.lines.min} to ${W.lines.max} clues.`, adders, rows),
+    stage(5, 'Your riddle', 'This is what the player reads. Put the clue that gives the most away last. You can polish the words here.', el('label', { for: 'f-question', text: 'Your riddle' }), box, coachBox,
+      el('p', { style: 'margin:10px 0 4px' }, el('button', { class: 'btn', id: 'riddle-place', type: 'button', onclick: place }, 'Put my riddle into my story part')), placeLine),
+    stage(6, 'Try it on someone', 'A riddle is not finished until someone has tried it. This shows your riddle with the answer hidden.',
+      el('p', { style: 'margin:0' }, el('button', { class: 'btn', id: 'riddle-friend', type: 'button', onclick: () => { if (step.question.trim()) showFriend(); } }, 'Show it to a friend')), advice)];
+  redrawStory = coach; setTimeout(coach, 0);
+  return out;
+}
+// What the game makes from the student's choices: the word in code, or the full stair
+function drawPreview() {
+  const box = document.getElementById('preview'); if (!box) return;
+  if (step.type === 'word') box.replaceChildren(...(step.answer && step.code ? [el('label', { text: 'What the player will see' }), codedView(step.answer, step.code), keyView(step.code)] : []));
+  if (step.type === 'stones') { const ok = typeof step.target === 'number' && (step.stones || []).length && step.stones.every(n => !isNaN(n));
+    const sum = (step.stones || []).reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
+    box.replaceChildren(...(ok ? [el('div', { class: 'count', id: 'stones-sum', text: `Your stones add up to ${sum}. The game adds more stones so the player has ${T.stones.total} to choose from:` }),
+      el('div', { class: 'stones', style: 'margin-top:6px' }, StepRules.stair(step.target, step.stones, T.stones.total).map(n => el('div', { class: 'stone', style: 'text-align:center;cursor:default', text: (n > 0 ? '+' : '−') + Math.abs(n) })))] : [])); }
+}
+
+function drawForm() {
+  const form = document.getElementById('form');
+  const storyCount = el('div', { class: 'count', id: 'story-count', text: storyCountText() });
+  const ex = T.example;
+  const mapBox = el('div', { class: 'map', id: 'map' });
+  const drawMap = () => mapBox.replaceChildren(mapSvg((x, y) => { step.x = x; step.y = y; step.tested = false; save(); drawMap(); drawSide(); }));
+  const mythSel = el('select', { id: 'f-myth', onchange: e => set('myth', e.target.value) }, el('option', { value: '', text: 'Choose a myth…' }), T.myths.map(m => el('option', { value: m, text: m })));
+  mythSel.value = step.myth || '';
+  // The kinds on offer now, and the kinds not on offer (opening later, or already used)
+  const typeSel = el('select', { id: 'f-type', onchange: e => { Object.assign(step, { type: e.target.value, question: '', answer: '', code: '', items: [], decoys: ['', '', ''], target: null, stones_text: '', stones: [], image: '', subject: '', tested: false, lock_style: '', pics: {}, riddle_lines: [], riddle_notes: '', riddle_hand: false, riddle_placed: '', riddle_friend: '' }); save(); drawForm(); drawSide(); } },
+    el('option', { value: '', text: 'Choose a kind of puzzle…' }), ALLOWED.map(k => el('option', { value: k, text: TYPES[k].name })),
+    Object.keys(TYPES).filter(k => ALLOWED.indexOf(k) === -1).map(k => el('option', { value: k, disabled: true, text: TYPES[k].name + (trial.used.indexOf(k) !== -1 ? ' (already used)' : ' (opens later)') })));
+  typeSel.value = step.type || '';
+  redrawPick = () => {}; redrawChosen = () => {}; redrawStory = () => {};
+  const fields = puzzleFields();
+  form.replaceChildren(
+    el('details', { class: 'card example', id: 'example' }, el('summary', { text: 'See a finished example first' }),
+      el('p', { class: 'help', style: 'margin-top:8px', text: `${ex.place_name}. Borrowed from ${ex.myth}: ${ex.borrowed}` }), el('div', { class: 'page', text: ex.story }),
+      el('p', { style: 'margin:10px 0 0' }, el('strong', { text: 'The lock: ' }), ex.question, el('br'), el('strong', { text: 'Opens with: ' }), ex.answer, el('br'), el('strong', { text: 'Hint a player can buy: ' }), ex.hint_text, el('br'),
+        el('strong', { text: 'The player carries forward: ' }), `${ex.carry_name}. ${ex.carry_line}`, el('br'), el('strong', { text: 'Thinking ahead: ' }), ex.plan)),
+    card(1, 'Name the place and put it on your map', 'The name is yours to choose. Tap the map where this place is. (This map is a stand-in. In the game it is your own island.)',
+      ...field('place_name', 'Name of this place', { max: T.place_name.max_chars, after: drawMap }), el('label', { text: 'Where is it?' }), mapBox),
+    card(2, 'Which myth are you borrowing from?', 'Your place should work the way one of this week\'s myths works. Choose one of the myths you finished, and say what you took from it.',
+      el('label', { for: 'f-myth', text: 'Myth' }), mythSel, ...field('borrowed', 'What did you borrow from it? (one sentence)', { max: 240, placeholder: 'e.g. Someone takes something for others and pays a price.' })),
+    card(3, 'Write your story part', 'This is what a player reads when they arrive. Write it to "you." It should touch the trouble on your island. The rules of your puzzle, and everything a player needs to solve it, have to be in here.',
+      ...field('story', 'Your story part', { area: true, after: () => { storyCount.textContent = storyCountText(); redrawPick(); redrawStory(); } }), storyCount),
+    card(4, 'Choose your puzzle and make it', `You may choose from ${ALLOWED.length} kind${ALLOWED.length === 1 ? '' : 's'} of puzzle for this place. More kinds open as your island grows, and a kind you have used will not be offered again. Whatever you choose, its rules have to be in your story part.`,
+      el('label', { for: 'f-type', text: 'Kind of puzzle' }), typeSel,
+      step.type ? el('p', { class: 'help', id: 'type-blurb', style: 'margin:8px 0 0' }, TYPES[step.type].blurb, ' ', el('strong', { text: TYPES[step.type].rule })) : null, ...fields),
+    card(5, 'Write a hint', `A stuck player can buy your hint for ${HINT.cost} ${HINT.unit}. It should send them back to the right part of your story, not hand them the answer.`,
+      el('div', { class: 'chips' }, T.hint_starters.map(s => el('button', { class: 'chip', type: 'button', onclick: () => { const f = document.getElementById('f-hint_text'); if (!f.value.trim()) { f.value = s + ' '; set('hint_text', f.value); } f.focus(); } }, s + ' …'))),
+      ...field('hint_text', 'Your hint', { max: 240, placeholder: 'Point to the place, not the word.' })),
+    card(6, 'What does the player carry forward?', 'A player who solves your puzzle leaves with one thing. They will need it at the very end of your island, so think ahead.',
+      ...field('carry_name', 'Its name', { max: T.carry_name.max_chars, placeholder: 'An object from your story part' }), ...field('carry_line', 'One line: what is it?', { max: 200 }),
+      ...field('plan', 'Thinking ahead: how will the player need it at the end of your island? (Only you and your teacher see this.)', { max: 300 })));
+  drawMap(); redrawChosen(); drawPreview();
+}
+
+function drawSide() {
+  const checks = StepRules.check(step, T, ALLOWED), left = checks.filter(c => !c.ok && c.key !== 'tested').length, tested = checks.find(c => c.key === 'tested').ok;
+  document.getElementById('side').replaceChildren(el('div', { class: 'card' }, el('h2', { text: 'What is left' }),
+    el('ul', { class: 'list', id: 'checklist' }, checks.map(c => el('li', { class: c.ok ? 'ok' : '', 'data-key': c.key, text: c.text }))),
+    el('p', { style: 'margin:12px 0 0' }, el('button', { class: 'btn go', id: 'go-play', disabled: left > 0, onclick: () => show('play') }, tested ? 'Play it again' : 'Play your own step')),
+    el('p', { class: 'help', id: 'ready-line', style: 'margin:10px 0 0', text: left > 0 ? `${left} thing${left === 1 ? '' : 's'} to finish before you can play it.`
+      : tested ? 'This step is ready. In the game, this is when it would go to your crew and then to your teacher.' : 'Everything is filled in. Now solve your own puzzle.' })));
+}
+
+// ── The trial bar: which week is being tried, and which kinds count as used. Not part of what a student sees. ──
+function drawTrial() {
+  const weeks = Object.keys(OPENS).map(Number).sort((a, b) => a - b);
+  const sel = el('select', { id: 'trial-week', onchange: e => { trial.week = Number(e.target.value); applyTrial(); } }, weeks.map(w => el('option', { value: w, text: 'Week ' + w })));
+  sel.value = String(trial.week);
+  const box = document.getElementById('trial'); box.style.display = '';
+  box.replaceChildren(el('div', {}, el('strong', { style: 'color:var(--bronze)', text: 'Trial settings (students do not see this)' }), el('label', { for: 'trial-week', text: 'Try it as: ' }), sel,
+    el('span', { text: 'Kinds already used on earlier steps:' }), Object.keys(TYPES).filter(k => TYPES[k].built).map(k => { const cb = el('input', { type: 'checkbox', id: 'used-' + k, onchange: e => { trial.used = trial.used.filter(x => x !== k); if (e.target.checked) trial.used.push(k); applyTrial(); } });
+      cb.checked = trial.used.indexOf(k) !== -1; return el('label', {}, cb, ' ' + TYPES[k].name); })));
+}
+function applyTrial() {
+  ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
+  if (ALLOWED.indexOf(step.type) === -1) { step.type = ''; step.tested = false; }
+  save(); drawForm(); show('build');
+}
+
+// ── Play ─────────────────────────────────────────────────────────────────────
+let run = null;
+function drawPlay() {
+  if (!run) run = { purse: HINT.purse, hinted: false, misses: 0, open: false };
+  const box = document.getElementById('play'), msg = el('div', { id: 'play-msg', 'aria-live': 'polite' }), k = kindNow();
+  const opened = () => { run.open = true; if (!step.tested) { step.tested = true; save(); } drawPlay(); };
+  const miss = text => { run.misses++; msg.replaceChildren(el('div', { class: 'msg bad', text })); };
+  const hintBox = el('div', { id: 'hint-box', style: 'margin-top:10px' }, run.hinted ? el('div', { class: 'msg good', id: 'hint-shown' }, el('strong', { text: 'Hint: ' }), step.hint_text)
+    : el('button', { class: 'btn', id: 'buy-hint', disabled: run.purse < HINT.cost, onclick: () => { run.purse -= HINT.cost; run.hinted = true; drawPlay(); } }, `Buy a hint (costs ${HINT.cost} ${HINT.unit})`));
+  let puzzle;
+  if (k === 'order') {
+    // Three wheels, each turning through the same six things (in ABC order, so the order gives nothing away)
+    const opts = (step.items || []).concat(step.decoys || []).map(StepRules.norm).filter(Boolean).sort(), at = [0, 0, 0];
+    const wheels = el('div', { class: 'wheels' + (opts.some(o => picOf(o)) ? ' pics' : '') }, at.map((_, d) => { const face = el('div', { class: 'face', id: 'wheel-' + d }); const paint = () => { const pic = picOf(opts[at[d]]); face.replaceChildren(pic ? el('span', { class: 'wpic', 'aria-hidden': 'true', text: pic }) : '', el('span', { class: 'word', text: opts[at[d]] })); face.dataset.key = opts[at[d]]; }; paint();
+      const turn = by => { at[d] = (at[d] + by + opts.length) % opts.length; paint(); msg.replaceChildren(); };
+      return el('div', { class: 'wheel' }, el('button', { 'aria-label': `Turn wheel ${d + 1} back`, onclick: () => turn(-1) }, '◀'), face, el('button', { class: 'next', 'aria-label': `Turn wheel ${d + 1} on`, onclick: () => turn(1) }, '▶')); }));
+    puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), wheels,
+      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: () => at.every((i, d) => opts[i] === StepRules.norm(step.items[d])) ? opened() : miss('The wheels grind and stop. The order is in what you just read.') }, 'Try the wheels'))];
+  } else if (k === 'stones') {
+    const stones = StepRules.stair(step.target, step.stones, T.stones.total), need = step.stones.length, chosen = new Set();
+    const tally = el('div', { class: 'count', id: 'tally', style: 'margin:8px 0' }), go = el('button', { class: 'btn go', id: 'try-lock', disabled: true, onclick: () => {
+      const total = [...chosen].reduce((a, i) => a + stones[i], 0); if (total === step.target) return opened(); chosen.clear(); paint(); miss('You land on the wrong number. The stones rattle back into place.'); } }, 'Cross on these stones');
+    const grid = el('div', { class: 'stones' }, stones.map((n, i) => el('button', { class: 'stone', 'aria-pressed': 'false', 'data-i': i, onclick: () => { if (chosen.has(i)) chosen.delete(i); else if (chosen.size < need) chosen.add(i); msg.replaceChildren(); paint(); } }, (n > 0 ? '+' : '−') + Math.abs(n))));
+    function paint() { grid.querySelectorAll('.stone').forEach(b => b.setAttribute('aria-pressed', chosen.has(Number(b.dataset.i)) ? 'true' : 'false'));
+      tally.replaceChildren(`Stones chosen: ${chosen.size} of ${need} · They add up to `, el('strong', { id: 'sum-total', text: String([...chosen].reduce((a, i) => a + stones[i], 0)) })); go.disabled = chosen.size !== need; }
+    paint();
+    puzzle = [el('p', { id: 'play-question', style: 'font-weight:600', text: step.question }), grid, tally, go];
+  } else {
+    const answer = el('input', { type: 'text', id: 'play-answer', maxlength: '80', placeholder: 'Type the answer', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') tryIt(); } });
+    const tryIt = () => { if (!answer.value.trim()) return; if (StepRules.matches(answer.value, step.answer)) return opened();
+      miss(k === 'riddle' ? 'That is not it. Read the riddle again, slowly.' : k === 'word' ? 'That is not what it says. Check each sign against the key.' : k === 'picture' ? 'That is not it. Look at the picture again.' : 'The lock does not move. The answer is in what you just read.'); answer.select(); };
+    puzzle = [k === 'word' ? [el('p', { style: 'font-weight:600', text: step.question }), codedView(step.answer, step.code), keyView(step.code)] : null,
+      k === 'picture' ? el('img', { class: 'pic', id: 'play-pic', src: step.image, alt: 'A drawing by the author of this place', style: 'margin:10px 0' }) : null,
+      el('label', { for: 'play-answer', id: 'play-question', style: 'white-space:pre-line', text: k === 'riddle' ? 'Answer the riddle: ' + step.question : k === 'word' ? 'What does it say?' : step.question }), answer,
+      el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'try-lock', onclick: tryIt }, k === 'lock' ? 'Try the lock' : 'Try your answer'))];
+  }
+  const left = el('div', {}, el('div', { class: 'card' }, el('div', { class: 'map', style: 'cursor:default' }, mapSvg(null))),
+    el('div', { class: 'card' }, el('span', { class: 'purse', id: 'purse', text: `You have ${run.purse} ${HINT.unit}.` }), el('span', { class: 'help', text: ' A hint costs something, so read first.' })));
+  const right = el('div', { class: 'card' }, el('h2', { id: 'play-place', text: step.place_name }), el('div', { class: 'page', id: 'play-story', style: 'margin-top:8px;white-space:pre-wrap', text: step.story }),
+    run.open ? [el('div', { class: 'msg good', id: 'lock-open', text: step.type === 'lock' ? 'The lock opens.' : 'That is it. The way is open.' }), el('div', { class: 'relic', id: 'carried' }, el('div', { class: 'tag', text: 'You carry forward' }), el('div', { class: 'name', text: step.carry_name }), el('div', { text: step.carry_line })),
+      el('p', { class: 'help', style: 'margin-top:10px', text: `You solved it with ${run.misses} wrong ${run.misses === 1 ? 'try' : 'tries'}${run.hinted ? ' and one hint' : ' and no hint'}.` }),
+      el('p', {}, el('button', { class: 'btn', onclick: () => show('build') }, '← Back to building'), ' ', el('button', { class: 'btn', id: 'play-again', onclick: () => { run = null; drawPlay(); } }, 'Play again'))]
+      : [...puzzle.flat().filter(Boolean), msg, hintBox]);
+  box.replaceChildren(left, right);
+}
+
+function show(which) {
+  const playable = StepRules.check(step, T, ALLOWED).every(c => c.ok || c.key === 'tested');
+  if (which === 'play' && !playable) which = 'build';
+  document.getElementById('build').style.display = which === 'build' ? '' : 'none';
+  document.getElementById('play').style.display = which === 'play' ? '' : 'none';
+  document.getElementById('tab-build').classList.toggle('on', which === 'build');
+  document.getElementById('tab-play').classList.toggle('on', which === 'play');
+  if (which === 'play') { run = null; drawPlay(); } else drawSide();
+}
+
+(async () => {
+  if (!token) { location.href = '/index.html'; return; }
+  const teacher = localStorage.getItem('userType') === 'teacher';
+  if (!teacher) document.getElementById('leave').href = '/island.html';
+  try {
+    const r = await fetch('/api/practice/template', { headers: H }); const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The step builder could not be loaded.');
+    T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {};
+  } catch (e) { const f = document.getElementById('fatal'); f.style.display = ''; f.textContent = e.message; return; }
+  // The kinds of puzzle offered for this step: those opened by this week, less any already used on earlier steps.
+  // In this trial the teacher sets the week and the used kinds in the bar above the form.
+  if (!teacher) trial = { week: T.week || 1, used: [] };
+  ALLOWED = StepRules.choices(OPENS, TYPES, trial.week, trial.used);
+  if (ALLOWED.indexOf(step.type) === -1) step.type = '';
+  document.getElementById('title').textContent = 'Build a step of your island';
+  const goal = document.getElementById('goal'); goal.style.display = ''; goal.replaceChildren(el('div', { id: 'goal-line', text: T.goal }));
+  if (teacher) drawTrial();
+  document.getElementById('tab-build').onclick = () => show('build');
+  document.getElementById('tab-play').onclick = () => show('play');
+  document.getElementById('start-over').onclick = () => { if (!confirm('Clear everything on this form and start again?')) return; step = BLANK(); save(); drawForm(); show('build'); };
+  drawForm(); show('build');
+})();
+</script>
+</body>
+</html>
