@@ -14,6 +14,13 @@ const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/content/m
   const T = await login('teacher', 'teacher@test.local'), C = await login('student', 'stuC@test.local'), D = await login('student', 'stuD@test.local');
   // Clean slate: the reset clears god powers and monsters; C needs an island map
   await call(T, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
+  // Evidence cards and the built-in monsters are switched off for a period whose home is the island
+  // (launch set). They are still tested here, with Test Period on the old dashboard; the end of
+  // this test checks the switch-off and puts Test Period back on the island.
+  await call(T, 'POST', '/teacher/home', { class_period: 'Test', island_home: false });
+  // The built-in battles read the old crew pool for strength; give every crew a known amount
+  // so this test does not depend on which tests ran before it (the islands no longer feed that pool).
+  for (const al of [1, 2, 3, 4]) await call(T, 'POST', '/teacher/set-points', { alliance_id: al, new_total: 1000, reason: 'stage 4 ui test' });
   await call(C, 'POST', '/student/upload-map', { map_image: 'data:image/png;base64,' + fs.readFileSync(ENV.REPO + '/public/images/classical/Psyche/palace_bg.png').toString('base64') });
   const br = await chromium.launch();
   async function open(tok, url, who) {
@@ -94,6 +101,16 @@ const MON = Object.fromEntries(JSON.parse(fs.readFileSync(ENV.REPO + '/content/m
   await c.waitForTimeout(800);
   check(/The Minotaur lurks on this island/.test(await c.textContent('#map-hint')), `C's island: "${await c.textContent('#map-hint')}"`);
   await c.screenshot({ path: `${SC}/6-region-monster.png` });
+
+  // ── Launch set: with the island as Test Period's home, these screens are switched off
+  await call(T, 'POST', '/teacher/home', { class_period: 'Test', island_home: true });
+  await d.goto(B + '/monsters.html'); await d.waitForURL('**/island.html');
+  check(true, 'island-home period: the student Gods & Monsters page sends D to the island');
+  await t.goto(B + '/monsters_admin.html'); await t.waitForSelector('#parked-note', { state: 'visible' });
+  check(!(await t.isVisible('#tab-cards')) && !(await t.isVisible('#tab-monsters')) && await t.isVisible('#tab-enc') && /switched off for Period Test/.test(await t.textContent('#parked-note')),
+    'island-home period: the teacher page hides Evidence cards and Monsters (no "awaken"), and keeps the student-made encounters');
+  await t.selectOption('#period', '1st'); await t.waitForSelector('#tab-cards', { state: 'visible' });
+  check(await t.isVisible('#tab-monsters') && !(await t.isVisible('#parked-note')), 'a period still on the old dashboard keeps both tabs');
 
   for (const [n, p] of [['D', d], ['teacher', t], ['C', c]]) check(!p.errs.length, `${n} page errors: ${p.errs.length ? [...new Set(p.errs)].join(' | ') : 'none'}`);
   console.log(results.join('\n'));
