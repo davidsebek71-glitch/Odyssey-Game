@@ -1,0 +1,10 @@
+{
+  "_readme": [
+    "What a student needs before their settlement can become a town, which is how the Classical Age opens (David, December 19, 2026). Judged for each student, never for a crew.",
+    "Read by routes/dashboard.js when the server starts, to show the Town steps column on the teacher dashboard. The settlement itself (package P7) is not built yet; when it is, it reads the same file.",
+    "need_quizzes: how many of the required reading quizzes (not the optional extra reading) must be passed. need_gods: how many gods must be won.",
+    "price: the town's price in the student's own points. null means the price has not been set, and it is then left out of the steps.",
+    "need_sites: how many sites must be published. null until the real site quests exist (package P8)."
+  ],
+  "town": { "need_map": true, "need_trouble": true, "need_quizzes": 9, "need_gods": 6, "price": null, "need_sites": null }
+}

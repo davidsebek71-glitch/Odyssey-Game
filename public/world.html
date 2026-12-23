@@ -42,6 +42,13 @@
   .member .who { font-weight: 700; flex: 1; min-width: 140px; }
   .muted { color: var(--muted); }
   .empty { text-align: center; padding: 50px; color: var(--muted); }
+  #pantheon { margin-top: 0; }
+  .crew-gods { margin-top: 14px; }
+  .crew-gods:first-of-type { margin-top: 0; }
+  .crew-gods h3 { margin: 0 0 4px; font-size: 0.85rem; color: var(--violet); text-transform: uppercase; letter-spacing: 0.06em; }
+  .god-line { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap; }
+  .god-line .who { min-width: 150px; font-weight: 600; }
+  .god-line.me .who { color: var(--gold); }
 </style>
 </head>
 <body>
@@ -51,9 +58,11 @@
   <a class="btn" href="/island.html" id="my-island">🏝️ My Island</a>
 </div>
 <div class="status" id="status"></div>
-<div class="sea" id="sea" role="list" aria-label="Alliance islands"><div class="empty">Loading…</div></div>
+<div class="sea" id="sea" role="list" aria-label="Crew islands"><div class="empty">Loading…</div></div>
 <div class="detail" id="detail" aria-live="polite"></div>
+<div class="detail" id="pantheon"></div>
 
+<script src="/js/gods.js"></script>
 <script>
 const token = localStorage.getItem('token');
 if (!token) location.href = '/index.html';
@@ -89,6 +98,7 @@ async function load() {
   }
   document.getElementById('title').textContent = `World Map · Period ${world.period}`;
   render();
+  renderPantheon();
 }
 
 function render() {
@@ -97,28 +107,28 @@ function render() {
   const box = el('div', { class: 'box' });
   if (w.mode === 'voyage') {
     box.append(el('div', {}, el('strong', { text: '⛵ A voyage is open! ' }),
-      teacherPeriod ? 'Students can visit other alliances\' islands.' : 'Choose another alliance\'s island, then a piece to visit.'));
+      teacherPeriod ? 'Students can visit other crews\' islands.' : 'Choose another crew\'s island, then a piece to visit.'));
     if (!teacherPeriod) {
-      box.append(el('div', { text: `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.` }));
-      if (w.tokens < 1) box.append(el('div', { class: 'muted', text: 'No tokens? Each piece your teacher approves earns your alliance more.' }));
+      box.append(el('div', { text: `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} · You've made ${w.visits_used} of ${w.visit_cap} visits this voyage.` }));
+      if (w.tokens < 1) box.append(el('div', { class: 'muted', text: 'No tokens? Each piece your teacher approves earns your crew more.' }));
     }
   } else {
     box.append(el('div', {}, el('strong', { text: '🏗️ Build time. ' }),
-      'Work on your island. Each piece your teacher approves earns your alliance voyage tokens for the next voyage.'));
-    if (!teacherPeriod) box.append(el('div', { class: 'muted', text: `Your alliance has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} saved.` }));
+      'Work on your island. Each piece your teacher approves earns your crew voyage tokens for the next voyage.'));
+    if (!teacherPeriod) box.append(el('div', { class: 'muted', text: `Your crew has ${w.tokens} voyage token${w.tokens === 1 ? '' : 's'} saved.` }));
   }
   if (w.harbor_blocked_by && !teacherPeriod) box.append(el('div', { style: 'color:#f87171;margin-top:6px' },
-    `👹 ${w.harbor_blocked_by} is guarding your harbor — no voyages until your alliance defeats it. `, el('a', { href: '/monsters.html' }, 'Face it →')));
+    `👹 ${w.harbor_blocked_by} is guarding your harbor — no voyages until your crew defeats it. `, el('a', { href: '/monsters.html' }, 'Face it →')));
   if (w.open_visit) box.append(el('div', { class: 'open' }, `You have a visit in progress: "${w.open_visit.pin_title}". `,
     el('a', { href: `/island.html?student=${w.open_visit.owner_student_id}` }, 'Continue it →')));
   document.getElementById('status').replaceChildren(box);
 
   const sea = document.getElementById('sea');
-  if (!w.alliances.length) { sea.replaceChildren(el('div', { class: 'empty', text: 'No alliances in this period yet.' })); return; }
+  if (!w.alliances.length) { sea.replaceChildren(el('div', { class: 'empty', text: 'No crews in this period yet.' })); return; }
   sea.replaceChildren(...w.alliances.map(a => {
     const pieces = a.members.reduce((s, m) => s + m.published, 0);
     const toVisit = a.members.reduce((s, m) => s + m.to_visit, 0);
-    const sub = a.is_mine ? `Your alliance · ${pieces} published` :
+    const sub = a.is_mine ? `Your crew · ${pieces} published` :
       `${pieces} published${!teacherPeriod && w.mode === 'voyage' ? ` · ${toVisit} to visit` : ''}`;
     return el('button', { class: `island${a.is_mine ? ' mine' : ''}${selected === a.alliance_id ? ' selected' : ''}`, role: 'listitem',
       'aria-pressed': selected === a.alliance_id ? 'true' : 'false', onclick: () => { selected = a.alliance_id; render(); } },
@@ -130,7 +140,7 @@ function render() {
   const a = w.alliances.find(x => x.alliance_id === selected);
   if (!a) { detail.replaceChildren(); return; }
   detail.replaceChildren(el('div', { class: 'card' },
-    el('h2', { text: a.is_mine ? `${a.alliance_name} (your alliance)` : a.alliance_name }),
+    el('h2', { text: a.is_mine ? `${a.alliance_name} (your crew)` : a.alliance_name }),
     ...a.members.map(m => el('div', { class: 'member' },
       el('span', { class: 'who', text: m.name }),
       el('span', { class: 'muted', text: !m.has_map ? 'No map yet' : a.is_mine || teacherPeriod ? `${m.published} published` :
@@ -141,7 +151,26 @@ function render() {
   detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+// ── The gods of the period (launch set P6): every student's row of thirteen gods, lit when
+//    won. Grouped by crew, names in ABC order. It is a display case, not a ranking. ──
+function renderPantheon() {
+  const box = document.getElementById('pantheon'), w = world;
+  if (!w.gods || !w.gods.length) { box.replaceChildren(); return; }
+  const line = m => el('div', { class: 'god-line' + (m.student_id === w.my_student_id ? ' me' : ''), 'data-student': m.name },
+    el('span', { class: 'who', text: m.name }),
+    GodsRow.coins(el, w.gods.map(g => Object.assign({}, g, { won: (m.gods_won || []).includes(g.key) })), { size: 'small' }));
+  const groups = w.alliances.filter(a => a.members.length).map(a => el('div', { class: 'crew-gods', 'data-crew': a.alliance_name },
+    el('h3', { text: a.alliance_name }), a.members.map(line)));
+  if ((w.unassigned || []).length) groups.push(el('div', { class: 'crew-gods', 'data-crew': '' }, el('h3', { text: 'Not in a crew yet' }), w.unassigned.map(line)));
+  if (!groups.length) { box.replaceChildren(); return; }
+  box.replaceChildren(el('div', { class: 'card', id: 'pantheon-card' },
+    el('h2', { text: 'The gods of this period' }),
+    el('p', { class: 'muted', style: 'margin:0 0 12px', text: `A god lights up when a student wins it. There are ${w.gods.length} to win.` }),
+    groups));
+}
+
 load();
 </script>
+<script src="/js/home.js"></script>
 </body>
 </html>
