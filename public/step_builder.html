@@ -595,9 +595,9 @@ function drawSide() {
 
 // Where a saved step stands, and the one button that sends it. Editing is always allowed and never un-approves a step.
 function statusBox(tested) {
-  const m = META || { status: 'draft' }, out = [];
+  const m = META || { status: 'draft', can_send: SERVER.can_send }, out = [];
   const line = (cls, id, text) => el('div', { class: 'status ' + cls, id }, text);
-  const send = label => el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'send-step', disabled: !tested, onclick: async e => { e.target.disabled = true;
+  const send = label => el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'btn go', id: 'send-step', disabled: !tested || m.can_send === false, onclick: async e => { e.target.disabled = true;
     try { await flush(); META = (await api('POST', `/steps/mine/${SERVER.week}/submit`)).step; drawSide(); } catch (x) { saveMark(x.message, true); e.target.disabled = false; } } }, label));
   if (m.status === 'approved') out.push(line('good', 'step-status', 'Approved. This place is part of your island.'));
   else if (m.status === 'playtest') out.push(line('', 'step-status', 'With your crew for a play-test. When a crewmate says it works, it goes to your teacher.'));
@@ -605,6 +605,7 @@ function statusBox(tested) {
   else if (m.status === 'returned') out.push(line('warn', 'step-status', [/crewmate/.test(m.note || '') ? 'It came back from the play-test' : 'Your teacher sent it back', m.note ? ': ' : '.', m.note ? el('strong', { text: m.note }) : '', ' Change it, open your own lock, then send it again.']), send('Send it again'));
   else { const crewFirst = !!((TYPES[kindNow()] || {}).playtest);
     out.push(line('', 'step-status', tested ? (crewFirst ? 'Ready to send. A crewmate play-tests a mini game first; then it goes to your teacher.' : 'Ready to send.') : 'Not sent yet. When the list is finished and you have opened your own lock, you can send it to your teacher.'), send(crewFirst ? 'Send to my crew to play-test' : 'Send to my teacher')); }
+  if (m.can_send === false) out.push(line('', 'step-pending', 'You can build and test now. You can send it once your teacher has scored the work for your myths.'));
   if (m.has_live && !tested) out.push(line('', 'step-changed', m.status === 'returned' ? 'Your changes count once you open your own lock again.'
     : 'You have changed this step. You can change it any time. Your changes take effect when you open your own lock again; until then the earlier version stands' + (m.status === 'approved' ? ', and it stays approved.' : '.')));
   return el('div', {}, out);
@@ -740,9 +741,9 @@ function show(which) {
       // A student's own step, kept in the game
       const d = await api('GET', '/steps/mine?map=1');
       if (!d.open) return fatal('Building a step is not open for your class yet. ', el('a', { href: '/island.html', style: 'color:var(--lamp)', text: 'Back to your island' }));
-      if (!d.unlock.unlocked) return fatal(el('p', { id: 'locked-line', text: `Finish ${d.unlock.need} of this week's myths to unlock your step. For each one: pass its quiz and do one more thing. You have finished ${d.unlock.done}.` }),
+      if (!d.can_draft) return fatal(el('p', { id: 'locked-line', text: `Pass the quizzes for ${d.unlock.need} of this week's myths to start your step. A myth is finished when its Comprehension Connection or side quest is scored too. You have finished ${d.unlock.done}.` }),
         el('p', {}, d.unlock.gods.map(g => (g.won ? '✓ ' : '○ ') + g.name).join('   ')), el('a', { href: '/island.html', style: 'color:var(--lamp)', text: 'Back to your island' }));
-      T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {}; MAP = d.map_image; SERVER = { week: d.week }; META = d.step; ALLOWED = d.allowed;
+      T = d.template; HINT = d.hint; TYPES = d.types || {}; OPENS = d.opens || {}; MAP = d.map_image; SERVER = { week: d.week, can_send: d.can_send }; META = d.step; ALLOWED = d.allowed;
       step = Object.assign(BLANK(), d.step ? d.step.data : {}, { tested: !!(d.step && d.step.tested) });
       saveMark(d.step ? 'Saved' : '');
     }

@@ -196,3 +196,16 @@ How hand-done work gets into the game [David, December 22, 2026]: the teacher br
 student builds: five places in order, a first choice that comes back at place 3, a journal of four discoveries, a last
 decision and two endings. Open to every logged-in student (`open_to` in the content file). Nothing is stored on the server.
 Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `stage4a_ui` to run before it in the same run.
+
+## The clean island page (#24)
+
+`content/island_page.json` says what a student sees. `lib/island_page.js` reads it once; every route that hides something asks there.
+
+- **On the screen:** the goal with the founding trouble, this week's list, the map. Everything else is under Extras (`public/js/island_clean.js`, `public/css/island_clean.css`). Laid out for 1366 × 620.
+- **Hidden, not deleted** (`show`): older pieces, side quests as pieces and the crew shield (`pieces`), `crews`, `settlement`, `relics`, `walk`, `terrain`. Set one to `true` to bring it back. `"layout": "classic"` with every feature on is the page as it was. A piece already started stays reachable under Extras; a new one cannot be started.
+- **This week's list:** `lib/week_list.js` (pure). The week shown is the latest one with a quiz the teacher has opened.
+- **Next line:** `lib/next_step.js`; with `clean: true` it ends in `cleanStep()`, which never names a crew, the settlement or an older piece.
+- **Side quests** are read under Extras and turned in to the teacher, who brings the score in.
+- **Rules changed for both pages:** a score of 0 does not finish a myth; gods who share a reading are one myth (`groupMyths`); a student may draft and test a place once enough quizzes are passed, or once a draft exists, whatever happens to a score; sending waits for the myths, except for a place sent before.
+- With crews hidden a mini game goes straight to the teacher.
+- **Tests:** `clean_island_api`, `clean_island_ui`. `tests/run.sh` starts the server with `ISLAND_CLASSIC=1` for the older files and restarts it without for files named `clean_*`.

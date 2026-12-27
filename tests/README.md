@@ -24,6 +24,8 @@ Each file prints ✓ or ✗ for every check. The run ends with `All N test files
 passed.` or names the files that failed. Set `KEEP=1` to keep the temporary
 folder afterwards, with the server log, screenshots and the output of each failed file.
 
+**Two versions of the island page:** the older files run with `ISLAND_CLASSIC=1` (every feature shown). Files named `clean_*` run against the page students get (`content/island_page.json`); `run.sh` restarts the server between them.
+
 **Ports:** the app uses `TEST_PORT` (default 4200) and the Claude API stand-in uses `MOCK_PORT` (default 4300).
 
 ## What the tests use

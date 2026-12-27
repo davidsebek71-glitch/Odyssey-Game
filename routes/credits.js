@@ -79,7 +79,7 @@ module.exports = function registerCreditRoutes(app, deps) {
       const had = creditOf(s.student_id, b.kind, itemKey), island = b.kind === 'side_quest' && !had && paidOnIsland(s.student_id, item.key);
       const pts = island ? 0 : rules.pointsFor(kind, score, outOf, worth);
       return { shown, student_id: s.student_id, student_name: s.name, score, points: pts, had_points: had ? had.points : null,
-        status: !had ? 'new' : had.points === pts && had.score === score ? 'same' : 'change', note: island ? 'Already approved and paid as a piece on the island. Counted, with no more points.' : '' };
+        status: !had ? 'new' : had.points === pts && had.score === score ? 'same' : 'change', note: island ? 'Already approved and paid as a piece on the island. Counted, with no more points.' : kind.needs_item && score === 0 ? 'A score of 0 is saved, but it does not finish the myth.' : '' };
     });
     return { period, kind_key: b.kind, kind, item, item_key: itemKey, label: kind.needs_item ? item.title : label, out_of: outOf, worth, lines };
   }
@@ -118,8 +118,9 @@ module.exports = function registerCreditRoutes(app, deps) {
         if (delta < 0) points.takeBack(l.student_id, -delta, 'credit:' + p.kind_key, reason + ', corrected', { teacherId });
         if (l.status === 'new') run('INSERT INTO work_credits (student_id, kind, item_key, label, score, out_of, points, teacher_id) VALUES (?,?,?,?,?,?,?,?)', [l.student_id, p.kind_key, p.item_key, p.label, l.score, p.out_of, l.points, teacherId]);
         else run('UPDATE work_credits SET score = ?, out_of = ?, points = ?, label = ?, teacher_id = ?, updated_at = CURRENT_TIMESTAMP WHERE student_id = ? AND kind = ? AND item_key = ?', [l.score, p.out_of, l.points, p.label, teacherId, l.student_id, p.kind_key, p.item_key]);
-        // A Comprehension Connection also marks its frame, which is what counts toward the god
-        if (p.kind_key === 'frame' && gods) gods.setFrame(l.student_id, p.item_key, true, teacherId);
+        // A Comprehension Connection also marks its frame, which is what counts toward the god. A score of 0 marks
+        // nothing, and a score corrected down to 0 takes the mark back (a mark the teacher made by hand is left alone).
+        if (p.kind_key === 'frame' && gods && (l.score > 0 || l.status === 'change')) gods.setFrame(l.student_id, p.item_key, l.score > 0, teacherId);
         done[l.status === 'new' ? 'added' : 'changed']++; done.points += delta;
       });
       res.json(Object.assign({ success: true }, done));

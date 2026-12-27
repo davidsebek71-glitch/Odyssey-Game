@@ -15,6 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 const { nextStep } = require('../lib/next_step');
+const { weekList, currentWeek } = require('../lib/week_list');
+const page = require('../lib/island_page');   // the clean page, and which older features are hidden
 
 const TEST_PERIOD = 'Test';
 const PIN_TYPES = ['shrine', 'creature', 'landmark', 'poem', 'lair', 'guardian', 'monster'];
@@ -386,10 +388,28 @@ module.exports = function registerIslandRoutes(app, deps) {
         };
       });
   }
+  // While the older pieces are hidden, a student is handed only the ones they already started (work is never lost).
+  const shownQuests = quests => (page.show.pieces ? quests : quests.filter(q => q.pin_id));
+  // The side quests as something to read and turn in, not a piece to place: the gods' own quests, with their directions
+  const PLACE_IT = /\s*Photograph your finished work, place it on your island[^\n]*$/;
+  function sideQuests(quests) {
+    const worth = {}; (credits ? credits.items().side_quest : []).forEach(q => { worth[q.key] = q.points; });
+    return quests.filter(q => q.god && q.tier === 'optional' && worth[q.god]).map(q => ({ god: q.god, title: q.title, points: worth[q.god], images: q.images, links: q.links,
+      unlocked: q.unlocked, lock_reason: q.unlocked ? null : String(q.lock_reason || '').replace('unlock this quest', 'open these directions'),
+      directions: q.unlocked ? `${String(q.directions || '').replace(PLACE_IT, '')}\n\nTurn your finished work in to your teacher.` : '' }));
+  }
+  // This week's list for the clean page (lib/week_list.js); null on the classic page
+  function weekFor(me, hasMap, troubleNow) {
+    if (page.layout !== 'clean' || !quizzes || !gods) return null;
+    const list = quizzes.listFor(me), titles = {}; (credits ? credits.items().side_quest : []).forEach(q => { titles[q.key] = q.title; });
+    const myths = gods.mythsFor(me).map(m => Object.assign(m, { side_quest_title: m.gods.map(k => titles[k]).filter(Boolean)[0] || null }));
+    return weekList({ has_map: hasMap, trouble: troubleNow, week: currentWeek(list), quizzes: list, myths, need: page.myths_per_round, step: steps ? steps.nextState(me) : null, places: page.places });
+  }
+
   // The parts of the home screen that change while a student sits on it:
   // the next step, the founding trouble, points and crew (shared by /me and /pulse)
   function homeState(me, hasMap, quests) {
-    const crew = crews ? crews.crewState(me.student_id) : null;
+    const crew = crews && page.show.crews ? crews.crewState(me.student_id) : null;
     const quiz = quizzes ? quizzes.quizState(me) : null;
     const troubleNow = trouble ? trouble.troubleState(me.student_id) : null;
     // The map and the founding trouble pay their points together, once, when both are done. An approval
@@ -399,10 +419,13 @@ module.exports = function registerIslandRoutes(app, deps) {
     const godsWon = gods ? (gods.wonBy([me.student_id], me.class_period)[me.student_id] || []) : null;
     // The settlement (P7): its level, and whether it can be founded now. This is also where an
     // automatic level (the town) is granted. It is handed what is already known so it reads little more.
-    const place = settlement ? settlement.state(me, { has_map: hasMap, trouble_approved: troubleNow ? troubleNow.has_approved : undefined,
+    const place = settlement && page.show.settlement ? settlement.state(me, { has_map: hasMap, trouble_approved: troubleNow ? troubleNow.has_approved : undefined,
       balance, gods_won: godsWon ? godsWon.length : undefined }) : null;
+    const week = weekFor(me, hasMap, troubleNow);
     return {
-      next_step: nextStep({ has_map: hasMap, quests, crew, trouble: troubleNow, quiz, settlement: place, step: steps ? steps.nextState(me) : null }),
+      next_step: week ? nextStep({ clean: true, has_map: hasMap, trouble: troubleNow, quiz, round: week.round, step: week.place })
+        : nextStep({ has_map: hasMap, quests: page.show.pieces ? quests : [], crew, trouble: troubleNow, quiz, settlement: place, step: steps ? steps.nextState(me) : null }),
+      week,
       // What the map and the founding trouble are worth together, and whether it has been paid (P8)
       founding_points: founding,
       trouble: trouble ? trouble.mine(me.student_id) : null,
@@ -440,10 +463,12 @@ module.exports = function registerIslandRoutes(app, deps) {
         map_image: hasMap ? mapRow.map_image : null,
         ...homeState(me, hasMap, quests),
         gods: gods ? gods.mine(me) : null,
-        settlement: settlement ? settlement.mine(me) : null,
-        relics: relics ? relics.shelf(me.student_id) : null,
+        settlement: settlement && page.show.settlement ? settlement.mine(me) : null,
+        relics: relics && page.show.relics ? relics.shelf(me.student_id) : null,
         relic_rules: relics ? { name_rule: relics.config.name_rule, line_rule: relics.config.line_rule } : null,
-        quests,
+        page: { layout: page.layout, show: page.show },
+        quests: shownQuests(quests),
+        side_quests: page.show.pieces ? [] : sideQuests(quests),
         pins: pins.map(p => pinOut(p, true)),
         feature_types: FEATURE_TYPES,
         monsters: monsters ? monsters.regionMonsters(me.student_id) : []
@@ -486,9 +511,10 @@ module.exports = function registerIslandRoutes(app, deps) {
         // The row of gods anyone may see: lit or dim. The teacher also sees what each one still needs.
         gods: gods ? (isTeacher(req) ? gods.mine(owner) : gods.displayFor(owner)) : null,
         // The settlement: its level for anyone; a name and reason only once the teacher has approved them
-        settlement: settlement ? (isTeacher(req) ? settlement.mine(owner) : settlement.publicView(ownerId)) : null,
+        settlement: settlement && page.show.settlement ? (isTeacher(req) ? settlement.mine(owner) : settlement.publicView(ownerId)) : null,
         pins: out,
-        relics_here: relics && reader ? relics.onIsland(reader.student_id, ownerId) : undefined,
+        page: { layout: page.layout, show: page.show },
+        relics_here: relics && page.show.relics && reader ? relics.onIsland(reader.student_id, ownerId) : undefined,
         monsters: regions,
         access,
         viewer_is_owner: req.user.id === ownerId && !isTeacher(req)
@@ -530,9 +556,11 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (quest_id) {
         const quest = getQuest(parseInt(quest_id));
         if (!questVisibleTo(quest, me)) return res.status(404).json({ error: 'Quest not found.' });
+        const existing = query('SELECT pin_id FROM island_pins WHERE owner_student_id = ? AND quest_id = ?', [me.student_id, quest.quest_id])[0];
+        // Older pieces are hidden (content/island_page.json): one already started can be opened, a new one cannot
+        if (!existing && !page.show.pieces) return res.status(403).json({ error: 'This kind of piece is not part of your island right now. Build your place instead.' });
         const lockReason = questLockReason(quest, me.student_id);
         if (lockReason) return res.status(403).json({ error: lockReason });
-        const existing = query('SELECT pin_id FROM island_pins WHERE owner_student_id = ? AND quest_id = ?', [me.student_id, quest.quest_id])[0];
         if (existing) return res.json({ pin: pinOut(getPin(existing.pin_id), true), existing: true });
         pinType = quest.pin_type; qid = quest.quest_id;
       } else if (FEATURE_TYPES.includes(feature_type)) {

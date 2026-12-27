@@ -120,19 +120,21 @@
   .response { border-left: 3px solid var(--violet); padding: 6px 10px; margin: 8px 0; background: rgba(167,139,250,0.06); border-radius: 0 6px 6px 0; }
   .response .who { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
 </style>
+<link href="/css/island_clean.css" rel="stylesheet">
 </head>
 <body>
 <div class="topbar">
   <button class="btn small" id="back-btn" onclick="goBack()">← Back</button>
   <h1 id="page-title">My Island</h1>
   <a class="btn small" href="/practice_island.html" id="model-link" style="text-decoration:none">🏝️ Play the model island</a>
-  <a class="btn small" href="/walk.html" id="walk-link" style="text-decoration:none">🚶 Walk</a>
-  <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none">⛰️ Terrain</a>
+  <a class="btn small" href="/walk.html" id="walk-link" style="text-decoration:none;display:none">🚶 Walk</a>
+  <a class="btn small" href="/terrain.html" id="terrain-link" style="text-decoration:none;display:none">⛰️ Terrain</a>
   <a class="btn small" href="/crew.html" id="crew-link" style="text-decoration:none;display:none">👥 Crew</a>
   <a class="btn small" href="/quiz.html" id="quiz-link" style="text-decoration:none;display:none">📜 Quizzes</a>
-  <a class="btn small" href="/world.html" style="text-decoration:none">🌍 World Map</a>
+  <a class="btn small" href="/world.html" id="world-link" style="text-decoration:none;display:none">🌍 World Map</a>
   <span id="my-points" style="display:none;font-weight:700;color:var(--gold)" title="Points you have earned. They are yours to spend on your settlement."></span>
   <span id="topbar-status" class="muted" style="font-size:0.85rem;"></span>
+  <button class="btn small" id="extras-btn" type="button" aria-expanded="false" aria-controls="extras" style="display:none">Extras</button>
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
 
@@ -146,7 +148,7 @@
 <div class="next-step" id="relics" style="display:none;"></div>
 
 <div class="layout" id="layout" style="display:none;">
-  <section class="card">
+  <section class="card" id="map-card">
     <div id="map-area"></div>
     <p class="map-hint" id="map-hint" aria-live="polite"></p>
     <div class="legend" id="legend">
@@ -165,7 +167,8 @@
 <script src="/js/gods.js"></script>
 <script src="/js/settlement.js"></script>
 <script src="/js/relics.js"></script>
-<script src="/js/steps_card.js" defer></script>
+<script src="/js/steps_card.js"></script>
+<script src="/js/island_clean.js"></script>
 <script>
 const token = localStorage.getItem('token');
 const H = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -260,7 +263,13 @@ async function load() {
   }
   document.getElementById('layout').style.display = '';
   document.getElementById('page-title').textContent = mode === 'view' ? `${island.owner.name}'s Island` : 'My Island';
-  if (mode === 'view') document.getElementById('terrain-link').style.display = 'none';
+  const page = island.page || { layout: 'classic', show: {} }, CLEAN = mode === 'own' && page.layout === 'clean';
+  if (CLEAN) CleanIsland.start({ el, icons: ICONS, statusText: STATUS_TEXT, openPin, newFeature, startQuest });
+  else if (mode === 'own' && window.StepsCard) StepsCard.start();
+  // On the clean page these wait under Extras
+  document.getElementById('walk-link').style.display = page.show.walk && !CLEAN ? '' : 'none';
+  document.getElementById('terrain-link').style.display = page.show.terrain && mode === 'own' && !CLEAN ? '' : 'none';
+  document.getElementById('world-link').style.display = CLEAN ? 'none' : '';
   document.getElementById('walk-link').href = '/walk.html' + (mode === 'view' ? '?student=' + island.owner.student_id : '');
   renderTrouble();
   renderSettlement();
@@ -297,7 +306,7 @@ const PULSE_WAITING_MS = 20000, PULSE_IDLE_MS = 60000, PULSE_MAX_MS = 120000;
 let pulseFailures = 0, pulseBusy = false;
 function waitingOnSomething() {
   if (!island || mode !== 'own') return false;
-  return (island.trouble && island.trouble.status === 'submitted') || pins().some(p => p.status === 'submitted')
+  return (island.trouble && island.trouble.status === 'submitted') || (island.week && island.week.place && island.week.place.status === 'submitted') || pins().some(p => p.status === 'submitted')
     || (island.crew && !island.crew.has_crew);
 }
 // A local clock ticks every 5 seconds (no network) and asks the server only when the
@@ -367,6 +376,12 @@ async function pulse() {
       if (was.name_status !== 'returned' && now.name_status === 'returned') news.push('Your teacher removed your settlement\'s name. Read the note and choose a new one.');
     }
   }
+  // My place, on the clean page: approved or sent back
+  const was = island.week && island.week.place, now = p.week && p.week.place;
+  if (was && now && was.status === 'submitted' && now.status !== was.status) news.push(now.status === 'approved' ? 'Your teacher approved Place 1.' : 'Your teacher sent Place 1 back with a note.');
+  const placeMoved = JSON.stringify(was) !== JSON.stringify(now);
+  island.week = p.week;
+  if (placeMoved && !decided.length) renderMap();
   island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
   // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
   if (decided.length && !(current && editable(current))) renderAll(); else { if (decided.length) renderMap(); renderHome(); }
@@ -380,7 +395,7 @@ function renderTrouble() {
   FoundingTrouble.render(document.getElementById('trouble'), {
     mode, el, api, trouble: island.trouble, approved: island.founding_trouble, founding: island.founding_points || null, onChange: async t => {
       island.trouble = t;
-      try { const fresh = await api('GET', '/island/me'); island.next_step = fresh.next_step; } catch (e) { /* the line updates on the next load */ }
+      try { const fresh = await api('GET', '/island/pulse'); island.next_step = fresh.next_step; island.week = fresh.week; } catch (e) { /* the line updates on the next load */ }
       renderHome();
     } });
   troubleShown = document.getElementById('trouble').style.display !== 'none';
@@ -476,7 +491,9 @@ const editable = p => mode === 'own' && p && (p.status === 'draft' || p.status =
 
 function renderAll() {
   renderMap();
-  renderPanel();
+  if (!CleanIsland.on() || current) renderPanel(); else CleanIsland.extras(island);
+  document.getElementById('topbar-status').style.display = CleanIsland.on() ? 'none' : '';
+  document.getElementById('legend').style.display = CleanIsland.on() && !pins().length ? 'none' : '';
   const counts = { published: 0, submitted: 0, returned: 0 };
   pins().forEach(p => { if (counts[p.status] !== undefined) counts[p.status]++; });
   document.getElementById('topbar-status').textContent = mode === 'view'
@@ -491,18 +508,19 @@ function renderHome() {
   // On the student's own home screen there is nowhere "back" to go
   document.getElementById('back-btn').style.display = (ISLAND_HOME && atHome) ? 'none' : '';
   document.getElementById('logout-btn').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
-  document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own') ? '' : 'none';
+  const clean = CleanIsland.on();
+  document.getElementById('crew-link').style.display = (ISLAND_HOME && mode === 'own' && !clean && island.page && island.page.show.crews) ? '' : 'none';
   // Quizzes (launch set P5): the button says how many the student can take right now
   const quizLink = document.getElementById('quiz-link'), quizReady = (mode === 'own' && island.quiz) ? island.quiz.ready_count : 0;
-  quizLink.style.display = (ISLAND_HOME && mode === 'own' && island.quiz) ? '' : 'none';
+  quizLink.style.display = (ISLAND_HOME && mode === 'own' && island.quiz && !clean) ? '' : 'none';
   quizLink.textContent = quizReady ? `📜 Quizzes · ${quizReady} to take` : '📜 Quizzes';
   quizLink.classList.toggle('primary', quizReady > 0);
   renderCrewNotice();
   const pts = document.getElementById('my-points');
-  if (mode === 'own' && Number.isInteger(island.points)) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }
+  if (mode === 'own' && Number.isInteger(island.points) && !clean) { pts.style.display = ''; pts.textContent = `⭐ ${island.points} point${island.points === 1 ? '' : 's'}`; }
   else pts.style.display = 'none';
   const box = document.getElementById('next-step');
-  if (atHome && island.next_step && island.next_step.text) {
+  if (atHome && island.next_step && island.next_step.text && !clean) {
     box.style.display = '';
     box.replaceChildren(el('div', { class: 'box' }, el('span', { class: 'label', text: 'Next' }), island.next_step.text));
   } else {
@@ -520,6 +538,7 @@ function renderHome() {
   } else {
     tools.replaceChildren();   // with no map yet, the upload button is in the map area itself
   }
+  if (clean) CleanIsland.draw(island, { pieceOpen: !!current });
 }
 // A button that opens the file picker and uploads the chosen photo as the island map
 function mapPicker(label, cls) {
@@ -559,7 +578,7 @@ function renderMap() {
             el('p', { style: 'margin:0 0 14px' }, 'Every island starts with a map. Take a clear photo of your hand-drawn map and upload it here.'),
             mapPicker('Upload my map', 'btn primary'),
             el('div', { class: 'muted', id: 'map-msg', style: 'margin-top:10px;font-size:0.9rem', 'aria-live': 'polite' }))));
-    setHint(mode === 'view' ? '' : 'You can read your quests now, but you need a map to place them.');
+    setHint(mode === 'view' || CleanIsland.on() ? '' : 'You can read your quests now, but you need a map to place them.');
     return;
   }
   if (!mapWrap) {
@@ -568,12 +587,12 @@ function renderMap() {
     fogCanvas = el('canvas', { 'aria-hidden': 'true' });
     mapWrap.append(mapImg, fogCanvas);
     mapWrap.addEventListener('click', onMapClick);
-    mapImg.addEventListener('load', drawFog);
+    mapImg.addEventListener('load', () => { mapWrap.style.setProperty('--ratio', String(mapImg.naturalWidth / mapImg.naturalHeight || 1.4)); drawFog(); });
     mapImg.src = island.map_image;
     new ResizeObserver(drawFog).observe(mapWrap);
     area.replaceChildren(mapWrap);
   }
-  mapWrap.querySelectorAll('.pin').forEach(p => p.remove());
+  mapWrap.querySelectorAll('.pin, .place-pin').forEach(p => p.remove());
   pins().forEach(p => {
     if (p.x_pct === null || p.y_pct === null) return;
     const isCur = current && current.pin_id === p.pin_id;
@@ -589,6 +608,8 @@ function renderMap() {
   });
   const marker = settlementMarker();
   if (marker) mapWrap.append(marker);
+  const place = CleanIsland.on() && !current ? CleanIsland.pin(island) : null;
+  if (place) mapWrap.append(place);
   mapWrap.classList.toggle('placing', !!(current && editable(current)) || settlePlacing);
   drawFog();
   if (settlePlacing && !current) {
@@ -597,6 +618,8 @@ function renderMap() {
     setHint(current.x_pct === null ? 'Tap your map where this belongs.' : 'Tap the map to move it, or select the pin and use the arrow keys.', true);
   } else if ((island.monsters || []).length) {
     setHint(`${island.monsters.map(m => m.name).join(' and ')} lurks on this island. That region stays in fog${mode === 'own' ? ' until your crew defeats it (Gods & Monsters)' : ' and can\'t be visited'}.`, true);
+  } else if (CleanIsland.on()) {
+    setHint('');
   } else if (mode === 'own') {
     setHint('Published work clears the fog around it. Choose a quest to begin.');
   } else {
@@ -615,7 +638,9 @@ function drawFog() {
   const c = fogCanvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.globalCompositeOperation = 'source-over';
-  c.fillStyle = mode === 'view' ? 'rgba(12, 8, 26, 0.88)' : 'rgba(12, 8, 26, 0.5)';
+  // Published pieces are what clear the fog. With the older pieces hidden nothing could, so the map is shown clear.
+  const fog = !island.page || island.page.show.pieces;
+  c.fillStyle = !fog ? 'rgba(0,0,0,0)' : mode === 'view' ? 'rgba(12, 8, 26, 0.88)' : 'rgba(12, 8, 26, 0.5)';
   c.fillRect(0, 0, w, h);
   c.globalCompositeOperation = 'destination-out';
   const r = Math.max(w, h) * 0.14;
@@ -755,7 +780,7 @@ function renderPinPanel(panel) {
   const q = (island.quests || []).find(x => x.quest_id === p.quest_id) || null;
   const isFeature = !p.quest_id;
   const questTitle = q ? q.title : p.quest_title;
-  const kids = [el('button', { class: 'btn small', onclick: goBack }, mode === 'view' ? '← Back to the island' : '← All quests'),
+  const kids = [el('button', { class: 'btn small', onclick: goBack }, mode === 'view' ? '← Back to the island' : CleanIsland.on() ? '← Back to my island' : '← All quests'),
     el('h2', { style: 'margin-top:12px' }, `${ICONS[p.pin_type] || '📍'} ${questTitle || p.title || 'A ' + p.pin_type + ' on your island'}`)];
 
   // Status banner — always tells the student what happens next

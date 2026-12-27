@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const rules = require('../lib/god_rules');
+const page = require('../lib/island_page');
 
 const TEST_PERIOD = 'Test';
 const REAL = '(s.is_ghost = 0 OR s.is_ghost IS NULL)';
@@ -74,8 +75,8 @@ module.exports = function registerGodRoutes(app, deps) {
     query(`SELECT p.owner_student_id AS student_id, q.god FROM island_pins p JOIN island_quests q ON q.quest_id = p.quest_id
            WHERE p.published_at IS NOT NULL AND q.god IS NOT NULL AND p.owner_student_id IN (${marks})`, ids)
       .forEach(r => out[r.student_id].sideQuests.add(r.god));
-    // A god's side quest done on paper or in Classroom and credited by the teacher (routes/credits.js)
-    query(`SELECT student_id, item_key FROM work_credits WHERE kind = 'side_quest' AND student_id IN (${marks})`, ids)
+    // A god's side quest done on paper or in Classroom and credited by the teacher (routes/credits.js). A score of 0 does not count.
+    query(`SELECT student_id, item_key FROM work_credits WHERE kind = 'side_quest' AND score > 0 AND student_id IN (${marks})`, ids)
       .forEach(r => out[r.student_id].sideQuests.add(r.item_key));
     // Gods the teacher ticked on an approved piece. A god's own side quest is not "another piece".
     query(`SELECT p.owner_student_id AS student_id, g.god_key, q.god AS quest_god FROM pin_gods g
@@ -100,6 +101,17 @@ module.exports = function registerGodRoutes(app, deps) {
     return { total: content.gods.length, won_count: won.size, gods: content.gods.map(g => Object.assign(face(g), { won: won.has(g.key) })) };
   }
 
+  // The myths this student is working through, one for each reading: a myth is finished when any god of
+  // that reading is won, and counts once. Used by "finish two myths" (routes/steps.js) and the week's list.
+  function mythsFor(student) {
+    const status = {}; statusAll(evidenceFor([student.student_id])[student.student_id], optsFor(student.class_period)).forEach(s => { status[s.key] = s; });
+    return rules.groupMyths(content.gods).map(m => {
+      const st = m.gods.map(g => status[g.key]), did = (...ways) => st.some(s => s.ways.some(w => ways.includes(w.way) && w.done));
+      return { key: m.key, gods: m.gods.map(g => g.key), name: quizByKey && quizByKey[m.key] ? quizByKey[m.key].title : m.gods.map(g => g.name).join(' and '),
+        won: st.some(s => s.won), quiz: did('quiz'), frame: did('frame'), side_quest: did('work', 'side_quest'), other: did('frame', 'work', 'side_quest', 'site') };
+    });
+  }
+
   // ── What each way asks for, in words a student can act on ─────────────────
   // quest: the god's quest this student can see, { title, required } (or null). A required quest
   // (site 1 is Apollo's, P8) is named without the words "side quest".
@@ -113,7 +125,9 @@ module.exports = function registerGodRoutes(app, deps) {
       case 'frame': return opts.frameCountsForWeek && god.week !== null
         ? `Complete a Comprehension Connection from week ${god.week}.`
         : `Complete the ${frameTitle} Comprehension Connection, when your teacher assigns it.`;
-      case 'work': return sideQuest ? `${finish}, or write ${god.name} into a piece your teacher approves.`
+      // With the older pieces hidden (content/island_page.json) only the side quest is left of this way
+      case 'work': if (!page.show.pieces) return sideQuest ? `${finish}.` : `Finish ${god.name}'s side quest.`;
+        return sideQuest ? `${finish}, or write ${god.name} into a piece your teacher approves.`
         : `Write ${god.name} into a piece your teacher approves.`;
       case 'side_quest': return sideQuest ? `${finish}.` : `Finish ${god.name}'s side quest. It is not open yet.`;
       case 'site': return god.ways.includes('side_quest') ? `Write ${god.name} into another piece your teacher approves.`
@@ -135,8 +149,11 @@ module.exports = function registerGodRoutes(app, deps) {
     const quests = sideQuestTitles(student.class_period);
     const gods = content.gods.map(g => {
       const st = rules.godStatus(g, ev, opts);
+      // A god with no side quest (Apollo, Artemis, Poseidon) has nothing to offer here while the older pieces are hidden
+      const side = quests[g.key] && (page.show.pieces || !quests[g.key].required) ? quests[g.key] : null;
+      const offered = page.show.pieces ? st.ways : st.ways.filter(w => w.way !== 'work' || w.done || side);
       return Object.assign(face(g), { won: st.won, done: st.done, need: st.need,
-        ways: st.ways.map(w => ({ way: w.way, done: w.done, required: w.required, text: wayText(g, w.way, quests[g.key] || null, opts) })) });
+        ways: offered.map(w => ({ way: w.way, done: w.done, required: w.required, text: wayText(g, w.way, side, opts) })) });
     });
     return { total: gods.length, won_count: gods.filter(g => g.won).length, gods };
   }
@@ -270,5 +287,5 @@ module.exports = function registerGodRoutes(app, deps) {
     return n;
   }
 
-  return { list, mine, displayFor, wonBy, pinGods, setPinGods, setFrame, resetPeriod, content };
+  return { list, mine, mythsFor, displayFor, wonBy, pinGods, setPinGods, setFrame, resetPeriod, content };
 };

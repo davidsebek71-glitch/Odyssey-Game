@@ -22,6 +22,8 @@ const { countWords } = require('./island');
 const SETTING_KEYS = ['tokens_per_publish', 'visit_cap', 'visitor_points', 'author_points', 'min_response_words'];
 const MAX_RESPONSE = 3000;
 
+const page = require('../lib/island_page');   // which older features are hidden
+
 module.exports = function registerVoyageRoutes(app, deps) {
   const { authenticateToken, query, run, island, monsters, points, gods, settlement, relics } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
@@ -110,7 +112,7 @@ module.exports = function registerVoyageRoutes(app, deps) {
       }
       // The level of each student's settlement, shown beside the gods (launch set P7).
       // A name is shown only once the teacher has approved it.
-      if (settlement) {
+      if (settlement && page.show.settlement) {
         const levels = settlement.levelsFor();
         out.flatMap(a => a.members).concat(unassigned).forEach(m => {
           const l = levels[m.student_id];

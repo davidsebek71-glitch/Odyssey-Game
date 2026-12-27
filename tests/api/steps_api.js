@@ -54,7 +54,7 @@ const pass = async (tok, quizKey) => { const s = await call(tok, 'POST', `/quizz
   r = await call(A, 'GET', '/steps/mine');
   note(r.open && r.week === 1 && r.unlock.need === 2 && r.unlock.done === 0 && !r.unlock.unlocked && r.unlock.gods.map(g => g.name).join() === 'Zeus,Hera,Athena,Prometheus' && r.unlock.gods.every(g => !g.quiz && !g.other) && r.step === null && !('template' in r), 'a Test Period student sees it locked: two myths needed, none finished; the short answer carries no template or map');
   r = await call(A, 'PUT', '/steps/mine/1', { data: good });
-  note(r.status === 403 && /Finish two/.test(r.error), 'a locked step cannot be saved');
+  note(r.status === 403 && /Pass the quizzes for two/.test(r.error), 'a locked step cannot be saved');
 
   console.log('== finishing two myths unlocks it');
   await call(T, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });

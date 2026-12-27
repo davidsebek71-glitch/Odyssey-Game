@@ -406,6 +406,6 @@ module.exports = function registerQuizRoutes(app, deps) {
     return out;
   }
 
-  return { clusterStatus, quizStatus, quizState, resetPeriod, content, locks };
+  return { clusterStatus, quizStatus, quizState, listFor: me => mine(me).quizzes, resetPeriod, content, locks };
 };
 module.exports.loadQuizContent = loadQuizContent;

@@ -61,6 +61,6 @@
     Promise.all([get('/api/steps/mine'), get('/api/steps/playtests')]).then(function (a) { tests = (a[1] && a[1].playtests) || []; draw(a[0]); })
       .catch(function () { /* the island works without this box */ });
   }
-  load();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  // Started by island.html on the classic page only; the clean page has its own list (public/js/island_clean.js)
+  window.StepsCard = { start: function () { load(); document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); }); } };
 })();
