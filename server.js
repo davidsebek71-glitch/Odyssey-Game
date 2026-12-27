@@ -33,6 +33,15 @@ app.get(['/student.html', '/teacher.html', '/revenge_of_the_gods.html'], (req, r
   next();
 });
 
+// The hero journey log pages are closed (see requireTeacher below).
+app.get([
+  '/jason_voyage_log.html', '/jason_voyage_log_v9.html', '/hercules_12_labors.html',
+  '/theseus_road_to_labyrinth.html', '/perseus_flight_of_destiny.html'
+], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'public', 'journey_closed.html'));
+});
+
 app.use(express.static('public'));
 
 // Initialize database
@@ -40,6 +49,8 @@ let dbReady = false;
 initDatabase().then(() => {
   dbReady = true;
   console.log('✅ Database initialized');
+  console.log(`🔐 Teacher accounts: ${query('SELECT teacher_id FROM teachers').length}`);
+  if (!process.env.JWT_SECRET) console.error('❌ JWT_SECRET is NOT set. Sign-ins use a public default. Set it in Railway → Variables.');
 
   // Islands (Stage 1): load quest content from content/island_quests.json
   try { islandRoutes.loadQuestFile(); } catch (e) { console.error('❌ island quests:', e.message); }
@@ -550,6 +561,23 @@ function authenticateToken(req, res, next) {
   });
 }
 
+function requireTeacher(req, res, next) {
+  authenticateToken(req, res, () => {
+    if (!req.user || req.user.type !== 'teacher') {
+      return res.status(403).json({ error: 'Teachers only' });
+    }
+    next();
+  });
+}
+
+// ── Hero journey logs are closed to students ─────────────────────────────────
+// Jason, Hercules, Theseus and Perseus were built with no sign-in, so anyone could
+// read class lists and saved work, or change them. A signed-in teacher can still
+// use every address (records, unlocks, resets). Before students use these logs
+// again, the pages must send the student's token and each address must check it.
+// These lines must stay above the journey log routes and Athena grading.
+app.use(['/api/voyage-log', '/api/hercules-log', '/api/theseus-log', '/api/perseus-log'], requireTeacher);
+
 // ====================
 // ACHIEVEMENT TRACKING HELPERS
 // ====================
@@ -704,9 +732,17 @@ function getAchievementBonus(student_id, category) {
 // ====================
 
 // Teacher Registration
+// Open only while there is no teacher account yet (a new, empty site). After that it
+// is closed, unless TEACHER_SIGNUP_CODE is set on the server and the request sends it.
 app.post('/api/auth/teacher/register', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, signup_code } = req.body;
+
+    const hasTeacher = query('SELECT 1 FROM teachers LIMIT 1').length > 0;
+    const code = process.env.TEACHER_SIGNUP_CODE;
+    if (hasTeacher && !(code && signup_code === code)) {
+      return res.status(403).json({ error: 'Teacher registration is closed.' });
+    }
     
     // Check if teacher exists
     const existing = query('SELECT * FROM teachers WHERE email = ?', [email]);
@@ -14358,8 +14394,7 @@ app.post('/api/teacher/voyage-log-unlock', authenticateToken, (req, res) => {
 });
 
 // GET /api/teacher/voyage-log-unlock-status — returns all periods' unlock state
-// No auth required — this is read-only display state
-app.get('/api/teacher/voyage-log-unlock-status', (req, res) => {
+app.get('/api/teacher/voyage-log-unlock-status', requireTeacher, (req, res) => {
   try {
     const rows = query('SELECT class_period, unlocked_up_to FROM voyage_log_unlocks ORDER BY class_period');
     res.json({ unlocks: rows });
@@ -18850,7 +18885,7 @@ app.post('/api/teacher/hercules-log-unlock', authenticateToken, (req, res) => {
 });
 
 // GET /api/teacher/hercules-log-unlock-status — returns all periods' unlock state
-app.get('/api/teacher/hercules-log-unlock-status', (req, res) => {
+app.get('/api/teacher/hercules-log-unlock-status', requireTeacher, (req, res) => {
   try {
     const rows = query('SELECT class_period, unlocked_up_to FROM hercules_log_unlocks ORDER BY class_period');
     res.json({ unlocks: rows });
@@ -19144,7 +19179,7 @@ app.post('/api/teacher/theseus-log-unlock', authenticateToken, (req, res) => {
 });
 
 // GET /api/teacher/theseus-log-unlock-status — returns all periods' unlock state
-app.get('/api/teacher/theseus-log-unlock-status', (req, res) => {
+app.get('/api/teacher/theseus-log-unlock-status', requireTeacher, (req, res) => {
   try {
     const rows = query('SELECT class_period, unlocked_up_to FROM theseus_log_unlocks ORDER BY class_period');
     res.json({ unlocks: rows });
@@ -19519,7 +19554,7 @@ app.post('/api/teacher/perseus-log-unlock', authenticateToken, (req, res) => {
 });
 
 // GET /api/teacher/perseus-log-unlock-status — returns all periods' unlock state
-app.get('/api/teacher/perseus-log-unlock-status', (req, res) => {
+app.get('/api/teacher/perseus-log-unlock-status', requireTeacher, (req, res) => {
   try {
     const rows = query('SELECT class_period, unlocked_up_to FROM perseus_log_unlocks ORDER BY class_period');
     res.json({ unlocks: rows });
@@ -19656,7 +19691,7 @@ app.get('/api/perseus-log/status/:period', authenticateToken, (req, res) => {
 // ═══════════════════════════════════════════════════════════════════════════
 // ATHENA AI — STATUS CHECK (diagnostic)
 // ═══════════════════════════════════════════════════════════════════════════
-app.get('/api/athena-status', async (req, res) => {
+app.get('/api/athena-status', requireTeacher, async (req, res) => {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!apiKey) {
@@ -19717,7 +19752,9 @@ app.get('/api/athena-status', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════════════════
 async function athenaGradeHandler(req, res) {
   try {
-    const { student_name, question, answer, min_words, max_pts, is_revision, stop_title, stop_brief } = req.body;
+    const { student_name, question, answer, min_words, is_revision, stop_title, stop_brief } = req.body;
+    // The page says what an answer is worth; never trust more than 100 or less than 1.
+    const max_pts = Math.min(100, Math.max(1, Math.round(Number(req.body.max_pts)) || 10));
 
     if (!answer || !question) {
       return res.status(400).json({ error: 'question and answer required' });
@@ -19843,7 +19880,7 @@ ${answer}`
   }
 }
 // Register on all viewing guide routes
-app.post('/api/athena-grade', athenaGradeHandler);
+app.post('/api/athena-grade', requireTeacher, athenaGradeHandler);
 app.post('/api/theseus-log/athena-grade', athenaGradeHandler);
 app.post('/api/hercules-log/athena-grade', athenaGradeHandler);
 app.post('/api/perseus-log/athena-grade', athenaGradeHandler);
