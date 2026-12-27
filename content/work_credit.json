@@ -1,0 +1,10 @@
+{
+  "_readme": "Scores for work done on paper or in Google Classroom, brought into the game by the teacher (routes/credits.js). Each kind says what it is worth. scale true: the score is turned into points out of `points` (a 9 out of 12 on a 15-point item is 11). scale false: the score is the points, up to `max` for one entry. A frame is a Comprehension Connection (the list is content/gods.json, frames); a side quest is a god's side quest (content/island_quests.json, the quests whose key begins god_). Values: David, December 20, 2026.",
+  "kinds": {
+    "frame": { "label": "Comprehension Connection", "scale": true, "points": 15, "needs_item": true },
+    "side_quest": { "label": "Side quest", "scale": true, "points_by_old_value": { "10": 15, "15": 20 }, "needs_item": true },
+    "membean": { "label": "Membean", "scale": false, "max": 45, "needs_label": true },
+    "citizenship": { "label": "Citizenship", "scale": false, "max": 25, "needs_label": true }
+  },
+  "max_rows": 250
+}

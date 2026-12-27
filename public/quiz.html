@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quizzes — Odyssey to Olympus</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Launch set P5: reading quizzes. Same look as the island pages. */
+  :root { --gold: #f0c75e; --gold-dim: #b8860b; --violet: #a78bfa; --line: rgba(167,139,250,0.3); --text: #f3e8ff; --muted: #b9a8d9;
+          --panel: rgba(30, 18, 56, 0.9); --green: #6ee7a0; --red: #f87171; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', sans-serif; color: var(--text); background: linear-gradient(135deg, #0f0a1e, #1a0b2e 50%, #0f0a1e); min-height: 100vh; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+            background: rgba(20,10,40,0.85); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+  .topbar h1 { font-family: 'Cinzel', serif; font-size: 1.25rem; margin: 0; color: var(--gold); flex: 1; }
+  .btn { background: rgba(167,139,250,0.14); border: 1px solid var(--line); color: var(--text); padding: 8px 14px; border-radius: 8px;
+         cursor: pointer; text-decoration: none; display: inline-block; font: inherit; }
+  .btn:hover { border-color: var(--violet); }
+  .btn:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .btn.primary { background: linear-gradient(135deg, #d4a017, #a16207); border-color: #d4a017; color: #1a0b2e; font-weight: 700; }
+  .btn.small { padding: 5px 10px; font-size: 0.85rem; }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-family: 'Cinzel', serif; font-size: 1.05rem; color: var(--gold); margin: 0 0 10px; }
+  p { line-height: 1.5; margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .row .what { flex: 1; min-width: 180px; }
+  .row .name { font-weight: 600; }
+  .row .detail { font-size: 0.88rem; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+  .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .msg.good { border-color: var(--green); } .msg.bad { border-color: var(--red); }
+  .empty { text-align: center; padding: 40px; color: var(--muted); }
+  .chip { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--muted); color: var(--muted); white-space: nowrap; }
+  .chip.ready, .chip.in_progress { border-color: #fbbf24; color: #fbbf24; }
+  .chip.passed { border-color: var(--green); color: var(--green); }
+  .chip.cooldown, .chip.locked { border-color: var(--red); color: var(--red); }
+  fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 14px; background: var(--panel); min-width: 0; }
+  legend { font-weight: 600; padding: 0 6px; line-height: 1.45; float: left; width: 100%; margin-bottom: 10px; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 8px; cursor: pointer; clear: both; line-height: 1.4; }
+  .choice:hover { background: rgba(167,139,250,0.1); }
+  .choice input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: #d4a017; }
+  .hint { font-size: 0.85rem; color: var(--muted); clear: both; margin: 0 0 4px; }
+  .bar { position: sticky; bottom: 0; background: rgba(20,10,40,0.95); border-top: 1px solid var(--line); padding: 12px 16px; margin: 0 -16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .score { font-family: 'Cinzel', serif; font-size: 1.6rem; color: var(--gold); margin: 0 0 6px; }
+  ul.missed { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="btn small" href="/island.html" id="back-link">← My Island</a>
+  <h1>Quizzes</h1>
+</div>
+<main>
+  <div id="msg" aria-live="polite"></div>
+  <div id="main"><div class="empty">Loading…</div></div>
+</main>
+
+<script>
+const token = localStorage.getItem('token');
+if (!token) location.href = '/index.html';
+const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+let data = null;          // my quizzes and clusters
+let attempt = null;       // the attempt on screen (null on the list)
+let picked = {};          // questionId -> Set of choice numbers
+let retryTimer = null;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(k => { if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(k)); });
+  return e;
+}
+async function api(method, url, body) {
+  const r = await fetch('/api' + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (r.status === 401) { location.href = '/index.html'; throw new Error('Please log in again.'); }
+  if (!r.ok) { const err = new Error(d.error || 'Something went wrong. Try again.'); err.data = d; throw err; }
+  return d;
+}
+function say(text, good) {
+  document.getElementById('msg').replaceChildren(text ? el('div', { class: 'msg ' + (good ? 'good' : 'bad'), text }) : '');
+}
+const clock = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const pct = n => (Number.isInteger(n) ? n : n.toFixed(1)) + '%';
+const LOCKED_TEXT = 'Locked until the next school day, or until your teacher unlocks it.';
+
+// ── The list ────────────────────────────────────────────────────────────────
+const CHIP = { closed: 'Not open yet', ready: 'Open', in_progress: 'Started', cooldown: 'Reread first', locked: 'Locked', passed: 'Passed' };
+async function load() {
+  data = await api('GET', '/quizzes');
+  attempt = null; picked = {};
+  renderList();
+}
+function quizRow(q) {
+  const tries = q.attempts ? `Your attempts: ${q.scores.map(pct).join(', ')} · grade so far ${pct(q.average_percent)}` : null;
+  let detail, action = null;
+  if (q.state === 'passed') detail = `Grade ${pct(q.average_percent)} (the average of ${q.attempts} attempt${q.attempts === 1 ? '' : 's'}) · ${q.points_earned} of ${q.points} points`;
+  else if (q.state === 'closed') detail = tries || `${q.question_count} questions · ${q.points} points`;
+  else if (q.state === 'cooldown') detail = `Go back and reread. You can try again at ${clock(q.retry_at)}. ${tries}`;
+  else if (q.state === 'locked') detail = `${LOCKED_TEXT} ${tries}`;
+  else detail = tries || `${q.question_count} questions · ${q.points} points`;
+  if (q.state === 'ready' || q.state === 'in_progress') {
+    action = el('button', { class: 'btn small primary', onclick: () => start(q) }, q.state === 'in_progress' ? 'Continue' : q.attempts ? 'Try again' : 'Start');
+  }
+  return el('div', { class: 'row quiz-row', 'data-quiz': q.key, 'data-state': q.state },
+    el('div', { class: 'what' }, el('div', { class: 'name', text: q.title }), el('div', { class: 'detail', text: detail })),
+    el('span', { class: 'chip ' + q.state, text: CHIP[q.state] }), action);
+}
+function renderList() {
+  const main = document.getElementById('main');
+  document.getElementById('back-link').style.display = '';
+  const kids = [el('div', { class: 'card', id: 'rules' },
+    el('p', { style: 'margin:0', text: `Read first, then take the quiz. You pass with ${data.pass_percent}% or better on one attempt. Your grade is the average of all your attempts, and once you pass, the quiz is finished.` }))];
+  const weeks = [...new Set(data.quizzes.map(q => q.week))].sort((a, b) => (a === null) - (b === null) || a - b);
+  weeks.forEach(w => {
+    const quizzes = data.quizzes.filter(q => q.week === w);
+    const done = quizzes.filter(q => q.state === 'passed').length;
+    // Optional quizzes on extra reading get their own heading and no "x of y passed" count
+    const extra = w === null && quizzes.every(q => q.extra);
+    kids.push(el('div', { class: 'card week' + (extra ? ' extra' : ''), 'data-week': w === null ? '' : w },
+      el('h2', { text: extra ? 'Extra reading' : w === null ? 'Quizzes' : `Week ${w}` }),
+      el('div', { class: 'muted week-count', style: 'font-size:0.9rem;margin-bottom:4px', text: extra
+        ? 'Optional. These are on extra reading: they earn points like any quiz, and nothing on your island waits on them.'
+        : done === quizzes.length ? `All ${quizzes.length} passed ✓` : `${done} of ${quizzes.length} passed` }),
+      ...quizzes.map(quizRow)));
+  });
+  if (!data.quizzes.length) kids.push(el('div', { class: 'empty', text: 'No quizzes yet.' }));
+  main.replaceChildren(...kids);
+  // When a cool-down ends, show the quiz as open again (no request needed until then)
+  clearTimeout(retryTimer);
+  const next = data.quizzes.filter(q => q.state === 'cooldown').map(q => new Date(q.retry_at).getTime()).sort((a, b) => a - b)[0];
+  if (next) retryTimer = setTimeout(() => { if (!attempt) load().catch(() => {}); }, Math.max(1000, next - Date.now() + 1000));
+}
+
+// ── Taking a quiz ───────────────────────────────────────────────────────────
+async function start(q) {
+  say('');
+  try {
+    const r = await api('POST', `/quizzes/${encodeURIComponent(q.key)}/start`);
+    attempt = r.attempt; picked = {};
+    renderAttempt();
+    window.scrollTo(0, 0);
+  } catch (e) { await load().catch(() => {}); say(e.message, false); }
+}
+const answered = () => attempt.questions.filter(q => picked[q.id] && picked[q.id].size > 0).length;
+function renderAttempt() {
+  const main = document.getElementById('main');
+  document.getElementById('back-link').style.display = 'none';      // leaving mid-quiz is fine (the attempt is kept), but not by accident
+  const count = el('span', { class: 'muted', id: 'answered' });
+  const submit = el('button', { class: 'btn primary', id: 'hand-in', onclick: handIn }, 'Hand in');
+  const refresh = () => {
+    const n = answered();
+    count.textContent = `${n} of ${attempt.questions.length} answered`;
+    submit.disabled = n < attempt.questions.length;
+  };
+  const fields = attempt.questions.map((q, n) => {
+    const many = q.kind === 'many';
+    return el('fieldset', { class: 'question', 'data-question': q.id },
+      el('legend', { text: `${n + 1}. ${q.text}` }),
+      many ? el('p', { class: 'hint', text: 'Choose every answer that is right. All of them are needed for the point.' }) : null,
+      q.options.map(o => {
+        const input = el('input', { type: many ? 'checkbox' : 'radio', name: q.id, value: String(o.i) });
+        input.addEventListener('change', () => {
+          const set = many ? (picked[q.id] || new Set()) : new Set();
+          if (input.checked) set.add(o.i); else set.delete(o.i);
+          picked[q.id] = set; refresh();
+        });
+        return el('label', { class: 'choice' }, input, el('span', { text: o.text }));
+      }));
+  });
+  main.replaceChildren(
+    el('div', { class: 'card' }, el('h2', { id: 'quiz-title', text: `${attempt.title} quiz` }),
+      el('p', { class: 'muted', style: 'margin:0', text: `${attempt.questions.length} questions. Answer them all, then hand it in. You pass with ${attempt.pass_percent}% or better.` })),
+    ...fields,
+    el('div', { class: 'bar' }, submit, count, el('span', { class: 'muted', id: 'hand-in-msg', 'aria-live': 'polite' })));
+  refresh();
+}
+async function handIn() {
+  const btn = document.getElementById('hand-in'), msg = document.getElementById('hand-in-msg');
+  btn.disabled = true; msg.textContent = 'Handing in…';
+  const answers = {};
+  attempt.questions.forEach(q => { answers[q.id] = [...(picked[q.id] || [])]; });
+  try {
+    const r = await api('POST', `/quizzes/attempts/${attempt.attempt_id}/submit`, { answers });
+    renderResult(r);
+    window.scrollTo(0, 0);
+  } catch (e) { msg.textContent = e.message; btn.disabled = answered() < attempt.questions.length; }
+}
+
+// ── The result ──────────────────────────────────────────────────────────────
+function renderResult(r) {
+  const res = r.result, q = r.quiz;
+  attempt = null; picked = {};
+  document.getElementById('back-link').style.display = '';
+  const kids = [el('h2', { text: `${res.title} quiz` }),
+    el('p', { class: 'score', id: 'score', text: `${res.correct} of ${res.total} · ${pct(res.percent)}` })];
+  if (res.passed) {
+    kids.push(el('p', { id: 'outcome', text: 'You passed.' }));
+    kids.push(el('p', { id: 'grade', text: q.attempts === 1
+      ? `Your grade is ${pct(q.average_percent)}. You earned ${res.points_awarded} of ${q.points} points.`
+      : `Your grade is ${pct(q.average_percent)}, the average of your ${q.attempts} attempts (${q.scores.map(pct).join(', ')}). You earned ${res.points_awarded} of ${q.points} points.` }));
+    const cluster = (r.clusters || []).find(c => c.passed && c.quiz_count > 0 && data && (data.clusters.find(d => d.key === c.key) || {}).passed === false);
+    if (cluster) kids.push(el('p', { id: 'cluster-done', text: `That was the last quiz of the ${cluster.title}. Go back to your island to see what opened.` }));
+  } else {
+    kids.push(el('p', { id: 'outcome', text: `Not passed yet. You need ${data ? data.pass_percent : 80}% or better on one attempt.` }));
+    kids.push(el('p', { id: 'what-next', text: q.state === 'locked' ? `That was your second try today. ${LOCKED_TEXT}`
+      : q.state === 'cooldown' ? `Go back and reread. You can try again at ${clock(q.retry_at)}.`
+      : 'Go back and reread, then try again.' }));
+  }
+  if (res.missed.length) kids.push(el('div', { id: 'missed' },
+    el('div', { class: 'muted', text: res.passed ? 'You missed:' : 'Look for these in the reading:' }),
+    el('ul', { class: 'missed' }, res.missed.map(m => el('li', { text: m.text })))));
+  kids.push(el('div', { style: 'margin-top:14px;display:flex;gap:10px;flex-wrap:wrap' },
+    el('button', { class: 'btn primary', id: 'to-list', onclick: () => load().catch(e => say(e.message, false)) }, 'Back to quizzes'),
+    el('a', { class: 'btn', href: '/island.html' }, 'My Island')));
+  document.getElementById('main').replaceChildren(el('div', { class: 'card', id: 'result' }, kids));
+}
+
+load().catch(e => document.getElementById('main').replaceChildren(el('div', { class: 'empty', text: e.message })));
+
+// Keep the list current without a reload, gently: one small request when the student comes back
+// to this tab, and about once a minute only while a quiz is locked (waiting on the teacher).
+// Never while a quiz is being taken or a result is on screen.
+let lastCheckAt = Date.now();
+const onList = () => !attempt && !document.getElementById('result') && data;
+async function check() {
+  if (document.hidden || !onList()) return;
+  lastCheckAt = Date.now();
+  try { const fresh = await api('GET', '/quizzes'); if (onList() && JSON.stringify(fresh) !== JSON.stringify(data)) { data = fresh; renderList(); } } catch (e) {}
+}
+const CHECK_SPREAD = 0.8 + Math.random() * 0.4;
+setInterval(() => {
+  if (onList() && data.quizzes.some(q => q.state === 'locked') && Date.now() - lastCheckAt >= 60000 * CHECK_SPREAD) check();
+}, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheckAt > 10000) check(); });
+</script>
+</body>
+</html>
