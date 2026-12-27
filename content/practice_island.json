@@ -1,146 +1,315 @@
 {
   "_readme": [
-    "The practice island: one finished island to play, with a founding trouble, three challenges and an ending. It is the model of what every student is building.",
-    "Served by routes/practice.js to public/practice_island.html. The answers in this file never leave the server.",
-    "open_to: 'teacher' = only the teacher can open it (from the Toolbox on the teacher dashboard). 'everyone' = students can open /practice_island.html too.",
-    "Each site has a story part (what the visitor reads), one puzzle whose answer is in that story part, and a relic the visitor carries to the ending.",
-    "Puzzle types: 'path' (a choice at each step; a wrong choice sends the visitor back to the beach), 'sum' (pick exactly `pick` stones that add up to `target`), 'dials' (set each wheel), 'order' (the ending: place the relics in order).",
-    "The puzzle forms follow David's own side quests: the choices of Hearth of Hestia and the log crossing of Panacea's Remedy."
+    "The model island: one finished island to play, built the way every student builds theirs (DESIGN_REVIEW_2026-12-26). Served by routes/practice.js to public/practice_island.html.",
+    "Five places in a fixed order: 1 a choice, 2 a puzzle, 3 the choice comes back, 4 the truth, 5 the final challenge, a decision and two endings. A visitor may go back to a finished place at any time; the first choice cannot be changed without starting over.",
+    "open_to: 'everyone' = any student who is logged in. 'teacher' = only the teacher.",
+    "Each of the first four places leaves one journal entry. The finale uses three of them, and the fourth matters to the last decision.",
+    "Puzzle types: 'sum' (choose exactly `pick` stones that add up to `target`), 'word' (type a word; capitals, spaces and punctuation do not matter), 'dials' (set each wheel), 'order' (put journal entries in order).",
+    "Answers, journal entries, what a choice leads to and the endings stay on the server until the visitor reaches them. `notes` are sent to the teacher only."
   ],
-  "open_to": "teacher",
+  "open_to": "everyone",
   "title": "The Sleeping Island",
-  "author": "A practice island",
   "trouble": "The hearth fire in the middle of my island has gone out. Everyone who lives here fell asleep where they stood, and they will not wake until someone lights it again.",
-  "arrival": [
-    "Your boat scrapes onto a grey beach. No gulls. No voices.",
-    "A fishing net hangs half mended on its frame, the needle still pushed through it. A cup sits on a wall, full of rain.",
-    "Up the hill, where a fire should be, there is a ring of cold stones. Someone has cut words into the nearest one:",
-    "BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES."
-  ],
-  "sleep": "Your eyes grow heavy. You sit down for a moment, only a moment. When you wake you are lying on the grey beach beside your boat, and the tide has turned.",
-  "sites": [
+  "places": [
     {
       "key": "yard",
       "name": "The Potter's Yard",
-      "x": 24, "y": 62,
-      "story_title": "The potter's tablet",
+      "x": 24,
+      "y": 73,
       "story": [
-        "The potter is asleep at her wheel with one hand still wet. A lump of clay has dried into the shape of her fingers.",
-        "Beside her lies a wax tablet, written in a hurry:",
-        "\"The fire bowl is finished. It is cooling on the drying rock on the far side of the reed marsh. If I am not the one to fetch it, remember what the marsh taught me.",
-        "Reeds that whisper are leaning toward deep water. Still water hides what bites. And nothing kind has ever called my name out of the fog.",
-        "Walk where the water moves and the ground is stony, and keep your eyes on your feet.\""
+        "Your boat scrapes onto a grey beach. No gulls. No voices. A net hangs half mended on its frame, the needle still pushed through it.",
+        "Up the path, a potter is asleep at her wheel. Frost has crept over the jars beside her, but not over her. In her lap she holds a black clay bowl, and in the bowl glows one red coal, the last fire on the island.",
+        "Her lips are moving. You bend close. \"So cold,\" she says, without waking.",
+        "Words are pressed into the rim of the bowl:",
+        "MADE TO HOLD THE HEARTH FIRE.",
+        "You could carry the bowl up the hill with its coal still burning. Or you could tip the coal into the little stove at her feet, where it would warm her, and take the bowl empty."
       ],
-      "notes": "Puzzle type: choose your path. The story part gives three warnings, and each choice tests one of them. A careless reader ends up back on the beach.",
-      "puzzle": {
-        "type": "path",
-        "prompt": "Cross the reed marsh and bring back the bowl.",
-        "start": "edge",
-        "nodes": {
-          "edge": {
-            "text": "At the edge of the marsh the way splits. On the left, tall reeds lean together and whisper. On the right, a line of flat stones crosses a shallow stream that chatters as it runs.",
-            "choices": [
-              { "label": "Push through the whispering reeds", "to": "reeds" },
-              { "label": "Cross on the stones in the running stream", "to": "pool" }
+      "choice": {
+        "prompt": "What do you do?",
+        "options": [
+          {
+            "key": "took",
+            "label": "Take the bowl and the burning coal",
+            "result": [
+              "You lift the bowl out of her hands. The coal lights the path ahead of you like a small red eye.",
+              "Behind you, the potter pulls her arms in close. Frost begins to climb the legs of her stool."
             ]
           },
-          "reeds": { "fail": true, "text": "The reeds close behind you. The mud turns to water, the water climbs to your knees, then to your chest. The whispering sounds very much like a lullaby." },
-          "pool": {
-            "text": "The stream runs out into a wide pool, as still as glass. A plank bridge goes straight across the middle of it. A longer way goes around the edge, through quick, noisy shallows over gravel.",
-            "choices": [
-              { "label": "Take the bridge across the still pool", "to": "bridge" },
-              { "label": "Go the long way through the noisy shallows", "to": "fog" }
+          {
+            "key": "left",
+            "label": "Leave the coal to warm her, and take the empty bowl",
+            "result": [
+              "The coal drops into the stove, and the stove ticks as it warms. The potter's shoulders come down.",
+              "The path up the hill is dark, and the bowl in your hands is already cold."
             ]
-          },
-          "bridge": { "fail": true, "text": "Halfway across, the plank dips. Something in the still water brushes your ankle, cold and quick. Your leg goes numb, and then the rest of you." },
-          "fog": {
-            "text": "Fog comes in off the sea until you can see nothing but grey. From somewhere to your left a warm voice calls your name. It sounds like someone you know. Below you, you can just make out your own feet on stony ground.",
-            "choices": [
-              { "label": "Turn toward the voice", "to": "voice" },
-              { "label": "Watch your feet and keep walking", "to": "rock" }
-            ]
-          },
-          "voice": { "fail": true, "text": "You take three steps toward the voice. It calls again, farther off, and the ground under you is no longer stony." },
-          "rock": { "win": true, "text": "The fog thins. On a flat rock ahead of you sits a clay bowl, black inside and still faintly warm from the kiln." }
-        }
+          }
+        ]
       },
-      "relic": { "key": "bowl", "name": "The Ember Bowl", "line": "A black-glazed bowl made to carry a coal without burning the hand.", "icon": "🏺" }
+      "entry": {
+        "key": "bowl",
+        "icon": "🏺",
+        "name": "The Fire Bowl",
+        "line": "A black clay bowl, made to hold the hearth fire."
+      },
+      "notes": "Place 1, the first choice. Neither action is wrong: one helps the island sooner, the other helps the person in front of you. Each has a gain and a cost the player can see right away. The net on the beach is a clue for Place 3."
     },
     {
       "key": "stair",
       "name": "The Olive Stair",
-      "x": 73, "y": 30,
-      "story_title": "The grove-keeper's list",
+      "x": 70,
+      "y": 29,
       "story": [
-        "A stair of loose stones climbs the cliff to an old olive tree. At the bottom the grove-keeper lies asleep with a list crushed in his fist.",
-        "\"The tree gives her dry wood only to the one who arrives on the hundredth step. Not the ninety-ninth. Not the hundred and first.",
-        "The stair cheats. Some stones carry you up. Some slide you back down.",
-        "I use six stones, and I never stand on the same stone twice.\""
+        "Above the yard, a stair of loose stones climbs the cliff to an old olive tree. A man sleeps on the lowest stone with his cheek on a sack of leaves. Someone has painted on the sack: GROVE-KEEPER'S. HANDS OFF.",
+        "Every stone in the stair has a number cut into it. You step on one marked 12, and it groans and carries you up twelve steps at once. You step on one marked −5. It slides you back down and drops you beside the sleeping man.",
+        "A note is pinned to his sleeve.",
+        "\"For whoever climbs after me. The tree gives dry wood only to someone standing on the fiftieth step. Not the forty-ninth. I have tried.",
+        "Use three stones, no more. Each stone will carry you once, and then it must rest.",
+        "Everything on this island takes its turn. The stones take turns. The tree gives one branch and then waits. We keep the hearth the same way, one house each night, around and around. It is a good rule. It has never failed us.\"",
+        "You look up the hill, at the cold black ring where the fire should be."
       ],
-      "notes": "Puzzle type: reach the number. This is the log crossing from Panacea's Remedy with new numbers. The story part gives the three rules: six stones, each used once, exactly one hundred.",
       "puzzle": {
         "type": "sum",
-        "prompt": "Choose your stones. Each one moves you up or down the stair by the number cut into it.",
-        "stones": [38, -12, 52, 45, -20, -7, 9, 23, 31, -16, 13, 64],
-        "pick": 6,
-        "target": 100,
-        "miss": "You reach the top on the wrong step. The tree's branches stay shut, and the stones rattle back to the bottom."
+        "prompt": "Choose three stones that carry you to step 50.",
+        "stones": [
+          27,
+          12,
+          -8,
+          40,
+          19,
+          -5,
+          31,
+          16
+        ],
+        "pick": 3,
+        "target": 50,
+        "hint": "Try going past 50 with two big stones. Which stone would bring you back down to it?",
+        "miss": "The tree does not stir. The stones rattle back to the bottom. You were not on the fiftieth step.",
+        "win": [
+          "The third stone sets you level with the lowest branch. The tree lowers one dry stick into your hands, then folds its leaves as if it has finished for the day."
+        ]
       },
-      "relic": { "key": "tinder", "name": "The Olive Tinder", "line": "A bundle of dry olive wood that catches from a single spark.", "icon": "🌿" }
+      "entry": {
+        "key": "branch",
+        "icon": "🌿",
+        "name": "The Olive Branch",
+        "line": "Dry wood to feed a fire. The tree gives one, then waits its turn."
+      },
+      "notes": "Place 2, a discovery and a puzzle. The note gives the puzzle's three rules, and it also teaches the rule the whole island lives by: everyone takes turns. That rule is the cause of the trouble."
+    },
+    {
+      "key": "marsh",
+      "name": "The Reed Marsh",
+      "x": 68,
+      "y": 53,
+      "before": {
+        "took": [
+          "The path drops into a marsh, and now you are glad of the coal. Its red light finds the flat stones hidden under the black water, and you cross with dry feet.",
+          "Halfway over, you hear the potter's voice, thin and far behind you. \"Why is it so cold?\" Nobody answers her.",
+          "By the time you reach the far bank, the coal has burned down to ash. The bowl is empty after all."
+        ],
+        "left": [
+          "The path drops into a marsh, and you have no light to cross it. You feel for each stone with your foot. Twice you guess wrong and go in up to your waist.",
+          "Halfway over, a lamp comes bobbing along behind you. It is the potter, walking in her sleep, warm enough now to stand. She holds the lamp high until you reach the bank.",
+          "Then she turns around and goes home, without once opening her eyes."
+        ]
+      },
+      "story": [
+        "On the bank stands a tall post, worn smooth by hands. Words run around the top:",
+        "WE PROMISE HESTIA, WHO KEEPS THE HEARTH: ONE HOUSE, ONE NIGHT, ONE LOG.",
+        "Under the words are rows of small carved marks, one for each night. The bowl is the potter. The leaf is the grove-keeper. The star must be the lamp-keeper, whose tower stands over the trees. The knot is the netmaker.",
+        "You run your thumb along the last row. Bowl, leaf, star, knot. Bowl, leaf, star, knot. Bowl, leaf, star.",
+        "After that, the wood is bare."
+      ],
+      "puzzle": {
+        "type": "word",
+        "prompt": "Who missed their night at the hearth? Type their job.",
+        "answers": [
+          "netmaker",
+          "netmakers",
+          "thenetmaker"
+        ],
+        "hint": "The marks always come in the same order. What should come after the star, and whose mark is it?",
+        "miss": "That does not fit the marks. Check your spelling, then look at the last row again.",
+        "win": [
+          "The netmaker. You think of the net on the beach, half mended, with the needle still pushed through it."
+        ]
+      },
+      "entry": {
+        "key": "promise",
+        "icon": "🪢",
+        "name": "The Promise",
+        "line": "One house, one night, one log. The netmaker's mark is missing."
+      },
+      "notes": "Place 3, the first choice comes back. The opening passage is different for each choice, about 60 words each. Everything after it is the same, so the author wrote only one extra passage. Play it twice to see both."
     },
     {
       "key": "tower",
       "name": "The Lamp Tower",
-      "x": 58, "y": 76,
-      "story_title": "The lamp-keeper's journal",
+      "x": 57,
+      "y": 77,
       "story": [
-        "The tower door is held shut by three bronze wheels, one above another, each ringed with small pictures. The lamp-keeper sleeps against the wall with her journal open on her knee.",
-        "\"First night. The hearth burned low. A grey owl sat on the tower roof and would not leave. The gulls were silent.",
-        "Second night. The hearth is lower. At noon a dolphin threw itself onto the rocks under the tower. We carried it back to the sea. No fish in the nets.",
-        "Third night. The hearth is only embers. I looked up and counted one star over the door, and nothing else in the whole sky. No moon.",
-        "I have set the wheels to what came to the tower, top to bottom, first night to last, so that someone who reads carefully can get in and take the striking stone. I am so tired.\""
+        "Three bronze wheels hold the tower door shut, one above another, each ringed with small pictures. The lamp-keeper sleeps against the wall with her journal open on her knee.",
+        "\"First night. The hearth burned low. It was the netmaker's turn, but his boat had not come in, and the sea was rough. A grey owl sat on the tower roof and would not leave. The gulls were silent.",
+        "Second night. Lower still. I said it was not my turn. The potter said it was not hers. The grove-keeper said a rule is a rule. A dolphin threw itself onto the rocks under the tower, and we carried it back to the sea. There were no fish.",
+        "Third night. Only embers. All of us stood around the hearth with our arms full of wood, and nobody moved, because it was the netmaker's turn. When I came home there was one star over my door. No moon.",
+        "I can hardly keep my eyes open. I have set the wheels to what came to the tower, top to bottom, first night to last. The striking stone is inside.",
+        "Whoever you are, you will think this was the netmaker's fault. We told ourselves that too.\""
       ],
-      "notes": "Puzzle type: set the wheels. The answer is spread across three journal entries, and each entry also names something that did not come, to catch a reader who skims.",
       "puzzle": {
         "type": "dials",
         "prompt": "Set the three wheels, top to bottom.",
-        "options": [
-          { "key": "owl", "label": "Owl", "icon": "🦉" },
-          { "key": "gull", "label": "Gull", "icon": "🕊️" },
-          { "key": "dolphin", "label": "Dolphin", "icon": "🐬" },
-          { "key": "fish", "label": "Fish", "icon": "🐟" },
-          { "key": "star", "label": "Star", "icon": "⭐" },
-          { "key": "moon", "label": "Moon", "icon": "🌙" }
-        ],
         "dials": 3,
-        "answer": ["owl", "dolphin", "star"],
-        "miss": "The wheels grind and stop. The door does not move."
+        "options": [
+          {
+            "key": "gull",
+            "label": "Gull",
+            "icon": "🕊️"
+          },
+          {
+            "key": "owl",
+            "label": "Owl",
+            "icon": "🦉"
+          },
+          {
+            "key": "fish",
+            "label": "Fish",
+            "icon": "🐟"
+          },
+          {
+            "key": "dolphin",
+            "label": "Dolphin",
+            "icon": "🐬"
+          },
+          {
+            "key": "moon",
+            "label": "Moon",
+            "icon": "🌙"
+          },
+          {
+            "key": "star",
+            "label": "Star",
+            "icon": "⭐"
+          }
+        ],
+        "answer": [
+          "owl",
+          "dolphin",
+          "star"
+        ],
+        "hint": "Take one night at a time. What came to the tower? Skip anything that was silent or missing.",
+        "miss": "The wheels grind and stop. The door does not move.",
+        "win": [
+          "The wheels settle with a low note, and the door swings in. On a shelf lies one dark stone. Someone has scratched four words into it: WE ALL SAW IT."
+        ]
       },
-      "relic": { "key": "flint", "name": "The Striking Stone", "line": "A flint from the lamp tower that throws a white spark.", "icon": "🪨" }
+      "entry": {
+        "key": "stone",
+        "icon": "🪨",
+        "name": "The Striking Stone",
+        "line": "Its white spark can wake a fire. Scratched on it: WE ALL SAW IT."
+      },
+      "notes": "Place 4, the truth. The player arrives thinking the netmaker is to blame. The journal changes the meaning of clues they already have. Each night also names something that did not come, to catch a reader who skims."
     }
   ],
-  "ending": {
+  "finale": {
+    "key": "hearth",
     "name": "The Cold Hearth",
-    "x": 46, "y": 44,
-    "locked": "The ring of stones is cold. You have nothing yet to put in it. The carving says: BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES.",
+    "x": 42,
+    "y": 43,
     "story": [
-      "The ring of stones has three hollows worn into it, side by side, each one black with old smoke.",
-      "The carving runs above them: BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES."
+      "At the top of the hill lies a ring of cold stones. Wood is scattered all around it, whole armfuls, dropped where people stood. There is enough here to burn for a month.",
+      "Three hollows are worn into the ring. A carving runs above them:",
+      "FIRST WHAT HOLDS. THEN WHAT FEEDS. LAST WHAT WAKES."
     ],
-    "notes": "The ending uses every relic. The order comes from the carving the visitor read on arrival, so the first thing they saw is the last thing they need.",
     "puzzle": {
       "type": "order",
-      "prompt": "Place what you carry into the three hollows, first to last.",
-      "answer": ["bowl", "tinder", "flint"],
-      "miss": "The spark falls on bare stone and dies. Read the carving again."
+      "prompt": "Choose three discoveries from your journal and place them, first to last.",
+      "answer": [
+        "bowl",
+        "branch",
+        "stone"
+      ],
+      "hint": "Every journal entry says what the thing does. Look for the words hold, feed and wake.",
+      "miss": "Nothing catches. Read the carving again, then read your journal.",
+      "win": [
+        "The spark jumps. A thread of smoke, then a flame no taller than your thumb. In a minute the whole island will wake.",
+        "You look at the wood on the ground. You think of the post by the marsh, with its bare place where a mark should be. When these people open their eyes, they will want to know what happened, and you are the only one who has read all of it."
+      ]
     },
-    "resolution": [
-      "You set the bowl in the first hollow, lay the olive wood inside it, and strike the stone. One white spark. A thread of smoke. Then flame.",
-      "All over the island, people breathe in at the same moment. The potter's wheel begins to turn. The lamp-keeper opens her eyes and finishes writing her sentence.",
-      "The bowl has cracked in the heat. The wood is burning. The stone is too hot to lift. Nothing you brought here can leave with you.",
-      "The fire is small, and it will need feeding every night, by someone. The islanders look at one another, and then they begin to argue about whose turn it is, which is how it went out the first time.",
-      "You push your boat off the grey beach. Behind you, the island is noisy again."
-    ],
-    "cost": "What it cost: the three relics stay in the hearth."
-  }
+    "decision": {
+      "prompt": "What do you do?",
+      "options": [
+        {
+          "key": "mark",
+          "label": "Carve the missing mark, so no one is blamed, and slip away"
+        },
+        {
+          "key": "tell",
+          "label": "Stay, and read them the lamp-keeper's last page"
+        }
+      ]
+    },
+    "endings": {
+      "mark": {
+        "title": "The fire burns tonight",
+        "first": {
+          "took": "You pass the potter's yard on your way down. She is awake, rubbing fingers that have gone blue, and she does not look up.",
+          "left": "You pass the potter's yard on your way down. She is awake, warming her hands at the stove. She lifts one of them to you, like someone who has seen you before."
+        },
+        "text": [
+          "At the marsh you cut a knot into the bare wood. It is a good knot. Nobody will ever know.",
+          "From your boat you hear the island wake up. Someone laughs. Someone shouts that the row is full, so the promise was kept, and it must have been a strange winter's sleep and nothing more. Out past the rocks, a small sail turns toward the light. The netmaker is coming home, and nobody is angry with him.",
+          "You are a long way out when you look back for the last time. The fire has burned low. Four people are standing around it with their arms full of wood, waiting to see whose turn it is."
+        ]
+      },
+      "tell": {
+        "title": "The fire will be kept",
+        "first": {
+          "took": "They come up the hill one by one. The potter is last. Her fingers are blue, and she looks at you as if she remembers you from a bad dream.",
+          "left": "They come up the hill one by one. The potter is first, with her lamp still lit. She looks at you as if you have met before."
+        },
+        "text": [
+          "You read the page aloud. The lamp-keeper covers her face. The grove-keeper says that a rule is a rule, but he says it quietly. For a while they are all angry, mostly with you.",
+          "Then the potter bends down and picks up a log. It is not her turn. She puts it on the fire.",
+          "Before you leave, someone has taken a knife to the post by the marsh. Under the old promise there is a new line:",
+          "AND IF THE FIRE IS LOW, WHOEVER SEES IT.",
+          "Out past the rocks, a small sail turns toward the light. Nobody thanks you. Behind you, all the way down to the beach, you can hear wood being stacked."
+        ]
+      }
+    },
+    "notes": "Place 5. The challenge uses three journal entries. The fourth, the promise, is what the last decision is about. Both endings light the fire. Only one fixes the reason it went out."
+  },
+  "made": [
+    {
+      "label": "The founding trouble",
+      "text": "The fire is out and everyone is asleep. The player knows what is wrong from the start, but not why."
+    },
+    {
+      "label": "A choice with no wrong answer",
+      "text": "Help the island sooner, or help the potter now. You could defend either one."
+    },
+    {
+      "label": "The choice comes back",
+      "text": "At the marsh, you met a different scene depending on what you did with the coal. The author wrote two short passages, and both lead to the same post."
+    },
+    {
+      "label": "A clue hidden in plain sight",
+      "text": "The half-mended net is in the very first paragraph. It means nothing until Place 3."
+    },
+    {
+      "label": "A journal that matters",
+      "text": "Three discoveries light the fire. The fourth tells you what the last choice is really about."
+    },
+    {
+      "label": "A myth, changed",
+      "text": "Hestia is the Greek goddess of the hearth. The author borrowed her, then asked a new question: what if people kept a promise to her so exactly that they forgot what it was for?"
+    }
+  ],
+  "discuss": [
+    "Where did you first get curious?",
+    "What detail did you miss the first time?",
+    "Did the puzzles feel fair? What in the story made them fair?",
+    "How did the author prepare you for the ending?",
+    "Which first choice would you defend, and why?"
+  ]
 }

@@ -189,3 +189,10 @@ How hand-done work gets into the game [David, December 22, 2026]: the teacher br
 - **The island card** names each myth's quiz, its Comprehension Connection and its side quest by title.
 - A side quest already approved as a piece on the island is counted with no more points.
 - Tests: `credits_api`, `credits_ui`.
+
+## The model island (#23)
+
+`content/practice_island.json`, `routes/practice.js`, `public/practice_island.html`. One finished island in the shape every
+student builds: five places in order, a first choice that comes back at place 3, a journal of four discoveries, a last
+decision and two endings. Open to every logged-in student (`open_to` in the content file). Nothing is stored on the server.
+Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `stage4a_ui` to run before it in the same run.

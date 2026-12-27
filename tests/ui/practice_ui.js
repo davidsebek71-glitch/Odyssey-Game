@@ -1,122 +1,108 @@
-// The practice island, browser test: the teacher opens it from the Toolbox and plays it from the
-// grey beach to the lit hearth, with one wrong turn at each challenge on the way.
+// The model island, browser test: a student plays it start to finish, leaves and comes back, goes
+// back to a finished place, plays again the other way; the teacher sees the notes.
 const ENV = require('../lib/env');
 const { chromium } = require('playwright');
 const SC = ENV.SHOTS + '/practice_shots';
 require('fs').mkdirSync(SC, { recursive: true });
 const B = ENV.BASE;
-const call = async (t, m, p, b) => (await fetch(B + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
-const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: ENV.PASSWORD })).token;
+const login = async (k, e) => (await (await fetch(`${B}/api/auth/${k}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, password: ENV.PASSWORD }) })).json()).token;
 const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ ') + m); };
 
 (async () => {
-  const T = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local');
-  const br = await chromium.launch();
-  const pages = [];
-  async function open(tok, type, url, viewport = { width: 1366, height: 900 }) {
+  const T = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local'), C = await login('student', 'stuC@test.local');
+  const br = await chromium.launch(); const pages = [];
+  const sign = (p, tok, type) => p.evaluate(([t, ty]) => { localStorage.setItem('token', t); localStorage.setItem('userType', ty); if (ty === 'teacher') localStorage.setItem('user', JSON.stringify({ name: 'Test Teacher', type: 'teacher' })); }, [tok, type]);
+  async function open(tok, type, url, viewport = { width: 1366, height: 768 }) {
     const ctx = await br.newContext({ viewport }); const p = await ctx.newPage(); p.setDefaultTimeout(15000);
-    p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); });
-    p.on('dialog', d => d.accept());
-    await p.goto(B + '/index.html'); await p.evaluate(([t, ty]) => { localStorage.setItem('token', t); localStorage.setItem('userType', ty);
-      if (ty === 'teacher') localStorage.setItem('user', JSON.stringify({ name: 'Test Teacher', type: 'teacher' })); }, [tok, type]);
-    await p.goto(B + url); pages.push(p); return p;
+    p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); }); p.on('dialog', d => d.accept());
+    await p.goto(B + '/index.html'); await sign(p, tok, type); await p.goto(B + url); pages.push(p); return p;
   }
+  const txt = (p, s) => p.textContent(s);
+  const turn = async (p, d, key) => { for (let i = 0; i < 7 && (await p.getAttribute('#wheel-' + d, 'data-key')) !== key; i++) await p.locator('.wheel').nth(d).locator('.next').click(); };
+  const stones = async (p, L) => { for (const l of L) await p.locator('.stone', { hasText: l }).first().click(); };
 
-  // ── The door in the teacher portal
-  const t = await open(T, 'teacher', '/teacher.html');
-  await t.waitForSelector('#th-waiting');
-  await t.getByRole('button', { name: /Toolbox/ }).first().click();
-  await t.waitForSelector('#th-toolbox');
-  const door = t.locator('#th-toolbox a', { hasText: 'Play the practice island' });
-  check((await door.count()) === 1 && (await door.getAttribute('href')) === '/practice_island.html', 'the Toolbox on the teacher dashboard has "Play the practice island"');
-  await door.click();
-  await t.waitForSelector('#step-ashore');
-  check(/an island someone built for you to play/.test(await t.textContent('#arrival')) && /Every answer is in something you can read/.test(await t.textContent('#arrival')), 'it opens on a card that says what the island is and that every answer can be read');
-  await t.screenshot({ path: `${SC}/1-arrival.png` });
-  await t.click('#step-ashore');
-  await t.waitForSelector('#trouble');
-  check(/The trouble on this island/.test(await t.textContent('#trouble')) && /hearth fire in the middle of my island has gone out/.test(await t.textContent('#trouble')) && /BRING WHAT HOLDS, WHAT FEEDS, AND WHAT WAKES\./.test(await t.textContent('#panel')) && /Three places still hold something you need/.test(await t.textContent('#beach-next')),
-    'the beach shows the founding trouble, the carving, and that three places hold something');
-  check((await t.locator('.spot').count()) === 4 && (await t.locator('.spot.shut').count()) === 1 && (await t.locator('#bag .slot.empty').count()) === 3, 'the map has three places and a shut hearth; the visitor carries nothing');
-  await t.screenshot({ path: `${SC}/2-beach.png` });
-  await t.locator('.spot[data-site="ending"]').click();
-  await t.waitForSelector('#hearth-locked');
-  check(/You have nothing yet to put in it/.test(await t.textContent('#hearth-locked')) && (await t.locator('#strike').count()) === 0, 'the hearth cannot be tried without the relics');
+  const s = await open(A, 'student', '/island.html');
+  await s.waitForSelector('#model-link');
+  await s.click('#model-link'); await s.waitForSelector('#step-ashore');
+  check(/Soon you will build one/.test(await txt(s, '#arrival')), 'a student opens it from their island, and is told they will build one');
+  await s.screenshot({ path: `${SC}/1-arrival.png` });
+  await s.keyboard.press('Enter'); await s.waitForSelector('#trouble');
+  check((await s.locator('#places button:not([disabled])').count()) === 1 && (await s.locator('.spot[role="button"]').count()) === 1 && /hearth fire/.test(await txt(s, '#trouble')), 'only the first place is open, and the trouble is shown');
+  await s.screenshot({ path: `${SC}/2-yard.png` });
+  await s.locator('.choice[data-choice="took"]').focus(); await s.keyboard.press('Enter'); await s.waitForSelector('#entry-card');
+  check(/small red eye/.test(await txt(s, '#win')) && /The Fire Bowl/.test(await txt(s, '#journal')) && (await s.locator('.choice').count()) === 0, 'the choice has an immediate result, cannot be made twice, and the bowl is in the journal');
+  await s.screenshot({ path: `${SC}/3-result.png` });
 
-  // ── Site 1: the path
-  await t.locator('.spot[data-site="yard"]').click();
-  await t.waitForSelector('#puzzle .choice');
-  check(/Still water hides what bites/.test(await t.textContent('#panel')) && (await t.locator('.story p.quote').count()) >= 3 && /Builder's notes/.test(await t.textContent('.notes')), 'the Potter\'s Yard shows the tablet as a found text, and the builder\'s notes for the teacher');
-  await t.locator('.choice', { hasText: 'whispering reeds' }).click();
-  await t.waitForSelector('#path-fail');
-  check(/lying on the grey beach/.test(await t.textContent('#path-fail')) && (await t.locator('#bag .slot.empty').count()) === 3, 'a wrong turn: asleep, and back on the beach with nothing');
-  await t.screenshot({ path: `${SC}/3-wrong-turn.png` });
-  await t.click('#path-again');
-  for (const label of ['stones in the running stream', 'noisy shallows', 'Watch your feet']) { await t.locator('.choice', { hasText: label }).click(); await t.waitForFunction(l => !document.querySelector('.choice') || ![...document.querySelectorAll('.choice')].some(b => b.textContent.includes(l)), label); }
-  await t.waitForSelector('#relic-card');
-  check(/The Ember Bowl/.test(await t.textContent('#relic-card')) && /The Ember Bowl/.test(await t.textContent('#bag')) && (await t.locator('.spot.done').count()) === 1, 'the three right turns: the Ember Bowl, now carried, and the place is marked done');
-  await t.click('#onward');
+  await s.click('#onward'); await s.waitForSelector('.stone');
+  await stones(s, ['+40', '+19', '+12']); await s.click('#try'); await s.waitForSelector('#miss .msg.bad');
+  await s.click('.hint summary'); check(/bring you back down/.test(await txt(s, '.hint')), 'a wrong set can be tried again, and the hint is free');
+  await stones(s, ['+27', '+31', '−8']); check((await txt(s, '#sum-total')) === '50', '27 + 31 − 8 is step 50');
+  await s.screenshot({ path: `${SC}/4-stair.png` });
+  await s.click('#try'); await s.waitForSelector('#entry-card');
 
-  // ── Site 2: the stair
-  await t.locator('.spot[data-site="stair"]').click();
-  await t.waitForSelector('.stone');
-  check((await t.locator('.stone').count()) === 12 && (await t.isDisabled('#climb')), 'the Olive Stair has twelve stones, and cannot be climbed until six are chosen');
-  for (const label of ['+38', '+52', '+45', '+9', '+23', '+31']) await t.locator('.stone', { hasText: label }).first().click();
-  check((await t.textContent('#sum-total')) === '198' && !(await t.isDisabled('#climb')), 'six stones chosen: the page says which step they reach (198)');
-  await t.click('#climb');
-  await t.waitForSelector('#sum-msg .msg.bad');
-  check(/wrong step/.test(await t.textContent('#sum-msg')) && (await t.locator('.stone[aria-pressed="true"]').count()) === 0, 'the wrong step: the stones rattle back down');
-  for (const label of ['+38', '−12', '+45', '−7', '+23', '+13']) await t.locator('.stone', { hasText: label }).first().click();
-  check((await t.textContent('#sum-total')) === '100', '+38 −12 +45 −7 +23 +13 reaches step 100');
-  await t.screenshot({ path: `${SC}/4-stair.png` });
-  await t.click('#climb');
-  await t.waitForSelector('#relic-card');
-  check(/The Olive Tinder/.test(await t.textContent('#relic-card')), 'the Olive Tinder');
-  await t.click('#onward');
+  await s.click('#onward'); await s.waitForSelector('#word');
+  check(await s.evaluate(() => { const y = document.getElementById('before').getBoundingClientRect().top; return y >= 0 && y < innerHeight; }), 'a new place opens at its first line');
+  check(/glad of the coal/.test(await txt(s, '#before')) && !/no light to cross/.test(await txt(s, '#panel')), 'the marsh: the coal comes back');
+  await s.fill('#word', 'potter'); await s.keyboard.press('Enter'); await s.waitForSelector('#miss .msg.bad');
+  await s.screenshot({ path: `${SC}/5-marsh.png` });
+  // Leave in the middle, and come back
+  await s.goto(B + '/island.html'); await s.goto(B + '/practice_island.html'); await s.waitForSelector('#word');
+  check((await s.locator('#arrival').count()) === 0 && (await s.locator('#journal li.full').count()) === 2 && /glad of the coal/.test(await txt(s, '#before')), 'leaving and coming back: same place, same journal, same consequence');
+  await s.locator('#places button').first().click(); await s.waitForSelector('#chose');
+  check(/Take the bowl/.test(await txt(s, '#chose')) && (await s.locator('.choice').count()) === 0, 'a finished place can be read again without changing the choice');
+  await s.locator('#places button[data-place="marsh"]').click(); await s.waitForSelector('#word');
+  await s.fill('#word', 'The net maker'); await s.keyboard.press('Enter'); await s.waitForSelector('#entry-card');
 
-  // ── Site 3: the wheels
-  await t.locator('.spot[data-site="tower"]').click();
-  await t.waitForSelector('.wheel');
-  await t.click('#try-door');
-  await t.waitForSelector('#dial-msg .msg.bad');
-  check(/The door does not move/.test(await t.textContent('#dial-msg')), 'three owls: the door does not move');
-  const turnTo = async (d, key) => { for (let i = 0; i < 7 && (await t.getAttribute('#wheel-' + d, 'data-key')) !== key; i++) await t.locator('.wheel').nth(d).locator('.next').click(); };
-  await turnTo(1, 'dolphin'); await turnTo(2, 'star');
-  await t.screenshot({ path: `${SC}/5-wheels.png` });
-  await t.click('#try-door');
-  await t.waitForSelector('#relic-card');
-  check(/The Striking Stone/.test(await t.textContent('#relic-card')) && (await t.textContent('#onward')) === 'Go to the cold hearth' && (await t.locator('#bag .slot.empty').count()) === 0, 'owl, dolphin, star: the Striking Stone; all three carried, and the way on is the hearth');
-  await t.click('#onward');
+  await s.click('#onward'); await s.waitForSelector('.wheel');
+  await turn(s, 0, 'owl'); await turn(s, 1, 'dolphin'); await turn(s, 2, 'star');
+  await s.screenshot({ path: `${SC}/6-tower.png` });
+  await s.click('#try'); await s.waitForSelector('#entry-card');
+  await s.click('#onward'); await s.waitForSelector('.hollows');
+  for (const k of ['promise', 'branch', 'stone']) await s.click(`.carry[data-entry="${k}"]`);
+  await s.click('#try'); await s.waitForSelector('#miss .msg.bad');
+  for (const k of ['bowl', 'branch', 'stone']) await s.click(`.carry[data-entry="${k}"]`);
+  await s.screenshot({ path: `${SC}/7-hearth.png` });
+  await s.click('#try'); await s.waitForSelector('.decide');
+  await s.reload(); await s.waitForSelector('.decide');
+  check((await s.locator('.decide').count()) === 2, 'the hearth is lit; the last decision is still waiting after a refresh');
+  await s.screenshot({ path: `${SC}/8-decision.png` });
+  await s.click('.decide[data-choice="mark"]'); await s.waitForSelector('#ending');
+  check(/burns tonight/.test(await txt(s, '#ending-title')) && /gone blue/.test(await txt(s, '#ending')) && /one of the two endings/.test(await txt(s, '#seen')) && (await s.locator('#made dt').count()) === 6 && (await s.locator('.notes').count()) === 0, 'the first ending remembers the first choice, says there is another, and shows how the island was built; no teacher notes');
+  await s.screenshot({ path: `${SC}/9-ending.png`, fullPage: true });
+  await s.reload(); await s.waitForSelector('#ending'); check(true, 'the ending is kept after a refresh');
 
-  // ── The ending
-  await t.waitForSelector('.hollows');
-  for (const k of ['flint', 'tinder', 'bowl']) await t.click(`.carry[data-relic="${k}"]`);
-  await t.click('#strike');
-  await t.waitForSelector('#end-msg .msg.bad');
-  check(/Read the carving again/.test(await t.textContent('#end-msg')), 'the wrong order: the spark dies');
-  for (const k of ['bowl', 'tinder', 'flint']) await t.click(`.carry[data-relic="${k}"]`);
-  await t.screenshot({ path: `${SC}/6-hearth.png` });
-  await t.click('#strike');
-  await t.waitForSelector('#cost');
-  check(/people breathe in at the same moment/.test(await t.textContent('#panel')) && /the three relics stay in the hearth/.test(await t.textContent('#cost')) && /THE ISLAND IS AWAKE/.test(await t.textContent('#panel')) && (await t.locator('#bag .slot', { hasText: 'Left in the hearth' }).count()) === 3,
-    'what holds, what feeds, what wakes: the island wakes, the cost is named, and the relics are left in the hearth');
-  await t.screenshot({ path: `${SC}/7-ending.png` });
-  await t.reload(); await t.waitForSelector('#trouble');
-  check(/The island is awake/.test(await t.textContent('#beach-next')) && (await t.locator('#arrival').count()) === 0, 'reloading keeps the finished island');
-  await t.click('#restart');
-  await t.waitForSelector('#step-ashore');
-  check((await t.locator('#bag .slot.empty', { hasText: 'Nothing yet' }).count()) === 3, 'Start over puts everything back');
+  // The other way
+  await s.click('#again'); await s.waitForSelector('#step-ashore'); await s.click('#step-ashore');
+  check((await s.locator('#journal li.full').count()) === 0, 'playing again empties the journal');
+  await s.click('.choice[data-choice="left"]'); await s.waitForSelector('#onward'); await s.click('#onward');
+  await stones(s, ['+27', '+31', '−8']); await s.click('#try'); await s.waitForSelector('#entry-card'); await s.click('#onward'); await s.waitForSelector('#word');
+  check(/no light to cross/.test(await txt(s, '#before')) && !/glad of the coal/.test(await txt(s, '#panel')), 'the other choice: a different scene at the marsh');
+  await s.fill('#word', 'netmaker'); await s.click('#try'); await s.waitForSelector('#entry-card'); await s.click('#onward');
+  await turn(s, 0, 'owl'); await turn(s, 1, 'dolphin'); await turn(s, 2, 'star'); await s.click('#try'); await s.waitForSelector('#entry-card'); await s.click('#onward');
+  for (const k of ['bowl', 'branch', 'stone']) await s.click(`.carry[data-entry="${k}"]`);
+  await s.click('#try'); await s.waitForSelector('.decide'); await s.click('.decide[data-choice="tell"]'); await s.waitForSelector('#ending');
+  check(/will be kept/.test(await txt(s, '#ending-title')) && /met before/.test(await txt(s, '#ending')) && /both endings/.test(await txt(s, '#seen')), 'the second ending, and both are now found');
 
-  // ── A student cannot open it yet
-  const s = await open(A, 'student', '/practice_island.html');
-  await s.waitForFunction(() => document.getElementById('fatal').style.display !== 'none');
-  check(/not open yet/.test(await s.textContent('#fatal')) && (await s.locator('.spot').count()) === 0, 'a student who types the address is told it is not open yet');
+  // A second student on the same Chromebook
+  await sign(s, C, 'student'); await s.goto(B + '/practice_island.html'); await s.waitForSelector('#step-ashore');
+  check((await s.locator('#journal li.full').count()) === 0, 'another student on the same computer starts their own game');
 
-  const errs = pages.flatMap(p => p.errs).filter(e => !/403/.test(e));
+  // A failed connection loses nothing
+  await s.click('#step-ashore'); await s.route('**/api/practice/choose', r => r.abort()); const before = s.errs.length;
+  await s.click('.choice[data-choice="took"]'); await s.waitForSelector('.msg.bad');
+  check(/could not be reached/.test(await txt(s, '.msg.bad')) && !(await s.isDisabled('.choice[data-choice="took"]')), 'a lost connection says so and can be tried again'); s.errs.length = before;
+
+  // Narrow and zoomed screens do not scroll sideways
+  const z = await open(C, 'student', '/practice_island.html', { width: 683, height: 384 }); await z.waitForSelector('#step-ashore'); await z.click('#step-ashore');
+  check(await z.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'at 200% zoom on a Chromebook nothing runs off the side'); await z.screenshot({ path: `${SC}/10-zoom.png`, fullPage: true });
+
+  const t = await open(T, 'teacher', '/teacher.html'); await t.waitForSelector('#th-waiting');
+  await t.getByRole('button', { name: /Toolbox/ }).first().click(); await t.waitForSelector('#th-toolbox');
+  await t.locator('#th-toolbox a', { hasText: 'Play the model island' }).click(); await t.waitForSelector('#step-ashore'); await t.click('#step-ashore');
+  check(/teacher only/.test(await txt(t, '.notes')), 'the teacher opens it from the Toolbox and sees how each place is built');
+
+  const errs = pages.flatMap(p => p.errs);
   check(errs.length === 0, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
-  await br.close();
-  console.log(results.join('\n'));
-  const failed = results.filter(r => r.startsWith('✗')).length;
-  console.log(`\n${failed} failed`);
-  process.exit(failed ? 1 : 0);
-})().catch(e => { console.error('CRASH', e); process.exit(1); });
+  await br.close(); console.log(results.join('\n'));
+  const failed = results.filter(r => r.startsWith('✗')).length; console.log(`\n${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch(e => { console.log(results.join('\n')); console.error('CRASH', e); process.exit(1); });

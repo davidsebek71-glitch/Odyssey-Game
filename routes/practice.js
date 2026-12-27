@@ -1,19 +1,20 @@
 // ============================================================================
-// THE PRACTICE ISLAND — one finished island to play (content/practice_island.json)
+// THE MODEL ISLAND — one finished island to play (content/practice_island.json)
 // ----------------------------------------------------------------------------
-// The model of what every student is building: a founding trouble, three
-// challenges that each give the visitor a relic, and an ending that needs all
-// three. Its page is public/practice_island.html.
+// What every student is building: a founding trouble, five places in order, a
+// first choice that comes back at place 3, a journal, and two endings.
+// Its page is public/practice_island.html.
 //
-// Nothing is stored. The page keeps the visitor's relics in the browser, and
-// every answer is checked here, so the answers never reach the browser.
+// Nothing is stored here. The page keeps the visitor's place in the browser,
+// and every answer is checked here, so answers and endings are not sent early.
 //
-//   GET  /api/practice/island          the island without its answers
-//   POST /api/practice/step            { site, at, choice }  → the next step of a "path" puzzle
-//   POST /api/practice/solve           { site, answer }      → { ok, relic } or { ok: false, message }
-//   POST /api/practice/ending          { order: [relic keys] } → { ok, resolution } or { ok: false, message }
+//   GET  /api/practice/island                      the island, without answers
+//   POST /api/practice/choose  { choice }          → { result, entry }           place 1
+//   POST /api/practice/before  { place, first }    → { before }                  how the first choice comes back
+//   POST /api/practice/solve   { place, answer }   → { ok, win, entry } or { ok, win, decision } or { ok: false, message }
+//   POST /api/practice/ending  { first, end }      → { title, text, made }
 //
-// "open_to" in the content file: 'teacher' (the teacher only) or 'everyone'.
+// "open_to" in the content file: 'everyone' or 'teacher' (the teacher only).
 // ============================================================================
 const fs = require('fs');
 const path = require('path');
@@ -23,21 +24,16 @@ function load() {
   catch (e) { console.error('❌ practice_island.json could not be read:', e.message); return null; }
 }
 
-// One step of a path puzzle as the visitor sees it: its text and its choices, never where a choice leads
-function stepOut(nodes, id) {
-  const n = nodes[id];
-  if (!n) return null;
-  return { at: id, text: n.text, choices: (n.choices || []).map(c => c.label), fail: !!n.fail, win: !!n.win };
-}
 // A puzzle without its answer
 function puzzleOut(p) {
-  if (p.type === 'path') return { type: 'path', prompt: p.prompt, first: stepOut(p.nodes, p.start) };
-  if (p.type === 'sum') return { type: 'sum', prompt: p.prompt, stones: p.stones, pick: p.pick, target: p.target };
-  if (p.type === 'dials') return { type: 'dials', prompt: p.prompt, options: p.options, dials: p.dials };
-  if (p.type === 'order') return { type: 'order', prompt: p.prompt, slots: p.answer.length };
-  return { type: p.type, prompt: p.prompt };
+  const out = { type: p.type, prompt: p.prompt, hint: p.hint };
+  if (p.type === 'sum') Object.assign(out, { stones: p.stones, pick: p.pick });
+  if (p.type === 'dials') Object.assign(out, { options: p.options, dials: p.dials });
+  if (p.type === 'order') out.slots = p.answer.length;
+  return out;
 }
-// Is this answer right? (the "path" puzzle is solved step by step, in /step)
+const plain = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+// Is this answer right?
 function solved(p, answer) {
   if (p.type === 'sum') {
     if (!Array.isArray(answer) || answer.length !== p.pick) return false;
@@ -45,6 +41,7 @@ function solved(p, answer) {
     if (idx.some(i => !Number.isInteger(i) || i < 0 || i >= p.stones.length) || new Set(idx).size !== idx.length) return false;
     return idx.reduce((sum, i) => sum + p.stones[i], 0) === p.target;
   }
+  if (p.type === 'word') return typeof answer === 'string' && p.answers.includes(plain(answer));
   if (p.type === 'dials' || p.type === 'order') {
     return Array.isArray(answer) && answer.length === p.answer.length && answer.every((a, i) => a === p.answer[i]);
   }
@@ -54,58 +51,57 @@ function solved(p, answer) {
 module.exports = function registerPracticeRoutes(app, deps) {
   const { authenticateToken } = deps;
   const data = load();
-  const site = key => (data ? data.sites.find(s => s.key === key) : null);
-  // Who may play: the teacher always; students only when the content file opens it to everyone
+  const all = data ? data.places.concat(data.finale) : [];
+  const options = data ? data.places[0].choice.options : [];
+  const firstOf = v => options.find(o => o.key === v);
+  // Who may play: the teacher always; students when the content file opens it to everyone
   const allowed = (req, res) => {
-    if (!data) { res.status(503).json({ error: 'The practice island could not be loaded.' }); return false; }
+    if (!data) { res.status(503).json({ error: 'The model island could not be loaded.' }); return false; }
     if (req.user && req.user.type === 'teacher') return true;
     if (data.open_to === 'everyone') return true;
-    res.status(403).json({ error: 'The practice island is not open yet.' }); return false;
+    res.status(403).json({ error: 'The model island is not open yet.' }); return false;
   };
+  const labels = c => ({ prompt: c.prompt, options: c.options.map(o => ({ key: o.key, label: o.label })) });
 
   app.get('/api/practice/island', authenticateToken, (req, res) => {
     if (!allowed(req, res)) return;
     const teacher = req.user.type === 'teacher';
     res.json({
-      title: data.title, author: data.author, trouble: data.trouble, arrival: data.arrival, open_to: data.open_to,
-      sites: data.sites.map(s => ({ key: s.key, name: s.name, x: s.x, y: s.y, story_title: s.story_title, story: s.story,
-        notes: teacher ? s.notes : undefined, puzzle: puzzleOut(s.puzzle),
-        // The relic is named only once it is earned: here just that there is one
-        relic: { key: s.relic.key, icon: s.relic.icon } })),
-      ending: { name: data.ending.name, x: data.ending.x, y: data.ending.y, locked: data.ending.locked, story: data.ending.story,
-        notes: teacher ? data.ending.notes : undefined, puzzle: puzzleOut(data.ending.puzzle) }
+      title: data.title, trouble: data.trouble, discuss: teacher ? data.discuss : undefined,
+      places: all.map(p => ({ key: p.key, name: p.name, x: p.x, y: p.y, story: p.story, returns: !!p.before,
+        choice: p.choice ? labels(p.choice) : undefined, puzzle: p.puzzle ? puzzleOut(p.puzzle) : undefined,
+        notes: teacher ? p.notes : undefined }))
     });
   });
 
-  // A path puzzle, one choice at a time. A wrong turn ends it; the last right turn gives the relic.
-  app.post('/api/practice/step', authenticateToken, (req, res) => {
+  app.post('/api/practice/choose', authenticateToken, (req, res) => {
     if (!allowed(req, res)) return;
-    const s = site((req.body || {}).site);
-    if (!s || s.puzzle.type !== 'path') return res.status(404).json({ error: 'No such path.' });
-    const here = s.puzzle.nodes[(req.body || {}).at];
-    const pick = here && (here.choices || [])[parseInt((req.body || {}).choice)];
-    if (!pick) return res.status(400).json({ error: 'Choose one of the ways.' });
-    const next = stepOut(s.puzzle.nodes, pick.to);
-    if (!next) return res.status(500).json({ error: 'That way leads nowhere.' });
-    if (next.fail) return res.json({ step: next, ok: false, message: data.sleep });
-    if (next.win) return res.json({ step: next, ok: true, relic: s.relic });
-    res.json({ step: next });
+    const pick = firstOf((req.body || {}).choice);
+    if (!pick) return res.status(400).json({ error: 'Choose one of the two.' });
+    res.json({ result: pick.result, entry: data.places[0].entry });
+  });
+
+  app.post('/api/practice/before', authenticateToken, (req, res) => {
+    if (!allowed(req, res)) return;
+    const p = all.find(x => x.key === (req.body || {}).place), first = firstOf((req.body || {}).first);
+    if (!p || !p.before || !first) return res.status(400).json({ error: 'That part of the story could not be found.' });
+    res.json({ before: p.before[first.key] });
   });
 
   app.post('/api/practice/solve', authenticateToken, (req, res) => {
     if (!allowed(req, res)) return;
-    const s = site((req.body || {}).site);
-    if (!s || s.puzzle.type === 'path') return res.status(404).json({ error: 'No such puzzle.' });
-    if (solved(s.puzzle, (req.body || {}).answer)) return res.json({ ok: true, relic: s.relic });
-    res.json({ ok: false, message: s.puzzle.miss });
+    const p = all.find(x => x.key === (req.body || {}).place);
+    if (!p || !p.puzzle) return res.status(404).json({ error: 'No such puzzle.' });
+    if (!solved(p.puzzle, (req.body || {}).answer)) return res.json({ ok: false, message: p.puzzle.miss });
+    res.json({ ok: true, win: p.puzzle.win, entry: p.entry, decision: p.decision ? labels(p.decision) : undefined });
   });
 
-  // The ending: every relic, placed in the right order
   app.post('/api/practice/ending', authenticateToken, (req, res) => {
     if (!allowed(req, res)) return;
-    const e = data.ending;
-    if (solved(e.puzzle, (req.body || {}).order)) return res.json({ ok: true, resolution: e.resolution, cost: e.cost });
-    res.json({ ok: false, message: e.puzzle.miss });
+    const first = firstOf((req.body || {}).first), end = (req.body || {}).end;
+    const e = data.finale.decision.options.some(o => o.key === end) ? data.finale.endings[end] : null;
+    if (!first || !e) return res.status(400).json({ error: 'Choose one of the two.' });
+    res.json({ title: e.title, text: [e.first[first.key]].concat(e.text), made: data.made, of: data.finale.decision.options.length });
   });
 
   // ── The step template trial (content/step_templates.json): the fill-in form for one step of a student's island.

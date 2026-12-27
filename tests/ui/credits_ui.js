@@ -49,6 +49,7 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   check(await t.locator('#preview-card').isHidden(), 'changing anything above the list means checking it again');
   await t.fill('#out-of', '12'); await t.click('#check'); await t.waitForSelector('#preview tbody tr');
   await t.click('#approve'); await t.waitForSelector('#apply-msg .msg.good');
+  await t.waitForFunction(() => /Nothing to approve/.test(document.getElementById('approve').textContent) && document.querySelectorAll('#history-table tbody tr').length === 2);   // the list is redrawn just after the message
   check(/Done\. 2 brought in, 0 changed, 0 already there, 2 left out\. 26 points given in all\./.test(await t.textContent('#apply-msg')) && /Nothing to approve/.test(await t.textContent('#approve')) && (await t.locator('#history-table tbody tr').count()) === 2 && /9 of 12/.test(await t.textContent('#history-table')),
     'approving brings them in, and the page then shows there is nothing left to approve and lists what was brought in');
   await t.screenshot({ path: `${SC}/2-approved.png`, fullPage: true });
