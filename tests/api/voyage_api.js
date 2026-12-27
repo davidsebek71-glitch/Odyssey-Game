@@ -6,7 +6,7 @@ const call = async (t, m, p, b) => { const r = await fetch(B + p, { method: m, h
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: 'pw-test-1' })).token;
 const problems = []; const note = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) problems.push(msg); };
 const words = n => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
-const pts = async (t) => (await call(t, 'GET', '/olympus/state')).alliance.total_points;
+const pts = async (t) => (await call(t, 'GET', '/points/me')).balance;   // points belong to the student (launch set P4)
 
 (async () => {
   const T = await login('teacher', 'teacher@test.local');
