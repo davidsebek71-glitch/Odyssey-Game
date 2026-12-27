@@ -61,8 +61,20 @@
   .wheel button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--bronze-dim); background: #14181a; cursor: pointer; }
   .wheel .face { text-align: center; font-family: 'Cinzel', serif; letter-spacing: 0.08em; }
   .wheel .face .icon { font-size: 1.5rem; display: block; }
-  .map { min-height: 0; } .map svg { position: sticky; top: 0; height: min(100vh, 560px); }
-  @media (max-width: 900px) { .map svg { position: static; height: 300px; } }
+  /* The story on the left stays put; the map, then the challenge, sit beside it so a reader can look back while solving */
+  .stage { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; min-height: 0; }
+  .side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; display: flex; flex-direction: column; background: #0c171a; }
+  .side .map { min-height: 0; order: 1; } .side .map svg { height: 300px; } .side .journal { order: 2; } .side #challenge { order: 3; padding: 16px 20px; }
+  .stage.ready .side #challenge { order: 0; } .stage.ready .side .journal { order: 1; } .stage.ready .side .map { order: 2; } .stage.ready .side .map svg { height: 240px; }
+  .side #challenge:empty { display: none; }
+  .panel { border-left: 0; border-right: 1px solid var(--line); min-height: 100%; padding: 16px 20px 24px; overflow: visible; }
+  .top { padding: 6px 16px; } .places { padding: 6px 16px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } .side { position: static; max-height: none; } .panel { border-right: 0; } }
+  .story p.new { box-shadow: -10px 0 0 #ffffff, -14px 0 0 var(--bronze); }
+  .read-on { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+  .read-on .count { color: var(--muted); }
+  .link { background: none; border: 0; color: var(--lamp); text-decoration: underline; cursor: pointer; padding: 8px 4px; }
+  .link:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   .panel:focus { outline: none; }
   .panel h3 { font-family: inherit; font-size: 1.08rem; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.4; }
   #ending-title { margin-top: 14px; }
@@ -88,9 +100,8 @@
   .places button[disabled] { opacity: 0.45; cursor: default; }
   .journal { padding: 12px 16px 16px; border-top: 1px solid var(--line); background: #0a1719; }
   .journal h2 { margin: 0 0 8px; font-size: 0.95rem; color: var(--bronze); }
-  .journal ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  @media (max-width: 900px) { .journal ol { grid-template-columns: 1fr 1fr; } }
-  .journal li { border-radius: 8px; padding: 8px 12px; line-height: 1.45; font-size: 0.92rem; min-height: 62px; }
+  .journal ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .journal li { border-radius: 8px; padding: 8px 12px; line-height: 1.45; font-size: 0.92rem; min-height: 38px; }
   .journal li.full { background: #ffffff; color: #111111; }
   .journal li.empty { border: 1px dashed var(--line); color: var(--muted); }
   .journal li strong { display: block; }
@@ -109,10 +120,9 @@
 </div>
 <nav id="places-nav" aria-label="Places on the island" style="display:none"><ol class="places" id="places"></ol></nav>
 <div class="stage" id="stage" style="display:none">
-  <div class="map" id="map"></div>
   <main class="panel" id="panel" tabindex="-1"></main>
+  <aside class="side" id="side"><div id="challenge"></div><div class="map" id="map"></div><section class="journal" id="journal" aria-label="Your journal"></section></aside>
 </div>
-<section class="journal" id="journal" style="display:none" aria-label="Your journal"></section>
 <div id="veil"></div>
 <div id="fatal" class="err" style="display:none"></div>
 
@@ -124,7 +134,7 @@ const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token
 // One saved game for each login, so two students can share a Chromebook
 let who = 'x'; try { const t = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); who = t.type + '-' + t.id; } catch (e) {}
 const SAVE = 'model-island-v1-' + who;
-const fresh = () => ({ arrived: false, first: null, done: {}, before: {}, decision: null, end: null, ending: null });
+const fresh = () => ({ arrived: false, first: null, done: {}, read: {}, before: {}, decision: null, end: null, ending: null });
 let island = null, here = null, state = fresh(), seen = [];
 try { const s = JSON.parse(localStorage.getItem(SAVE) || '{}'); state = Object.assign(fresh(), s.state); seen = Array.isArray(s.seen) ? s.seen : []; here = s.here || null; } catch (e) {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ state, seen, here })); } catch (e) {} };
@@ -157,6 +167,31 @@ function story(lines, id) {
     if (t.endsWith('"')) quoting = false;
     return p;
   }));
+}
+// The story in small pieces. A piece is a short paragraph or two (about 45 words); a carving stays with the line before it.
+// "Next" adds a piece and leaves everything already read on the page, so a reader can always look back.
+const carved = t => /^[A-Z ,.:']+$/.test(t), count = t => t.split(/\s+/).length;
+function pieces(lines) {
+  const out = []; let size = 0;
+  lines.forEach(t => { const last = out[out.length - 1];
+    if (last && (carved(t) || size + count(t) <= 45)) { last.push(t); size += count(t); } else { out.push([t]); size = count(t); } });
+  return out;
+}
+function reader(lines, key, id, whole, onEnd) {
+  const all = pieces(lines), wrap = el('div', {}), total = all.length;
+  let shown = whole ? total : Math.min(total, Math.max(1, state.read[key] || 1));
+  function paint(fresh) {
+    const body = story(all.slice(0, shown).flat(), id), ps = [...body.children], from = all.slice(0, shown - 1).flat().length;
+    body.setAttribute('aria-live', 'polite');
+    if (shown < total || fresh) ps.slice(from).forEach(p => p.classList.add('new'));
+    const more = el('button', { class: 'btn go', id: 'next-piece', onclick: () => step(shown + 1) }, 'Next');
+    wrap.replaceChildren(body, shown < total ? el('div', { class: 'read-on' }, more, el('span', { class: 'count', text: `${shown} of ${total}` }), el('button', { class: 'link', id: 'show-all', onclick: () => step(total) }, 'Show it all')) : '');
+    if (fresh) { if (shown < total) more.focus({ preventScroll: true });
+      const end = wrap.getBoundingClientRect(); if (end.bottom > innerHeight - 12) window.scrollBy({ top: Math.min(end.bottom - innerHeight + 24, ps[from].getBoundingClientRect().top - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  }
+  function step(n) { shown = n; state.read[key] = n; save(); paint(true); if (shown === total) onEnd(true); }
+  paint(false); if (shown === total) onEnd(false);
+  return wrap;
 }
 const bad = (t, id) => el('div', { class: 'msg bad', role: 'alert', id, text: t });
 const notesBox = text => text ? el('details', { class: 'notes' }, el('summary', { text: 'How this place is built (teacher only)' }), el('p', { text })) : null;
@@ -218,26 +253,35 @@ function onward(p) {
   return el('p', { style: 'margin-top:16px' }, el('button', { class: 'btn go', id: 'onward', onclick: () => go(n.key) }, `Go on to ${n.name}`));
 }
 async function drawPlace(panel, p) {
+  const box = document.getElementById('challenge'), stage = document.getElementById('stage'), done = state.done[p.key];
+  box.replaceChildren(); stage.classList.remove('ready');
   const kids = [el('h2', { text: p.name })];
   if (p.key === island.places[0].key) kids.push(el('div', { class: 'trouble', id: 'trouble' }, el('div', { class: 'label', text: 'The trouble on this island' }), el('div', { class: 'story', style: 'margin:6px 0 0' }, el('p', { text: island.trouble }))));
   // The first choice comes back here
-  if (p.returns) {
-    if (!state.before[p.key]) {
-      panel.replaceChildren(...kids, el('p', { text: 'One moment…' }));
-      try { state.before[p.key] = (await api('POST', '/practice/before', { place: p.key, first: state.first })).before; save(); }
-      catch (err) { if (here === p.key) panel.replaceChildren(...kids, bad(err.message), el('button', { class: 'btn go', onclick: () => draw() }, 'Try again')); return; }
-      if (here !== p.key) return;
-    }
-    kids.push(story(state.before[p.key], 'before'));
+  if (p.returns && !state.before[p.key]) {
+    panel.replaceChildren(...kids, el('p', { text: 'One moment…' }));
+    try { state.before[p.key] = (await api('POST', '/practice/before', { place: p.key, first: state.first })).before; save(); }
+    catch (err) { if (here === p.key) panel.replaceChildren(...kids, bad(err.message), el('button', { class: 'btn go', onclick: () => draw() }, 'Try again')); return; }
+    if (here !== p.key) return;
   }
-  kids.push(story(p.story, 'story'));
-  const box = el('div', { id: 'challenge' }); kids.push(box);
-  const done = state.done[p.key];
-  if (p.choice) done ? showChosen(box, p) : showChoice(box, p);
-  else if (done) box.replaceChildren(story(done.win, 'win'), done.entry ? entryCard(done.entry) : '', onward(p) || '');
-  else showPuzzle(box, p);
-  if (p === last() && done) finale(box);
-  panel.replaceChildren(...kids, notesBox(p.notes) || '');
+  const lines = (state.before[p.key] || []).concat(p.story);
+  if (p === last() && state.ending) {
+    const e = state.ending, o = state.decision.options.find(x => x.key === state.end);
+    panel.replaceChildren(el('p', { class: 'chose', text: 'You chose: ' + o.label + '.' }), el('h2', { id: 'ending-title', text: e.title }), reader(e.text, 'ending', 'ending', false, () => { stage.classList.add('ready'); afterEnding(box); }),
+      el('details', { class: 'hint' }, el('summary', { text: 'Read ' + p.name + ' again' }), story(lines.concat(done.win))), notesBox(p.notes) || '');
+    return;
+  }
+  // The challenge appears beside the story once all of it has been read
+  const ready = fresh => {
+    stage.classList.add('ready');
+    if (p.choice) done ? showChosen(box, p) : showChoice(box, p);
+    else if (done) { box.replaceChildren(story(done.win, 'win'), done.entry ? entryCard(done.entry) : '', onward(p) || ''); if (p === last()) finale(box); }
+    else showPuzzle(box, p);
+    document.getElementById('side').scrollTop = 0;
+    if (fresh) { const first = box.querySelector('button, input'); if (first && innerWidth > 900) first.focus({ preventScroll: true }); }
+  };
+  const text = reader(lines, p.key, 'story', !!done, ready);
+  panel.replaceChildren(...kids, text, notesBox(p.notes) || '');
 }
 // Two actions, neither of them wrong. The choice is made once.
 function choiceButtons(c, cls, act) {
@@ -264,7 +308,7 @@ function showPuzzle(box, p) {
     try {
       const r = await api('POST', '/practice/solve', { place: p.key, answer });
       if (r.ok) { state.done[p.key] = { win: r.win, entry: r.entry }; if (r.decision) state.decision = r.decision; save(); frame();
-        box.replaceChildren(story(r.win, 'win'), r.entry ? entryCard(r.entry) : '', onward(p) || ''); if (p === last()) finale(box); return true; }
+        box.replaceChildren(story(r.win, 'win'), r.entry ? entryCard(r.entry) : '', onward(p) || ''); if (p === last()) finale(box); document.getElementById('side').scrollTop = 0; return true; }
       msg.replaceChildren(bad(r.message));
     } catch (err) { msg.replaceChildren(bad(err.message)); }
     btn.disabled = false; return false;
@@ -322,16 +366,18 @@ const PUZZLES = {
 
 // ── The last decision and the ending ─────────────────────────────────────────
 function finale(box) {
-  if (!state.ending) { box.append(choiceButtons(state.decision, 'decide', async o => {
+  box.append(choiceButtons(state.decision, 'decide', async o => {
     const r = await api('POST', '/practice/ending', { first: state.first, end: o.key });
-    state.end = o.key; state.ending = r; if (!seen.includes(o.key)) seen.push(o.key); save(); draw();
-    document.getElementById('ending-title').scrollIntoView({ block: 'start' });
-  })); return; }
-  const e = state.ending, o = state.decision.options.find(x => x.key === state.end);
-  box.append(el('p', { class: 'chose', text: 'You chose: ' + o.label + '.' }), el('h2', { id: 'ending-title', text: e.title }), story(e.text, 'ending'),
-    el('div', { class: 'msg good', id: 'seen', text: seen.length < e.of ? 'You have found one of the two endings. Start over to make different choices.' : 'You have found both endings.' }),
+    state.end = o.key; state.ending = r; if (!seen.includes(o.key)) seen.push(o.key); save(); draw(); window.scrollTo(0, 0);
+    document.getElementById('panel').focus({ preventScroll: true });
+  }));
+}
+function afterEnding(box) {
+  const e = state.ending;
+  box.replaceChildren(el('div', { class: 'msg good', id: 'seen', text: seen.length < e.of ? 'You have found one of the two endings. Play again and make different choices.' : 'You have found both endings.' }),
     el('p', {}, el('button', { class: 'btn go', id: 'again', onclick: startOver }, 'Play again')),
-    el('h3', { text: 'How this island was built' }), el('div', { class: 'story', id: 'made' }, el('p', { text: 'You will build one of these. Here is what the author did.' }), el('dl', { class: 'made' }, e.made.flatMap(m => [el('dt', { text: m.label }), el('dd', { text: m.text })]))),
+    el('h3', { text: 'How this island was built' }), el('p', { style: 'margin:0 0 6px', text: 'You will build one of these. Open each one to see what the author did.' }),
+    el('div', { id: 'made' }, e.made.map(m => el('details', { class: 'hint', style: 'margin-top:8px' }, el('summary', { text: m.label }), el('div', { class: 'msg', style: 'margin:6px 0 0', text: m.text })))),
     island.discuss ? el('details', { class: 'notes', id: 'discuss' }, el('summary', { text: 'Questions for the class (teacher only)' }), el('ul', {}, island.discuss.map(q => el('li', { text: q })))) : '');
 }
 function startOver() {
@@ -357,7 +403,7 @@ function arrive() {
   // A saved place that no longer fits this island starts again
   if (Object.keys(state.done).some(k => at(k) < 0) || (Object.keys(state.done).length && !state.first)) state = fresh();
   if (!here || at(here) < 0 || !isOpen(island.places[at(here)])) here = (nextPlace() || last()).key;
-  ['places-nav', 'stage', 'journal', 'restart'].forEach(id => { document.getElementById(id).style.display = ''; });
+  ['places-nav', 'stage', 'restart'].forEach(id => { document.getElementById(id).style.display = ''; });
   document.getElementById('restart').onclick = startOver;
   draw(); arrive();
 })();
