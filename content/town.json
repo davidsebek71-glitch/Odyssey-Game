@@ -1,0 +1,19 @@
+{
+  "_readme": [
+    "The one place on each island and the levels it grows through: settlement, town, city, capital (launch set package P7). Judged for each student, never for a crew.",
+    "Read when the server starts by routes/settlement.js; the rules are the pure functions in lib/settlement_rules.js. Change a number here and restart: nothing else needs editing.",
+    "how: 'found' = the student places it on the map, names it from the myths and pays the price. 'automatic' = granted the moment every step is met, at no cost. 'buy' = the student presses a button and pays the price once every step is met. 'off' = not offered yet.",
+    "price: the level's price in the student's own points. null = no price. Spending never lowers the grade: the grade is points earned (David, December 19, 2026).",
+    "need_map, need_trouble: the map is uploaded; the founding trouble is approved. need_quizzes: how many of the required reading quizzes (not the optional extra reading) must be passed. need_gods: how many gods must be won. need_sites: how many pieces must be published; null until the real site quests exist (package P8).",
+    "Every level after the first also needs the level before it.",
+    "The town is how the Classical Age opens (David, December 19, 2026): automatic and free for now. To give it a price later, set how to 'buy' and price to a number.",
+    "name_rule: the limits on the settlement's name and its one-line reason. approval: false = a name shows to everyone at once, and the teacher can remove one with a note so the student tries again (David, December 19, 2026). true = a name waits for the teacher's approval before anyone else sees it."
+  ],
+  "levels": [
+    { "key": "settlement", "level": 1, "name": "Settlement", "icon": "🏕️", "how": "found", "price": 40, "need_map": true, "need_trouble": true },
+    { "key": "town", "level": 2, "name": "Town", "icon": "🏘️", "how": "automatic", "price": null, "need_map": true, "need_trouble": true, "need_quizzes": 9, "need_gods": 6, "need_sites": null },
+    { "key": "city", "level": 3, "name": "City", "icon": "🏛️", "how": "off" },
+    { "key": "capital", "level": 4, "name": "Capital", "icon": "👑", "how": "off" }
+  ],
+  "name_rule": { "min_chars": 2, "max_chars": 40, "reason_min_words": 3, "reason_max_words": 30, "approval": false }
+}

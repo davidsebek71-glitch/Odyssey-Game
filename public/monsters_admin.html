@@ -49,6 +49,7 @@
   <button class="btn" id="tab-monsters" onclick="setTab('monsters')">Monsters</button>
   <button class="btn" id="tab-enc" onclick="setTab('enc')">Student monster encounters</button>
 </div>
+<p class="muted" id="parked-note" style="display:none;max-width:1100px;margin:14px auto 0;padding:0 16px"></p>
 <main id="main"></main>
 
 <script>
@@ -56,6 +57,7 @@ const token = localStorage.getItem('token');
 if (!token) location.href = '/index.html';
 const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
 let tab = 'cards';
+let ISLAND_PERIODS = [];   // periods whose home is the island (routes/home.js)
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -82,8 +84,19 @@ async function loadPeriods() {
   const sel = document.getElementById('period');
   (d.periods || []).forEach(p => sel.append(el('option', { value: p, text: p })));
   if (d.periods.includes('Test')) sel.value = 'Test';
+  try { ISLAND_PERIODS = ((await api('GET', '/teacher/home')).periods || []).filter(p => p.island_home).map(p => p.class_period); } catch (e) { ISLAND_PERIODS = []; }
 }
+// Launch set (January 2027): evidence cards and the built-in monsters are switched off for a
+// period whose home is the island. Gods are won on the island (Island Approvals → Gods); the
+// only thing left here for such a period is the student-made monster encounters.
+function parked() { return ISLAND_PERIODS.includes(period()); }
 async function refresh() {
+  const off = parked();
+  ['cards', 'monsters'].forEach(x => { document.getElementById('tab-' + x).style.display = off ? 'none' : ''; });
+  if (off && tab !== 'enc') { tab = 'enc'; ['cards', 'monsters', 'enc'].forEach(x => document.getElementById('tab-' + x).classList.toggle('active', x === 'enc')); }
+  const note = document.getElementById('parked-note');
+  note.style.display = off ? '' : 'none';
+  note.textContent = off ? `Evidence cards and the built-in monsters are switched off for Period ${period()}, because its home screen is the island. Gods are won there: see Island Approvals → Gods.` : '';
   main().replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
   try {
     if (tab === 'cards') return renderCards((await api('GET', '/teacher/gods/cards?period=' + encodeURIComponent(period()))).cards);
