@@ -30,8 +30,7 @@ const countWords = t => (t || '').trim().split(/\s+/).filter(Boolean).length;
 const clean = (v, max) => typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : '';
 
 module.exports = function registerOracleRoutes(app, deps) {
-  const { authenticateToken, query, run } = deps;
-  const voyage = require('./voyage_helpers')({ query, run });   // addPoints
+  const { authenticateToken, query, run, points: ledger } = deps;
 
   const isTeacher = req => req.user && req.user.type === 'teacher';
   const teacherOnly = (req, res) => { if (!isTeacher(req)) { res.status(403).json({ error: 'Teacher access required' }); return false; } return true; };
@@ -329,9 +328,9 @@ module.exports = function registerOracleRoutes(app, deps) {
           [me.student_id, t.trial_id])[0].avg;
         const bonus = prior === null || prior === undefined ? 0 : Math.max(0, Math.min(MAX_GROWTH_BONUS, Math.floor((pct - prior) / 2)));
         points = BASE_POINTS + bonus;
-        if (me.alliance_id) voyage.addPoints(me.alliance_id, me.student_id, points, 'oracle_trial',
-          `Oracle Trial "${t.title}" (${pct}%${bonus ? `, +${bonus} for growth` : ''})`);
-        else points = 0;
+        // To the student who took the trial, once (routes/points.js)
+        points = ledger.award(me.student_id, points, 'oracle_trial',
+          `Oracle Trial "${t.title}" (${pct}%${bonus ? `, +${bonus} for growth` : ''})`).amount;
       }
       run(`UPDATE oracle_attempts SET status='submitted', score=?, total=?, percentage=?, by_type=?, completed_at=CURRENT_TIMESTAMP,
            points_awarded = points_awarded + ? WHERE attempt_id = ?`, [score, total, pct, JSON.stringify(byType), points, attempt.attempt_id]);

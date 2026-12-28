@@ -36,8 +36,11 @@ cp -r "$REPO/server.js" "$REPO/database.js" "$REPO/package.json" "$REPO/routes" 
 ln -s "$REPO/node_modules" "$WORK/app/node_modules"
 echo '[]' > "$RNG_FILE"
 
+# The older tests run against the island page as it was, with every feature shown and the sample quests on.
+# Files named clean_* run against the page as students get it (content/island_page.json).
+CLASSIC=1
 start_server() {
-  (cd "$WORK/app" && ANTHROPIC_API_KEY=test-key ANTHROPIC_BASE_URL="http://localhost:$MOCK_PORT" PORT="$PORT" \
+  (cd "$WORK/app" && ANTHROPIC_API_KEY=test-key ANTHROPIC_BASE_URL="http://localhost:$MOCK_PORT" PORT="$PORT" SHOW_SAMPLE_QUESTS="$CLASSIC" ISLAND_CLASSIC="$CLASSIC" \
     exec node -r "$REPO/tests/lib/rng-preload.js" server.js >> "$WORK/server.log" 2>&1) &
   SERVER_PID=$!
   for _ in $(seq 1 60); do
@@ -62,8 +65,8 @@ stop_server
 start_server
 
 # ── Which tests ──────────────────────────────────────────────────────────────
-API_TESTS=(island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api)
-UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui)
+API_TESTS=(security_api island_api voyage_api stage3_api stage4a_api stage4b_api stage7_api stage8_api rotg_paths_api p1_home_api p2_crews_api p3_trouble_api p4_points_api save_pacing_api p5_quizzes_api p6_gods_api dash_api p7_settlement_api p8_quests_api p9_relics_api practice_api step_template_api steps_api credits_api clean_island_api clean_places_api)
+UI_TESTS=(island_ui voyage_ui stage3_ui stage4a_ui stage4b_ui stage5_ui stage6_ui stage7_ui stage8_ui rotg_ui rotg_notimer_ui p1_home_ui p2_crews_ui p3_trouble_ui p4_points_ui p5_quizzes_ui p6_gods_ui dash_ui p7_settlement_ui p8_quests_ui p9_relics_ui practice_ui step_template_ui steps_ui credits_ui clean_island_ui clean_places_ui)
 FILES=()
 case "${1:-api}" in
   api) for t in "${API_TESTS[@]}"; do FILES+=("$REPO/tests/api/$t.js"); done ;;
@@ -77,9 +80,12 @@ esac
 FAILED=()
 for f in "${FILES[@]}"; do
   name="$(basename "$f" .js)"
+  want=1; case "$name" in clean_*) want=0 ;; esac
+  if [ "$want" != "$CLASSIC" ]; then stop_server; CLASSIC="$want"; start_server; fi
   echo; echo "━━ $name"
   out="$(cd "$WORK" && timeout 600 node "$f" 2>&1)"; code=$?
-  echo "$out" | grep -E '✗|CRASH|FAIL|PROBLEMS|failed$' || true
+  # VERBOSE=1 prints every check, not only the failed ones
+  if [ "${VERBOSE:-0}" = "1" ]; then echo "$out"; else echo "$out" | grep -E '✗|CRASH|FAIL|PROBLEMS|failed$' || true; fi
   # A test fails if it crashed, exited non-zero, or printed any ✗ line
   if [ $code -ne 0 ] || echo "$out" | grep -qE '✗|CRASH|FAIL'; then FAILED+=("$name"); echo "$out" > "$WORK/$name.log"; fi
 done
