@@ -13,9 +13,30 @@ const SCENES = { coast: [H + 'hercules/transitions/4_fields_to_coast.png', 0.78]
 const uri = f => `data:image/${f.endsWith('.svg') ? 'svg+xml' : 'jpeg'};base64,` + fs.readFileSync(f).toString('base64');
 const ff = (...a) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...a]);
 
+// A god's sound for NEW UNLOCK: just under a second, starting right where the sound itself starts, so it can be
+// played on the beat. Last year's files open with silence of different lengths (Athena's is 1.3 seconds).
+// The start is the first moment within 12 dB of the loudest point in the first 8 seconds; every clip is brought to the same peak.
+function cutSound(g) {
+  const src = ['mp3', 'wav'].map(x => `${PUB}/audio/${g}.${x}`).find(fs.existsSync), RATE = 22050, WIN = 110;   // 5 ms windows
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-t', '8', '-i', src, '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], { maxBuffer: 1 << 26 });
+  const n = Math.floor(raw.length / 2 / WIN), env = [];
+  for (let w = 0; w < n; w++) { let sum = 0; for (let i = 0; i < WIN; i++) { const v = raw.readInt16LE((w * WIN + i) * 2) / 32768; sum += v * v; } env.push(Math.sqrt(sum / WIN)); }
+  const loud = Math.max(...env), first = env.findIndex(v => v >= loud * 0.25), LEN = 0.95, span = Math.round(LEN * RATE / WIN);
+  let at = Math.max(0, first * WIN / RATE - 0.01), swell = false;
+  // A sound that swells slowly would peak well after the strike: start it later, 40 ms before it reaches half its own loudest
+  const here = env.slice(first, first + span), half = here.findIndex(v => v >= Math.max(...here) * 0.5);
+  if (half * WIN / RATE > 0.06) { at = (first + half) * WIN / RATE - 0.04; swell = true; }
+  let peak = 0; for (let i = Math.floor(at * RATE); i < Math.min(raw.length / 2, Math.floor((at + LEN) * RATE)); i++) peak = Math.max(peak, Math.abs(raw.readInt16LE(i * 2)) / 32768);
+  const gain = Math.min(30, 20 * Math.log10(0.6 / (peak || 1)));   // room to spare: four of them overlap a little
+  ff('-ss', at.toFixed(3), '-t', String(LEN), '-i', src, '-af', `volume=${gain.toFixed(1)}dB,afade=t=in:d=${swell ? 0.03 : 0.004},afade=t=out:st=0.78:d=0.17`, '-ac', '1', '-ar', '44100', '-b:a', '64k', `${OUT}/sound/${g}.mp3`);
+  console.log(`${g}: starts ${at.toFixed(2)} s into last year's file, ${gain >= 0 ? '+' : ''}${gain.toFixed(0)} dB`);
+}
+const only = process.argv[2];   // "sound" re-cuts the sounds and nothing else
+
 (async () => {
-  for (const [k, [f, keep]] of Object.entries(SCENES)) ff('-i', f, '-vf', `crop=iw:ih*${keep}:0:0,scale=1366:-2:flags=area`, '-quality', '62', `${OUT}/scenes/${k}.webp`);
-  for (const g of GODS) ff('-t', '1', '-i', ['mp3', 'wav'].map(x => `${PUB}/audio/${g}.${x}`).find(fs.existsSync), '-af', 'afade=t=out:st=0.85:d=0.15', '-ac', '1', '-b:a', '64k', `${OUT}/sound/${g}.mp3`);
+  if (!only) for (const [k, [f, keep]] of Object.entries(SCENES)) ff('-i', f, '-vf', `crop=iw:ih*${keep}:0:0,scale=1366:-2:flags=area`, '-quality', '62', `${OUT}/scenes/${k}.webp`);
+  if (!only || only === 'sound') for (const g of GODS) cutSound(g);
+  if (only === 'sound') return;
   const br = await chromium.launch(), p = await br.newPage();
   // Shrinks a picture to n × n, keeps it to a few colors and hard edges, and hands it back as a PNG
   const sprite = (src, n, levels, edge = 110, cut = false) => p.evaluate(async ([src, n, levels, edge, cut]) => {

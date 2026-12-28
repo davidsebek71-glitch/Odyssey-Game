@@ -73,13 +73,14 @@ body.px .spot circle.dot { fill: #e0482e; stroke: #fff; stroke-width: 0.6; } bod
 @keyframes px-hop { 50% { transform: translateY(-20px); } }
 .god-show .fx { position: absolute; width: 200px; height: 200px; left: 50%; top: 50%; margin: -100px; opacity: 0; filter: drop-shadow(0 0 3px #fff); }
 .god-show.play .fx { animation: px-strike 1.04s steps(6) 4; }
-.god-show .fx.l { left: -40%; } .god-show .fx.r { left: 140%; animation-delay: 0.12s; }
-@keyframes px-strike { 0% { opacity: 1; transform: translateY(-90px) scale(1.2); } 35% { opacity: 1; transform: none; } 70%, 100% { opacity: 0; transform: none; } }
+.god-show .fx.l { left: -40%; } .god-show .fx.r { left: 140%; }
+/* Every strike lands 12% into its 1.04 seconds (125 ms): the bolt arrives, the screen flashes and shakes, and the sound hits (IMPACT in god_show.js) */
+@keyframes px-strike { 0% { opacity: 1; transform: translateY(-150px) scale(1.2); } 12% { opacity: 1; transform: none; } 55% { opacity: 1; transform: none; } 70%, 100% { opacity: 0; transform: none; } }
 .god-show .flash { position: absolute; inset: 0; background: var(--god); opacity: 0; pointer-events: none; }
 .god-show.play .flash { animation: px-flash 1.04s steps(5) 4; }
-@keyframes px-flash { 0% { opacity: 0.6; } 45%, 100% { opacity: 0; } }
+@keyframes px-flash { 0%, 11.9% { opacity: 0; } 12% { opacity: 0.65; } 50%, 100% { opacity: 0; } }
 .god-show.play .stage-box { animation: px-shake 1.04s steps(1) 4; }
-@keyframes px-shake { 0% { transform: translate(-10px, 6px); } 8% { transform: translate(10px, -6px); } 16% { transform: translate(-8px, 4px); } 24% { transform: translate(6px, -4px); } 32%, 100% { transform: none; } }
+@keyframes px-shake { 0% { transform: none; } 12% { transform: translate(-10px, 6px); } 20% { transform: translate(10px, -6px); } 28% { transform: translate(-8px, 4px); } 36% { transform: translate(6px, -4px); } 44%, 100% { transform: none; } }
 .god-show .title { font-size: 1.5rem; line-height: 1.6; color: #ffcf4a; text-shadow: 3px 3px 0 #7a3d00; visibility: hidden; }
 .god-show .line { font-size: 0.75rem; line-height: 1.9; visibility: hidden; }
 .god-show.lit .title, .god-show.lit .line { visibility: visible; }

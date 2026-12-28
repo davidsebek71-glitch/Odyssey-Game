@@ -84,7 +84,8 @@ for f in "${FILES[@]}"; do
   if [ "$want" != "$CLASSIC" ]; then stop_server; CLASSIC="$want"; start_server; fi
   echo; echo "━━ $name"
   out="$(cd "$WORK" && timeout 600 node "$f" 2>&1)"; code=$?
-  echo "$out" | grep -E '✗|CRASH|FAIL|PROBLEMS|failed$' || true
+  # VERBOSE=1 prints every check, not only the failed ones
+  if [ "${VERBOSE:-0}" = "1" ]; then echo "$out"; else echo "$out" | grep -E '✗|CRASH|FAIL|PROBLEMS|failed$' || true; fi
   # A test fails if it crashed, exited non-zero, or printed any ✗ line
   if [ $code -ne 0 ] || echo "$out" | grep -qE '✗|CRASH|FAIL'; then FAILED+=("$name"); echo "$out" > "$WORK/$name.log"; fi
 done

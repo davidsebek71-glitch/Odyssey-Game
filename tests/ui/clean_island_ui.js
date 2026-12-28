@@ -83,7 +83,13 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   await s.waitForSelector('#new-unlock'); await shot(s, 'a-unlock');
   check((await s.getAttribute('#new-unlock', 'data-god')) === 'zeus' && /NEW UNLOCK/.test(await s.textContent('#new-unlock')), 'winning two gods offers the first celebration');
   const heard = []; s.on('request', r => { if (/pixel\/sound/.test(r.url())) heard.push(r.url()); });
+  // When will each sound be heard, and when does the picture start?
+  await s.evaluate(() => { window.__t = { heard: [], play: null }; const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when) { const c = this.context; window.__t.heard.push(performance.now() + (when - c.currentTime + (c.outputLatency || c.baseLatency || 0)) * 1000); return start.apply(this, arguments); };
+    new MutationObserver(() => { const g = document.getElementById('god-show'); if (g && g.classList.contains('play') && !window.__t.play) window.__t.play = performance.now(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); });
   await s.click('#new-unlock'); await s.waitForSelector('#god-show.play'); await s.waitForTimeout(150); await shot(s, 'b-strike');
+  const tm = await s.evaluate(() => window.__t), off = tm.heard.map((h, i) => Math.round(h - (tm.play + 125 + i * 1040)));
+  check(off.length === 4 && off.every(x => Math.abs(x) <= 40), `each of the four sounds lands with its strike (off by ${off.join(', ')} ms)`);
   check(!(await s.locator('#god-show.lit').count()), 'the god is a dark shape at first'); await s.waitForSelector('#god-show.lit'); await s.waitForTimeout(500); await shot(s, 'c-lit');
   await s.waitForFunction(() => document.getElementById('show-close').textContent === 'Continue'); await s.waitForTimeout(900); await shot(s, 'd-end');
   check(heard.length >= 1 && /zeus\.mp3/.test(heard[0]) && (await s.locator('#god-show .row .won').count()) === 1, 'the god lights, with its own sound, and joins the row');

@@ -219,6 +219,7 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 - **Look:** `public/css/pixel.css`, on pages whose body has the class `px` (the clean island page and the model island). Scenes, stepped frames, retro titles. Story text and directions stay in a plain font, black on white. New student pages should use it.
 - **Small copies** of last year's art and sounds are in `public/pixel`, about 1 MB in all. `scripts/pixel-assets.js` makes them; the game never runs it. The full-size files are untouched. The font is in `public/fonts` (Open Font License).
 - **NEW UNLOCK:** `public/js/god_show.js`, from last year's `playCelebration`. Table `god_shows` remembers which gods a student has seen; `/api/island/me` and `/pulse` return `gods_new`; `POST /api/gods/shown`. Skip, mute, and no flashing or shaking when the device asks for reduced motion.
+- **Timing (#28):** each strike has one moment of impact, 125 ms in (`IMPACT` in `god_show.js`, 12% in the `px-` keyframes): bolt, flash, shake and sound together. The sound is loaded before the show starts and played on the Web Audio clock. Each clip in `public/pixel/sound` starts where the sound itself starts (`node scripts/pixel-assets.js sound` re-cuts them).
 - **Model island:** one scene for each place (`SCENE` in `practice_island.html`) and a pixel map.
 
 ## Whose login is this? (#27)
