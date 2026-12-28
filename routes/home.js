@@ -43,6 +43,16 @@ module.exports = function registerHomeRoutes(app, deps) {
   });
 
   // ── Teacher: see and set the home screen for each period ──────────────────
+  // Whose login is this? For the name at the top of each student page (public/js/who.js)
+  app.get('/api/whoami', authenticateToken, (req, res) => {
+    try {
+      if (req.user.type === 'teacher') return res.json({ type: 'teacher', name: 'Teacher', period: null });
+      const me = query('SELECT name, class_period FROM students WHERE student_id = ?', [req.user.id])[0];
+      if (!me) return res.status(404).json({ error: 'Student not found' });
+      res.json({ type: 'student', name: me.name, period: me.class_period });
+    } catch (e) { console.error('whoami:', e); res.status(500).json({ error: 'Could not look up this login.' }); }
+  });
+
   app.get('/api/teacher/home', authenticateToken, (req, res) => {
     if (!isTeacher(req)) return res.status(403).json({ error: 'Teacher access required' });
     try {

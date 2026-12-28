@@ -220,3 +220,7 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 - **Small copies** of last year's art and sounds are in `public/pixel`, about 1 MB in all. `scripts/pixel-assets.js` makes them; the game never runs it. The full-size files are untouched. The font is in `public/fonts` (Open Font License).
 - **NEW UNLOCK:** `public/js/god_show.js`, from last year's `playCelebration`. Table `god_shows` remembers which gods a student has seen; `/api/island/me` and `/pulse` return `gods_new`; `POST /api/gods/shown`. Skip, mute, and no flashing or shaking when the device asks for reduced motion.
 - **Model island:** one scene for each place (`SCENE` in `practice_island.html`) and a pixel map.
+
+## Whose login is this? (#27)
+
+`public/js/who.js` puts the student's name and period at the top of every student page and first on the browser tab. The name comes from `GET /api/whoami` for the login the page is using. If another tab logs in as someone else, the chip turns yellow and says so. Add the script to every new student page, just before `</body>`; it finds the heading in `.topbar` or `.top`.

@@ -34,9 +34,9 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   const OLD = /crew|settlement|\btown\b|relic|inkblot|origin myth|one more thing|\bwalk\b|terrain|🚶|⛰️ Terrain/i;
 
   // ── Day 5: no map yet
-  const s = await open(C, 'student', '/island.html'); await s.waitForSelector('#week-card h2');
+  const s = await open(C, 'student', '/island.html'); await s.waitForSelector('#week-card h2'); await s.waitForSelector('#who');
   check((await s.locator('#goal-card:visible, #week-card:visible, #map-card:visible').count()) === 3 && !(await s.isVisible('#panel')) && !(await s.isVisible('#extras')), 'three things on the screen: the goal, this week, the map');
-  check((await s.locator('.topbar').innerText()).replace(/\s+/g, ' ').trim() === 'My Island 🏝️ Play the model island Extras Log out', 'the top bar holds only the model island, Extras and Log out');
+  check((await s.locator('.topbar').innerText()).replace(/\s+/g, ' ').trim() === 'My Island 👤 Student Clean · Test 🏝️ Play the model island Extras Log out', 'the top bar holds only the student\'s name, the model island, Extras and Log out');
   check(await s.isVisible('#map-upload-btn') && /Upload a photo/.test(await s.textContent('#next-line')) && !OLD.test(await seen(s)), 'with no map: upload it, and no older feature is named');
   await shot(s, '1-no-map');
   await s.setInputFiles('#map-file', { name: 'map.png', mimeType: 'image/png', buffer: Buffer.from(MAP.split(',')[1], 'base64') }); await s.waitForSelector('.map-wrap img');
@@ -101,11 +101,24 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   check(/Approved/.test(await s.textContent('#place-list')), 'an approval shows up by itself'); await shot(s, '8-approved');
   await s.click('#place-pin'); await s.waitForURL(/step_builder/); check(true, 'the marker on the map opens the builder');
 
+  // ── Whose login is this? On every page a student opens, in the bar and on the browser tab
+  for (const u of ['/island.html', '/quiz.html', '/practice_island.html', '/step_builder.html', '/world.html']) {
+    await s.goto(B + u); await s.waitForSelector('#who');
+    check(/Student Clean · Test/.test(await s.textContent('#who')) && (await s.title()).startsWith('Student Clean · '), 'the name is at the top and on the tab: ' + u);
+    if (u === '/quiz.html' || u === '/step_builder.html') await shot(s, 'who' + u.replace(/\W/g, '_'));
+  }
+  // Another student logs in from a second tab of the same browser
+  const s2 = await s.context().newPage(); await s2.goto(B + '/journey_closed.html'); const D = await login('student', 'stuD@test.local');
+  await s2.evaluate(t => localStorage.setItem('token', t), D); await s.waitForSelector('#who.changed');
+  
+  check(/Student D/.test(await s.textContent('#who')), 'a tab left open says who the browser is logged in as now: ' + (await s.textContent('#who'))); await shot(s, 'who_changed');
+  await s2.evaluate(t => localStorage.setItem('token', t), C); await s.waitForSelector('#who:not(.changed)'); await s2.close();
+
   // ── A phone-width window, and the teacher looking at the same island
   await s.goto(B + '/island.html'); await s.waitForSelector('#week-card h2'); await s.setViewportSize({ width: 600, height: 800 });
   check(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('goal-card').getBoundingClientRect().top < document.getElementById('map-card').getBoundingClientRect().top), 'a narrow window stacks goal, list, map with no sideways scrolling');
   const idC = (await call(C, 'GET', '/island/me')).student.student_id;
-  const t = await open(T, 'teacher', '/island.html?student=' + idC); await t.waitForSelector('#trouble:visible');
+  const t = await open(T, 'teacher', '/island.html?student=' + idC); await t.waitForSelector('#trouble:visible'); await t.waitForSelector('#who'); check(/Teacher/.test(await t.textContent('#who')), 'the teacher\'s own login says Teacher');
   check(!/settlement|relic/i.test(await seen(t)) && !(await t.isVisible('#walk-link')) && await t.isVisible('#gods-row'), 'the teacher\'s view of the island shows no hidden feature'); await shot(t, '9-teacher');
 
   // A teacher is refused the encounter list on a student's island; the page expects it (true before this page too)
