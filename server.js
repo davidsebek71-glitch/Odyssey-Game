@@ -505,7 +505,7 @@ const pointRoutes = require('./routes/points')(app, { authenticateToken, query, 
 // about blocks.
 const monsterRoutes = require('./routes/monsters')(app, { authenticateToken, query, run });
 // Home (launch set P1) — where a student lands after login, per period. See routes/home.js.
-require('./routes/home')(app, { authenticateToken, query, run });
+const homeRoutes = require('./routes/home')(app, { authenticateToken, query, run });
 // Crews (launch set P2) — start, invite, join, leave; teacher moves and locks. See routes/crews.js.
 const crewRoutes = require('./routes/crews')(app, { authenticateToken, query, run });
 // Founding trouble (launch set P3) — what is wrong on each island; teacher-approved. See routes/trouble.js.
@@ -523,7 +523,7 @@ const creditRoutes = require('./routes/credits')(app, { authenticateToken, query
 const stepRoutes = require('./routes/steps')(app, { authenticateToken, query, run, gods: godRoutes, credits: creditRoutes });
 // Island places — the five places of a student's island; Place 1 is the arrival and the first choice. See routes/places.js.
 const placeRoutes = require('./routes/places')(app, { authenticateToken, query, run, steps: stepRoutes, trouble: troubleRoutes });
-require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes, places: placeRoutes });
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes, places: placeRoutes, trouble: troubleRoutes, home: homeRoutes, credits: creditRoutes });
 // Relics (launch set P9) — what a quest piece leaves for a reader who answers its question. See routes/relics.js.
 const relicRoutes = require('./routes/relics')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.

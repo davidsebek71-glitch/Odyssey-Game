@@ -238,6 +238,26 @@ module.exports = function registerPlaceRoutes(app, deps) {
       is_approved: p ? p.is_approved : false, note: p ? p.note : '', name: String(d.place_name || '').trim().slice(0, 60), x: spot(d.x), y: spot(d.y) };
   }
 
+  // Every student's Place 1 in one read, for the teacher's class list (routes/dashboard.js): { student_id: { place_id, state, name, unsent, is_approved } }
+  //   state: 'writing' (a draft, not built), 'built', 'sent' (with the teacher), 'change' (a change to an approved place, with the teacher), 'returned', 'approved'
+  function overview() {
+    const out = {};
+    query('SELECT place_id, student_id, status, data, live, approved FROM island_places WHERE place = ?', [FIRST]).forEach(r => {
+      const built = !!r.live, name = String((parse(r.live) || parse(r.data) || {}).place_name || '').trim().slice(0, 60);
+      const state = !built ? 'writing' : r.status === 'submitted' ? (r.approved ? 'change' : 'sent') : r.status === 'returned' ? 'returned' : r.status === 'approved' ? 'approved' : 'built';
+      out[r.student_id] = { place_id: r.place_id, state, name, unsent: r.status === 'approved' && r.live !== r.approved, is_approved: !!r.approved };
+    });
+    return out;
+  }
+  // One student's place for the teacher to read at any time: the built version, and a draft that is not built yet
+  function forTeacher(studentId) {
+    const r = rowFor(studentId, FIRST); if (!r) return null;
+    const read = r.live ? reading(r) : null, draft = parse(r.data) || {};
+    return { place_id: r.place_id, place: r.place, status: r.status, built: !!r.live, is_approved: !!r.approved, waiting: r.status === 'submitted' && !!r.live,
+      title: read ? read.title : String(draft.place_name || '').trim(), text: read ? read.text : null, version: read ? read.version : null, is_change: read ? read.is_change : false,
+      draft_text: r.live === r.data ? null : R.summary(draft), note: r.review_note || '', built_at: r.built_at, submitted_at: r.submitted_at, reviewed_at: r.reviewed_at };
+  }
+
   // Test Period reset (routes/island.js): clear that period's places
   function resetPeriod(period) {
     const n = query('SELECT COUNT(*) AS n FROM island_places WHERE student_id IN (SELECT student_id FROM students WHERE class_period = ?)', [period])[0].n;
@@ -245,5 +265,5 @@ module.exports = function registerPlaceRoutes(app, deps) {
     return n;
   }
 
-  return { waiting, resetPeriod, openTo, nextState, builtCount };
+  return { waiting, resetPeriod, openTo, nextState, builtCount, overview, forTeacher };
 };

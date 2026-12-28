@@ -15,9 +15,13 @@
 // routes/quizzes.js, routes/settlement.js).
 // ============================================================================
 const { rubricParts } = require('./island');
+const page = require('../lib/island_page');            // the teacher page's layout, and which student features are hidden
+const { groupMyths } = require('../lib/god_rules');
+const { weekList, currentWeek } = require('../lib/week_list');
+const { nextStep } = require('../lib/next_step');
 
 module.exports = function registerDashboardRoutes(app, deps) {
-  const { authenticateToken, query, quizzes, gods, settlement, steps, places: placeRoutes } = deps;
+  const { authenticateToken, query, quizzes, gods, settlement, steps, places: placeRoutes, trouble: troubleRoutes, home, credits } = deps;
   const isTeacher = req => req.user && req.user.type === 'teacher';
 
   // The town's steps come from content/town.json through routes/settlement.js (launch set P7)
@@ -63,12 +67,23 @@ module.exports = function registerDashboardRoutes(app, deps) {
       const required = quizzes.content.quizzes.filter(q => !q.extra && q.week !== null && q.week !== undefined);
       const weeks = [...new Set(required.map(q => q.week))].sort((a, b) => a - b).map(w => ({ week: w, total: required.filter(q => q.week === w).length }));
       const weekOf = {}; required.forEach(q => { weekOf[q.key] = q.week; });
-      const passed = {};
+      const passed = {}, passedKeys = {};
       query('SELECT student_id, quiz_key FROM quiz_passes').forEach(r => {
         if (!ids.has(r.student_id) || !(r.quiz_key in weekOf)) return;
         const m = passed[r.student_id] || (passed[r.student_id] = {});
         m[weekOf[r.quiz_key]] = (m[weekOf[r.quiz_key]] || 0) + 1;
+        (passedKeys[r.student_id] || (passedKeys[r.student_id] = new Set())).add(r.quiz_key);
       });
+      // The week each period is on: the latest week with a quiz the teacher has opened (the student page's rule, lib/week_list.js).
+      // A myth is one reading; gods who share a quiz are one myth. A quiz with no god behind it is a reading check and is not counted.
+      const openBy = {};
+      query('SELECT class_period, quiz_key FROM quiz_open WHERE is_open = 1').forEach(r => { (openBy[r.class_period] || (openBy[r.class_period] = new Set())).add(r.quiz_key); });
+      const weekNow = p => { const ws = required.filter(q => openBy[p] && openBy[p].has(q.key)).map(q => q.week); return ws.length ? Math.max(...ws) : null; };
+      const myths = groupMyths(gods.content.gods).filter(m => m.key in weekOf);
+      const mythsIn = w => myths.filter(m => weekOf[m.key] === w);
+      // Each student's Place 1 (routes/places.js), for the periods where places are switched on
+      const placeBy = placeRoutes ? placeRoutes.overview() : {};
+      const placesOn = {}; [...new Set(students.map(s => s.class_period))].forEach(p => { placesOn[p] = !!(placeRoutes && placeRoutes.openTo(p)); });
       const locks = quizzes.locks(students);
       const lockedBy = {}; locks.forEach(l => { if (l.state === 'locked') lockedBy[l.student_id] = (lockedBy[l.student_id] || 0) + 1; });
 
@@ -106,7 +121,12 @@ module.exports = function registerDashboardRoutes(app, deps) {
           steps = settlement.stepsToward('town', facts());
         }
         const isTown = !!town && level >= town.level;
+        // This week's myths, as the student's own list counts them: finished = its god is won; to_score = quiz passed, nothing scored beside it yet
+        const wk = weekNow(s.class_period), inWeek = wk === null ? [] : mythsIn(wk), mine = won[s.student_id] || [], pk = passedKeys[s.student_id];
+        const finished = m => m.gods.some(g => mine.includes(g.key));
         return {
+          round: wk === null ? null : { week: wk, need: Math.min(page.myths_per_round, inWeek.length), done: inWeek.filter(finished).length, to_score: inWeek.filter(m => pk && pk.has(m.key) && !finished(m)).length },
+          place: placesOn[s.class_period] ? (placeBy[s.student_id] || { place_id: null, state: 'none', name: '', unsent: false, is_approved: false }) : null,
           student_id: s.student_id, name: s.name, class_period: s.class_period, crew_name: s.crew_name || null,
           has_map: !!s.has_map, trouble: t ? t.status : null,
           quizzes: weeks.map(w => pw[w.week] || 0), quiz_passed: quizPassed, quiz_locked: lockedBy[s.student_id] || 0,
@@ -159,7 +179,20 @@ module.exports = function registerDashboardRoutes(app, deps) {
       });
       waiting.sort((a, b) => (b.minutes === null ? -1 : b.minutes) - (a.minutes === null ? -1 : a.minutes) || a.student_name.localeCompare(b.student_name));
 
+      // This week, one line for each period in view: the week that is open and the next one to open, and four counts
+      const titles = w => required.filter(q => q.week === w).map(q => q.title);
+      const thisWeek = [...new Set(students.map(s => s.class_period))].sort().map(p => {
+        const mine = rows.filter(r => r.class_period === p), wk = weekNow(p), later = weeks.map(w => w.week).filter(w => wk === null || w > wk), next = later.length ? later[0] : null;
+        const inState = list => mine.filter(r => r.place && list.includes(r.place.state)).length;
+        return { class_period: p, students: mine.length, week: wk, titles: wk === null ? [] : titles(wk), next_week: next, next_titles: next === null ? [] : titles(next),
+          need: wk === null ? page.myths_per_round : Math.min(page.myths_per_round, mythsIn(wk).length),
+          myths_done: mine.filter(r => r.round && r.round.done >= r.round.need).length, to_score: mine.filter(r => r.round && r.round.to_score > 0).length,
+          places_open: placesOn[p], built: inState(['built', 'sent', 'change', 'returned', 'approved']), sent: inState(['sent', 'change']), approved: mine.filter(r => r.place && r.place.is_approved).length,
+          island_home: home ? !!home.isIslandHome(p) : null };
+      });
+
       res.json({
+        layout: page.teacher, show: page.show, this_week: thisWeek,
         period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town, names_need_approval: !!(settlement && settlement.needApproval),
         counts: {
           pieces: waiting.filter(w => w.kind === 'piece').length, troubles: waiting.filter(w => w.kind === 'trouble').length,
@@ -170,5 +203,43 @@ module.exports = function registerDashboardRoutes(app, deps) {
         waiting, students: rows
       });
     } catch (e) { console.error('teacher dashboard:', e); res.status(500).json({ error: 'Could not load the dashboard.' }); }
+  });
+
+  // Which teacher dashboard to draw (content/island_page.json, "teacher"): asked once by public/js/teacher_home.js
+  app.get('/api/teacher/page', authenticateToken, (req, res) => {
+    if (!isTeacher(req)) return res.status(403).json({ error: 'Teacher access required' });
+    res.json({ layout: page.teacher });
+  });
+
+  // One student, whole: what their own island tells them (the Next line and this week's list, by the same rules),
+  // their place to read at any time, their quizzes, gods and points. Read only.
+  app.get('/api/teacher/dashboard/student/:id', authenticateToken, (req, res) => {
+    if (!isTeacher(req)) return res.status(403).json({ error: 'Teacher access required' });
+    try {
+      const me = query(`SELECT student_id, name, email, class_period, alliance_id, CASE WHEN map_image IS NOT NULL AND map_image != '' THEN 1 ELSE 0 END AS has_map
+                        FROM students WHERE student_id = ? AND (is_ghost = 0 OR is_ghost IS NULL)`, [parseInt(req.params.id, 10) || 0])[0];
+      if (!me) return res.status(404).json({ error: 'Student not found.' });
+      const list = quizzes.listFor(me), hasMap = !!me.has_map;
+      const troubleNow = troubleRoutes ? troubleRoutes.troubleState(me.student_id) : null, written = troubleRoutes ? troubleRoutes.mine(me.student_id) : null;
+      const placesOpen = !!(placeRoutes && placeRoutes.openTo(me.class_period));
+      // (each myth with its side quest's title, as the student's own list has it: routes/island.js, weekFor)
+      const titles = {}; (credits ? credits.items().side_quest : []).forEach(q => { titles[q.key] = q.title; });
+      const myths = gods.mythsFor(me).map(m => Object.assign(m, { side_quest_title: m.gods.map(k => titles[k]).filter(Boolean)[0] || null }));
+      const week = weekList({ has_map: hasMap, trouble: troubleNow, week: currentWeek(list), quizzes: list, myths, need: page.myths_per_round,
+        step: placesOpen ? placeRoutes.nextState(me) : null, places: page.places });
+      const next = nextStep({ clean: true, has_map: hasMap, trouble: troubleNow, quiz: null, round: week.round, step: week.place });
+      let earned = 0, toSpend = 0;
+      query('SELECT amount, kind FROM student_point_ledger WHERE student_id = ?', [me.student_id]).forEach(r => { toSpend += r.amount; if (r.kind !== 'spend') earned += r.amount; });
+      const wonKeys = gods.wonBy([me.student_id], me.class_period)[me.student_id] || [], godName = {}; gods.content.gods.forEach(g => { godName[g.key] = g.name; });
+      res.json({
+        student: { student_id: me.student_id, name: me.name, email: me.email, class_period: me.class_period, alliance_id: me.alliance_id || null, has_map: hasMap,
+          island_home: home ? !!home.isIslandHome(me.class_period) : null },
+        next_step: next, week,
+        trouble: written ? { status: written.status, body: written.body, approved_body: written.approved_body, teacher_note: written.teacher_note } : null,
+        places_open: placesOpen, place: placesOpen ? placeRoutes.forTeacher(me.student_id) : null,
+        quizzes: list.map(q => ({ key: q.key, title: q.title, week: q.week === undefined ? null : q.week, extra: !!q.extra, state: q.state, attempts: q.attempts || 0, average_percent: q.average_percent === undefined ? null : q.average_percent, retry_at: q.retry_at || null })),
+        gods_won: wonKeys.map(k => godName[k] || k), god_total: gods.content.gods.length, points: { earned, to_spend: toSpend }
+      });
+    } catch (e) { console.error('teacher dashboard student:', e); res.status(500).json({ error: 'Could not load that student.' }); }
   });
 };

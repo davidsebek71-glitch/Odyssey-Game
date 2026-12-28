@@ -239,3 +239,15 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 - **Who:** `"students": "test"` in `content/places.json`. Set it to `"everyone"` before the first building day.
 - **Look:** `body.px`, a scene behind the page, and a scene when the place is first built. Typing and story text are black on white.
 - **Tests:** `clean_places_api`, `clean_places_ui`; `clean_island_api` and `clean_island_ui` now build Place 1 this way.
+
+## The teacher dashboard, cleaned up (#30)
+
+`"teacher": "clean"` in `content/island_page.json`. `public/js/teacher_home.js` is now a few lines that ask `GET /api/teacher/page` and load one of two scripts.
+
+- **`teacher_home_clean.js`:** four things with nothing to click first. *Waiting on you* (as before, with tiles only for what this year uses). *This week*, one line a period: the week that is open, "Open week N's quizzes", four counts, Bring in scores, and a warning with a button when a period still opens on last year's dashboard. *The class*: map, trouble, myths this week, Place 1, gods, points, with a search box. A *Fate Wheel* button (last year's wheel, unchanged).
+- **One student beside the list** (click a name): the Next line and week their own island shows (`GET /api/teacher/dashboard/student/:id`, worked out by `lib/week_list.js` and `lib/next_step.js`), their place to read at any time with Approve and Return when it is waiting, a draft that is not built yet, their founding trouble, quizzes with tries and Unlock, gods, points with the adjuster, and last year's edit box for name, period or password.
+- **More tools:** Show the class; Reading practice (Oracle Trials and Labyrinth Logic); Fix; Set-up and progress; then "Last year", closed, holding every other card and box of the old page. Tools for a feature hidden in `show` (crews, settlement, pieces) are left out until that feature is on; "Island Approvals, every tab" still reaches them.
+- **Nothing is removed.** All twenty cards and five boxes of `teacher.html` are moved, not deleted. `teacher.html` itself is unchanged.
+- **`teacher_home_classic.js`** is the dashboard as it was. `"teacher": "classic"` brings it back. The older tests run against it (`ISLAND_CLASSIC=1`).
+- **The dashboard's answer** gained `layout`, `show`, `this_week`, and `round` and `place` on each student; nothing was taken out of it. `routes/places.js` gained `overview()` and `forTeacher()`.
+- **Tests:** `clean_teacher_api`, `clean_teacher_ui`.
