@@ -1,0 +1,18 @@
+{
+  "_readme": [
+    "What a student sees on their island page (David, December 22, 26 and 27, 2026). Read by lib/island_page.js when the server starts; edit here and redeploy.",
+    "layout: 'clean' puts three things on the page (the goal and founding trouble, this week's list, the map) and everything else under one Extras button. 'classic' is the page as it was before December 27, 2026.",
+    "show: older features kept in the game but hidden. true brings one back. Nothing is deleted while a feature is hidden, and work a student already started stays reachable under Extras.",
+    "show.pieces: the older island pieces, the side quests as pieces and the crew shield. While hidden, a side quest is read under Extras and turned in to the teacher, who brings its score in.",
+    "show.crews: the Crew button, invitations, the crew step of the Next line, and the crew play-test of a mini game (while hidden, a mini game goes straight to the teacher).",
+    "show.settlement: the settlement and the town. show.relics: the relic shelf. show.walk and show.terrain: the two buttons in the top bar.",
+    "myths_per_round: how many different myths a student finishes each round. places: how many places an island has.",
+    "teacher: what the teacher dashboard looks like (David, December 28, 2026). 'clean' puts four things on it: what is waiting, this week, the class, and a Fate Wheel button, with every other tool under one More tools button; tools for a feature hidden in 'show' are left out until that feature is switched back on. 'classic' is the teacher dashboard exactly as it was before December 28, 2026 (public/js/teacher_home_classic.js). Nothing is deleted either way.",
+    "The older automated tests are written against the page as it was: tests/run.sh starts the server with ISLAND_CLASSIC=1 for them, which turns everything back on."
+  ],
+  "layout": "clean",
+  "teacher": "clean",
+  "show": { "pieces": false, "crews": false, "settlement": false, "relics": false, "walk": false, "terrain": false },
+  "myths_per_round": 2,
+  "places": 5
+}
