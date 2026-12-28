@@ -12,9 +12,11 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   const T = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local'), C = await login('student', 'stuC@test.local');
   const br = await chromium.launch(); const pages = [];
   const sign = (p, tok, type) => p.evaluate(([t, ty]) => { localStorage.setItem('token', t); localStorage.setItem('userType', ty); if (ty === 'teacher') localStorage.setItem('user', JSON.stringify({ name: 'Test Teacher', type: 'teacher' })); }, [tok, type]);
-  async function open(tok, type, url, viewport = { width: 1366, height: 620 }) {
+  async function open(tok, type, url, viewport = { width: 1366, height: 620 }, keepWait) {
     const ctx = await br.newContext({ viewport }); const p = await ctx.newPage(); p.setDefaultTimeout(15000);
     p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); }); p.on('dialog', d => d.accept());
+    // The wait on Next is checked once below; everywhere else it is taken off
+    if (!keepWait) await p.route('**/api/practice/island', async r => { const a = await r.fetch(); r.fulfill({ response: a, json: { ...(await a.json()), next_wait_seconds: 0 } }); });
     await p.goto(B + '/index.html'); await sign(p, tok, type); await p.goto(B + url); pages.push(p); return p;
   }
   const all = async p => { await p.waitForSelector('#next-piece, #challenge > *'); if (await p.locator('#show-all').count()) await p.click('#show-all'); };   // read to the end of this place
@@ -102,6 +104,19 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   await s.click('#step-ashore'); await all(s); await s.route('**/api/practice/choose', r => r.abort()); const before = s.errs.length;
   await s.click('.choice[data-choice="took"]'); await s.waitForSelector('.msg.bad');
   check(/could not be reached/.test(await txt(s, '.msg.bad')) && !(await s.isDisabled('.choice[data-choice="took"]')), 'a lost connection says so and can be tried again'); s.errs.length = before;
+
+  // Next stays unlit for 12 seconds after each piece, whatever the student does
+  const w = await open(await login('student', 'stuD@test.local'), 'student', '/practice_island.html', undefined, true); await w.waitForSelector('#step-ashore'); await w.click('#step-ashore');
+  await w.reload(); await w.waitForSelector('#next-piece'); const t0 = Date.now();
+  check((await w.isDisabled('#next-piece')) && (await w.locator('#show-all').count()) === 0, 'a first-time reader gets an unlit Next and no way to show it all');
+  await w.screenshot({ path: `${SC}/11-unlit.png` });
+  for (let i = 0; i < 5; i++) await w.click('#next-piece', { force: true }).catch(() => {});
+  check(/^1 of/.test(await txt(w, '.count')), 'clicking an unlit Next does nothing');
+  await w.waitForSelector('#next-piece:not([disabled])', { timeout: 20000 }); const took = Date.now() - t0;
+  await w.screenshot({ path: `${SC}/12-lit.png` });
+  await w.click('#next-piece'); check(took > 10500 && took < 16000 && /^2 of/.test(await txt(w, '.count')) && (await w.isDisabled('#next-piece')), `it lights after about 12 seconds (${(took / 1000).toFixed(1)}), works, and the next one waits again`);
+  await w.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('model-island')); const v = JSON.parse(localStorage.getItem(k)); v.seen = ['mark']; localStorage.setItem(k, JSON.stringify(v)); });
+  await w.reload(); await w.waitForSelector('#next-piece'); check(!(await w.isDisabled('#next-piece')) && (await w.locator('#show-all').count()) === 1, 'a student who has reached an ending can read again at their own speed');
 
   // Narrow and zoomed screens do not scroll sideways
   const z = await open(C, 'student', '/practice_island.html', { width: 683, height: 384 }); await z.waitForSelector('#step-ashore'); await z.click('#step-ashore'); await all(z);

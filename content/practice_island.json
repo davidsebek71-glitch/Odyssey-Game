@@ -3,11 +3,13 @@
     "The model island: one finished island to play, built the way every student builds theirs (DESIGN_REVIEW_2026-12-26). Served by routes/practice.js to public/practice_island.html.",
     "Five places in a fixed order: 1 a choice, 2 a puzzle, 3 the choice comes back, 4 the truth, 5 the final challenge, a decision and two endings. A visitor may go back to a finished place at any time; the first choice cannot be changed without starting over.",
     "open_to: 'everyone' = any student who is logged in. 'teacher' = only the teacher.",
+    "next_wait_seconds: how long the Next button stays unlit after each piece of the story, so a student cannot click ahead without reading (David, December 27, 2026). There is no wait, and 'Show it all' appears, for the teacher and for a student who has already reached an ending. 0 turns the wait off.",
     "Each of the first four places leaves one journal entry. The finale uses three of them, and the fourth matters to the last decision.",
     "Puzzle types: 'sum' (choose exactly `pick` stones that add up to `target`), 'word' (type a word; capitals, spaces and punctuation do not matter), 'dials' (set each wheel), 'order' (put journal entries in order).",
     "Answers, journal entries, what a choice leads to and the endings stay on the server until the visitor reaches them. `notes` are sent to the teacher only."
   ],
   "open_to": "everyone",
+  "next_wait_seconds": 12,
   "title": "The Sleeping Island",
   "trouble": "The hearth fire in the middle of my island has gone out. Everyone who lives here fell asleep where they stood, and they will not wake until someone lights it again.",
   "places": [

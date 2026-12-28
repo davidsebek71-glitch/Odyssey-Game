@@ -209,3 +209,7 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 - **Rules changed for both pages:** a score of 0 does not finish a myth; gods who share a reading are one myth (`groupMyths`); a student may draft and test a place once enough quizzes are passed, or once a draft exists, whatever happens to a score; sending waits for the myths, except for a place sent before.
 - With crews hidden a mini game goes straight to the teacher.
 - **Tests:** `clean_island_api`, `clean_island_ui`. `tests/run.sh` starts the server with `ISLAND_CLASSIC=1` for the older files and restarts it without for files named `clean_*`.
+
+## The wait on Next in the model island (#25)
+
+`next_wait_seconds` in `content/practice_island.json` (12): Next stays unlit that long after each piece of the story. No wait, and "Show it all", for the teacher and for a student who has already reached an ending. 0 turns it off. Use the same rule in the player for student islands.

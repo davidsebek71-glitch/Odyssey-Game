@@ -68,6 +68,7 @@ module.exports = function registerPracticeRoutes(app, deps) {
     const teacher = req.user.type === 'teacher';
     res.json({
       title: data.title, trouble: data.trouble, discuss: teacher ? data.discuss : undefined,
+      next_wait_seconds: teacher ? 0 : Math.min(60, Math.max(0, Number(data.next_wait_seconds) || 0)),
       places: all.map(p => ({ key: p.key, name: p.name, x: p.x, y: p.y, story: p.story, returns: !!p.before,
         choice: p.choice ? labels(p.choice) : undefined, puzzle: p.puzzle ? puzzleOut(p.puzzle) : undefined,
         notes: teacher ? p.notes : undefined }))
