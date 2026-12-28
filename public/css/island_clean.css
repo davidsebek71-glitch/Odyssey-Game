@@ -1,0 +1,78 @@
+/* The clean island page (content/island_page.json, layout "clean"). Everything here is under body.clean,
+   so the classic page is untouched. Laid out for a Chromebook window, about 1366 × 620. */
+
+/* Anything a student reads is black print on white. The older boxes take their colors from these variables. */
+body.clean .paper {
+  --panel: #ffffff; --line: #c9c4bb; --text: #111111; --muted: #4a4a4a; --gold: #6b4700; --gold-dim: #c9a25a;
+  --green: #1b6b36; --amber: #8a4b00; --red: #a92318; --violet: #4b3a9b;
+  background: #ffffff; color: #111111; border: 0; border-radius: 10px;
+}
+body.clean .paper input[type=text], body.clean .paper input[type=url], body.clean .paper textarea, body.clean .paper select { background: #ffffff; color: #111111; border-color: #8c8579; }
+body.clean .paper .quest, body.clean .paper .opt { background: #ffffff; }
+body.clean .paper .btn { background: #f3efe6; color: #111111; border-color: #8c8579; }
+body.clean .paper .btn.primary { background: #f0c75e; border-color: #a16207; color: #1a0b2e; }
+body.clean .paper h2, body.clean .paper h3 { font-family: 'Inter', sans-serif; letter-spacing: 0; text-transform: none; color: #111111; }
+body.clean .paper .next-step { padding: 0; margin: 0; max-width: none; }
+body.clean .paper .box { border: 0; background: none !important; padding: 0; }
+body.clean a.btn { text-decoration: none; display: inline-block; }
+
+/* The page: the goal with the founding trouble across the top, then the week's list beside the map */
+body.clean .topbar { padding: 6px 16px; background: #140a28; }
+body.clean .layout { grid-template-columns: 490px minmax(0, 1fr); gap: 10px; padding: 10px 16px; align-items: start; }
+body.clean #goal-card { grid-column: 1 / 3; grid-row: 1; padding: 10px 16px; display: grid; grid-template-columns: 458px minmax(0, 1fr); gap: 0 27px; }
+body.clean #week-card, body.clean #extras, body.clean #panel { grid-column: 1; grid-row: 2; padding: 12px 16px; min-width: 0; }
+body.clean #map-card { grid-column: 2; grid-row: 2; position: sticky; top: 56px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+body.clean #map-area { width: 100%; }
+body.clean #map-card .legend, body.clean #map-card .map-tools, body.clean #map-card .map-hint { margin: 0; }
+body.clean #map-card .map-hint:empty, body.clean #map-card .map-tools:empty { display: none; }
+/* --above is the height of what sits over the map (island_clean.js keeps it current), so the whole map shows without scrolling */
+body.clean .map-wrap { width: min(100%, calc(max(260px, 100vh - var(--above, 170px) - 76px) * var(--ratio, 1.4))); margin: 0 auto; }
+@media (max-width: 900px) {
+  body.clean .layout, body.clean #goal-card { grid-template-columns: minmax(0, 1fr); }
+  body.clean #goal-card { grid-column: 1; gap: 10px; }
+  body.clean #map-card { grid-column: 1; grid-row: 3; position: static; }
+}
+
+/* Goal and founding trouble */
+body.clean #goal-card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+body.clean #goal-card .places { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 0.88rem; }
+body.clean #goal-card .places i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #6b4700; display: inline-block; }
+body.clean #goal-card .places i.built { background: #6b4700; }
+body.clean #goal-card .places span { margin-left: 5px; }
+body.clean #trouble { position: relative; }
+body.clean #trouble .box > div:first-child { margin-bottom: 4px !important; min-height: 28px; }
+body.clean #trouble-approved { line-height: 1.4 !important; font-size: 1rem !important; }
+/* Revise sits at the top right, beside the status */
+body.clean #trouble .box:has(#trouble-revise) > div:first-child { padding-right: 78px; }
+body.clean #trouble div:has(> #trouble-revise) { position: absolute; top: 0; right: 0; margin: 0 !important; }
+body.clean #trouble-tie { margin: 4px 0 0; font-size: 0.88rem; color: #4a4a4a; }
+
+/* This week */
+body.clean #week-card h2 { font-size: 1.05rem; margin: 0 0 6px; }
+body.clean #next-line { margin: 0 0 8px; padding: 6px 12px; border-left: 5px solid #d4a017; background: #fdf4dc; line-height: 1.45; }
+body.clean .week-list { list-style: none; margin: 0; padding: 0; }
+body.clean .week-list > li { border-top: 1px solid #d8d3ca; padding: 5px 0; min-height: 42px; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; line-height: 1.4; }
+body.clean .week-list > li:first-child { border-top: 0; }
+body.clean .week-list .tick { font-weight: 700; color: #4a4a4a; }
+body.clean .week-list .done .tick, body.clean .week-list .tick.done { color: #1b6b36; }
+body.clean .week-list .what { font-weight: 600; }
+body.clean .week-list .sub { grid-column: 2 / 4; font-size: 0.88rem; color: #3a3a3a; }
+body.clean .week-list .sub b { color: #1b6b36; }
+body.clean .week-count { font-size: 0.92rem; margin: 0 0 4px; }
+body.clean .linkish { background: none; border: 0; padding: 0; color: #4b3a9b; text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
+body.clean .linkish:focus-visible, body.clean summary:focus-visible, body.clean .place-pin:focus-visible { outline: 3px solid #d4a017; outline-offset: 2px; }
+body.clean details > summary { cursor: pointer; padding: 6px 0; font-weight: 600; scroll-margin-top: 60px; }
+
+/* Extras */
+body.clean #extras .extra { border-top: 1px solid #d8d3ca; padding: 12px 0; }
+body.clean #extras .extra:last-child { padding-bottom: 0; }
+body.clean #extras h3 { font-size: 1rem; margin: 0 0 6px; }
+body.clean #extras .god-coin { background: #efeae0; }
+body.clean #extras .god-coin.dim img, body.clean #extras .god-coin.dim span { opacity: 0.45; }
+body.clean #extras .god-ways li::before { color: #4a4a4a; }
+body.clean #extras .god-ways li.done::before { color: #1b6b36; }
+
+/* A built place on the map */
+body.clean .place-pin { position: absolute; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; border: 3px solid #ffffff; background: #6b4700; color: #ffffff;
+  font-weight: 700; font-size: 1.05rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.6); z-index: 4; padding: 0; }
+body.clean .place-pin.draft { border-style: dashed; }
