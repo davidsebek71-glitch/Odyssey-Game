@@ -162,7 +162,7 @@ async function checkAnswer() {
   if (!a) { msg.textContent = `Put exactly one ● in each ${P.categories[0].name.toLowerCase()}'s row of ${P.categories.length === 3 ? 'both top grids' : 'the grid'}.`; msg.style.color = 'var(--amber)'; return; }
   try {
     const r = await api('POST', `/logic/puzzles/${PUZZLE_ID}/check`, { answer: a });
-    msg.textContent = r.message + (r.points_awarded ? ` +${r.points_awarded} points for your alliance!` : '');
+    msg.textContent = r.message + (r.points_awarded ? ` +${r.points_awarded} points!` : '');
     msg.style.color = r.correct ? 'var(--green)' : 'var(--amber)';
     if (r.correct) { solved = true; render(); document.getElementById('msg').textContent = msg.textContent; }
   } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--red)'; }
@@ -194,7 +194,7 @@ function render() {
       el('button', { class: 'btn', onclick: () => { if (confirm('Clear the whole grid?')) { grid = {}; renderGrid(); queueSave(); } } }, 'Clear grid')) :
       (!solved ? el('p', { class: 'muted', text: 'This puzzle is closed.' }) : null),
     el('div', { class: 'msg', id: 'msg', 'aria-live': 'polite' }),
-    el('p', { class: 'help', text: `No timer. Solving it earns your alliance ${p.points} points the first time.` }));
+    el('p', { class: 'help', text: `No timer. Solving it earns you ${p.points} points the first time.` }));
   document.getElementById('main').replaceChildren(board, clues);
   renderGrid();
 }

@@ -20,7 +20,7 @@ const ENCOUNTER_POINTS = 15;
 const NEEDED_TO_WIN = 3;
 
 module.exports = function registerEncounterRoutes(app, deps) {
-  const { authenticateToken, query, run, island, monsters } = deps;
+  const { authenticateToken, query, run, island, monsters, points: ledger } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const { getPin, getStudent, getQuestion, getExtra, getAttributes, photoFile } = island;
   const isTeacher = req => req.user && req.user.type === 'teacher';
@@ -196,13 +196,13 @@ module.exports = function registerEncounterRoutes(app, deps) {
       const countered = Object.values(results).filter(r => r.countered).length;
       outcome = countered >= NEEDED_TO_WIN ? 'defeated' : 'escaped';
       const monster = getPin(e.monster_pin_id);
-      if (outcome === 'defeated' && e.visitor_alliance_id) {
-        points = ENCOUNTER_POINTS;
-        voyage.addPoints(e.visitor_alliance_id, me.student_id, points, 'monster_encounter', `Defeated ${getStudent(e.owner_student_id).name}'s monster "${monster.title}"`);
+      // Points go to the students themselves (routes/points.js)
+      if (outcome === 'defeated') {
+        points = ledger.award(me.student_id, ENCOUNTER_POINTS, 'monster_encounter', `Defeated ${getStudent(e.owner_student_id).name}'s monster "${monster.title}"`).amount;
       }
       const author = getStudent(e.owner_student_id);
       const ap = voyage.getSettings(e.class_period).author_points;
-      if (author && author.alliance_id && ap) voyage.addPoints(author.alliance_id, author.student_id, ap, 'monster_encounter_faced', `A hero faced "${monster.title}"`);
+      if (author && ap > 0) ledger.award(author.student_id, ap, 'monster_encounter_faced', `A hero faced "${monster.title}"`);
     }
     run(`UPDATE monster_encounters SET results = ?, stage = ?, outcome = ?, points_awarded = points_awarded + ?, finished_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE finished_at END
          WHERE encounter_id = ? AND stage = 'monster'`, [JSON.stringify(results), done ? 'done' : 'monster', outcome, points, done ? 1 : 0, e.encounter_id]);
