@@ -213,3 +213,10 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 ## The wait on Next in the model island (#25)
 
 `next_wait_seconds` in `content/practice_island.json` (12): Next stays unlit that long after each piece of the story. No wait, and "Show it all", for the teacher and for a student who has already reached an ending. 0 turns it off. Use the same rule in the player for student islands.
+
+## The pixel look and NEW UNLOCK (#26)
+
+- **Look:** `public/css/pixel.css`, on pages whose body has the class `px` (the clean island page and the model island). Scenes, stepped frames, retro titles. Story text and directions stay in a plain font, black on white. New student pages should use it.
+- **Small copies** of last year's art and sounds are in `public/pixel`, about 1 MB in all. `scripts/pixel-assets.js` makes them; the game never runs it. The full-size files are untouched. The font is in `public/fonts` (Open Font License).
+- **NEW UNLOCK:** `public/js/god_show.js`, from last year's `playCelebration`. Table `god_shows` remembers which gods a student has seen; `/api/island/me` and `/pulse` return `gods_new`; `POST /api/gods/shown`. Skip, mute, and no flashing or shaking when the device asks for reduced motion.
+- **Model island:** one scene for each place (`SCENE` in `practice_island.html`) and a pixel map.

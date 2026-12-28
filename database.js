@@ -1251,6 +1251,16 @@ function ensureLaunchSetTables() {
         FOREIGN KEY (student_id) REFERENCES students(student_id)
       )
     `);
+    // god_shows: the gods whose "NEW UNLOCK" celebration a student has already played (routes/gods.js)
+    db.run(`
+      CREATE TABLE IF NOT EXISTS god_shows (
+        student_id  INTEGER NOT NULL,
+        god_key     TEXT NOT NULL,
+        shown_at    TEXT,
+        PRIMARY KEY (student_id, god_key),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
     db.run(`
       CREATE TABLE IF NOT EXISTS pin_gods (
         pin_id    INTEGER NOT NULL,

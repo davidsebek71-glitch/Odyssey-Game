@@ -57,6 +57,7 @@ const results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ 
   check(await s.evaluate(() => { const y = document.getElementById('word').getBoundingClientRect(); return y.top >= 0 && y.bottom <= innerHeight; }), 'the puzzle is on screen while the story can be scrolled');
   check(/glad of the coal/.test(await txt(s, '#story')) && !/no light to cross/.test(await txt(s, '#panel')), 'the marsh: the coal comes back');
   await s.fill('#word', 'potter'); await s.keyboard.press('Enter'); await s.waitForSelector('#miss .msg.bad');
+  await s.waitForTimeout(800); check((await s.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage)).includes('marsh.webp'), 'each place has its own scene behind it');
   await s.screenshot({ path: `${SC}/5-marsh.png` });
   // Leave in the middle, and come back
   await s.goto(B + '/island.html'); await s.goto(B + '/practice_island.html'); await s.waitForSelector('#word');

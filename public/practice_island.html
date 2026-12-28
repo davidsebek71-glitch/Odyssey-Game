@@ -113,8 +113,9 @@
   .veil h2 { font-family: 'Cinzel', serif; color: var(--bronze); font-weight: 600; margin: 0 0 14px; }
   .err { max-width: 560px; margin: 80px auto; padding: 0 20px; text-align: center; line-height: 1.6; }
 </style>
+<link href="/css/pixel.css" rel="stylesheet">
 </head>
-<body>
+<body class="px px-sea">
 <div class="top">
   <h1 id="title">The Model Island</h1>
   <button class="btn" id="restart" style="display:none">Start over</button>
@@ -222,18 +223,11 @@ function drawMap() {
   const NS = 'http://www.w3.org/2000/svg';
   const s = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); kids.forEach(k => n.append(k)); return n; };
   const svg = s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid meet', role: 'group', 'aria-label': 'Map of the island' });
-  const defs = s('defs', {});
-  defs.innerHTML = `<radialGradient id="land" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#55604a"/><stop offset="55%" stop-color="#3a4638"/><stop offset="100%" stop-color="#232e2a"/></radialGradient>
-    <radialGradient id="mist"><stop offset="0%" stop-color="#cfd8d3" stop-opacity="0.26"/><stop offset="100%" stop-color="#cfd8d3" stop-opacity="0"/></radialGradient>`;
-  svg.append(defs);
-  // The shore, the land, the marsh, the cliff and the paths between the places
-  svg.append(s('path', { d: 'M14 70 C6 52 16 30 34 22 C50 12 74 12 86 26 C96 38 92 58 82 72 C72 88 50 94 34 88 C24 86 18 80 14 70 Z', fill: '#16292c', opacity: '0.9' }));
-  svg.append(s('path', { d: 'M17 69 C10 53 19 33 36 25 C51 16 72 16 83 28 C92 39 88 57 79 70 C70 84 50 90 35 85 C26 83 20 78 17 69 Z', fill: 'url(#land)' }));
-  svg.append(s('path', { d: 'M18 62 C22 54 32 54 36 62 C38 70 30 76 22 72 Z', transform: 'translate(40 -10)', fill: '#2c4a44', opacity: '0.85' }));
-  svg.append(s('path', { d: 'M62 24 C70 18 82 22 84 32 C80 36 70 36 64 32 Z', fill: '#5c5a4c', opacity: '0.8' }));
-  svg.append(s('path', { d: 'M12 82 L24 73 L70 29 L68 53 L57 77 L42 43', fill: 'none', stroke: '#c9a25a', 'stroke-opacity': '0.35', 'stroke-width': '0.45', 'stroke-dasharray': '1.2 1.4' }));
+  // The land is a small picture (scripts/pixel-assets.js); the path, the boat and the places are drawn over it
+  svg.append(s('image', { href: '/pixel/model_map.png', x: '0', y: '0', width: '100', height: '100', style: 'image-rendering:pixelated' }));
+  svg.append(s('path', { d: 'M12 82 L24 73 L70 29 L68 53 L57 77 L42 43', fill: 'none', stroke: '#fff3c4', 'stroke-opacity': '0.9', 'stroke-width': '0.8', 'stroke-dasharray': '1.4 1.6' }));
   // The boat on the grey beach
-  svg.append(s('path', { d: 'M8 82 q3 3 7 0 l-1 2.2 h-5 z', fill: '#8a7a5c' }), s('line', { x1: '11.5', y1: '82', x2: '11.5', y2: '77.5', stroke: '#8a7a5c', 'stroke-width': '0.4' }));
+  svg.append(s('path', { d: 'M8 82 q3 3 7 0 l-1 2.2 h-5 z', fill: '#7a4a22' }), s('line', { x1: '11.5', y1: '82', x2: '11.5', y2: '77.5', stroke: '#7a4a22', 'stroke-width': '0.8' }));
   island.places.forEach((p, i) => {
     const open = isOpen(p), g = s('g', { class: 'spot' + (isDone(p) ? ' done' : open ? '' : ' shut') + (here === p.key ? ' here' : ''), 'data-place': p.key, transform: `translate(${p.x} ${p.y})` },
       s('circle', { class: 'halo', r: '5.2' }), s('circle', { class: 'dot', r: '1.6' }), s('text', { y: '-4', 'text-anchor': 'middle' }));
@@ -242,7 +236,6 @@ function drawMap() {
       g.addEventListener('click', () => go(p.key)); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(p.key); } }); }
     svg.append(g);
   });
-  svg.append(s('ellipse', { class: 'fog', cx: '40', cy: '40', rx: '60', ry: '11', fill: 'url(#mist)' }), s('ellipse', { class: 'fog', cx: '62', cy: '74', rx: '55', ry: '8', fill: 'url(#mist)', style: 'animation-duration:52s' }));
   document.getElementById('map').replaceChildren(svg);
 }
 const entries = () => island.places.map(p => (state.done[p.key] || {}).entry).filter(Boolean);
@@ -252,7 +245,13 @@ function drawJournal() {
     return e ? el('li', { class: 'full', 'data-entry': e.key }, el('strong', { text: `${e.icon} ${e.name}` }), e.line) : el('li', { class: 'empty' }, `Discovery ${i + 1}`);
   })));
 }
-function frame() { drawNav(); drawMap(); drawJournal(); }
+// The scene behind each place (public/pixel/scenes). It fades when the reader moves on.
+const SCENE = ['village', 'hill', 'marsh', 'night', 'hall'];
+function setScene() {
+  const name = !state.arrived ? 'sea' : state.ending && island.places[at(here)] === last() ? 'coast' : SCENE[at(here)] || 'sea';
+  document.body.className = 'px px-' + name;
+}
+function frame() { setScene(); drawNav(); drawMap(); drawJournal(); }
 function draw() { frame(); drawPlace(document.getElementById('panel'), island.places[at(here)]); }
 
 // ── One place ────────────────────────────────────────────────────────────────
@@ -395,7 +394,7 @@ function startOver() {
 function arrive() {
   const veil = document.getElementById('veil');
   if (state.arrived) { veil.replaceChildren(); return; }
-  const ok = el('button', { class: 'btn go', id: 'step-ashore', onclick: () => { state.arrived = true; save(); arrive(); document.getElementById('panel').focus({ preventScroll: true }); } }, 'Step ashore');
+  const ok = el('button', { class: 'btn go', id: 'step-ashore', onclick: () => { state.arrived = true; save(); setScene(); arrive(); document.getElementById('panel').focus({ preventScroll: true }); } }, 'Step ashore');
   veil.replaceChildren(el('div', { class: 'veil', id: 'arrival', role: 'dialog', 'aria-modal': 'true', 'aria-label': island.title }, el('div', { class: 'card' }, el('h2', { text: island.title }),
     el('div', { class: 'story' }, el('p', { text: 'Someone built this island for you to escape. Soon you will build one for a classmate.' }),
       el('p', { text: 'Read closely, because every answer is somewhere in the story. What you discover goes in your journal. Some choices have no wrong answer, but the island will remember what you did.' })), ok)));

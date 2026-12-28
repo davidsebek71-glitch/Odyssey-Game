@@ -18,7 +18,7 @@
 
   function start(ctx) {
     c = ctx; var el = c.el, layout = $('layout');
-    document.body.classList.add('clean');
+    document.body.classList.add('clean', 'px', 'px-coast');
     goal = el('section', { class: 'paper', id: 'goal-card', 'aria-label': 'Your goal' },
       el('div', {}, el('h2', { text: 'Your goal' }),
         el('div', { text: 'Make an island that tells a story. Classmates will explore it and try to escape.' }),

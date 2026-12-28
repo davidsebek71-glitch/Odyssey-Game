@@ -74,6 +74,8 @@ const HIDDEN = /crew|settlement|town|relic|inkblot|origin myth|one more thing|wa
   check(r.week.round.done === 0 && !r.gods_won.length, 'a score of 0 finishes nothing, for a Comprehension Connection or a side quest');
   await credit('frame', 'zeus', 9); await credit('side_quest', 'hera', 10); r = await me();
   check(r.week.round.done === 2 && r.week.round.finished && r.gods_won.join() === 'zeus,hera', 'real scores finish both myths');
+  check(r.gods_new.join() === 'zeus,hera' && (await call(A, 'POST', '/gods/shown', { god: 'ares' })).status === 400 && (await call(T, 'POST', '/gods/shown', { god: 'zeus' })).status === 403, 'both celebrations are waiting; a god not won cannot be marked');
+  check((await call(A, 'POST', '/gods/shown', { god: 'zeus' })).gods_new.join() === 'hera' && (await call(A, 'GET', '/island/pulse')).gods_new.join() === 'hera', 'one played, one left');
   check((await next()).key === 'step_build', 'then the line leads to sending Place 1: ' + lines[lines.length - 1]);
 
   // ── A grading change never locks the draft

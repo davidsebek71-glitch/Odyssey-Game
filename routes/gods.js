@@ -112,6 +112,25 @@ module.exports = function registerGodRoutes(app, deps) {
     });
   }
 
+  // Gods won whose celebration this student has not played yet, in the row's order (public/js/god_show.js)
+  function newFor(studentId, wonKeys) {
+    if (!wonKeys || !wonKeys.length) return [];
+    const shown = new Set(query('SELECT god_key FROM god_shows WHERE student_id = ?', [studentId]).map(r => r.god_key));
+    return content.gods.map(g => g.key).filter(k => wonKeys.includes(k) && !shown.has(k));
+  }
+  // The celebration has been played (or skipped). Only a god this student has won can be marked.
+  app.post('/api/gods/shown', authenticateToken, (req, res) => {
+    try {
+      if (req.user.type !== 'student') return res.status(403).json({ error: 'Students only' });
+      const me = getStudent(req.user.id), key = String((req.body || {}).god || '');
+      if (!me) return res.status(404).json({ error: 'Student not found' });
+      const won = wonBy([me.student_id], me.class_period)[me.student_id] || [];
+      if (!won.includes(key)) return res.status(400).json({ error: 'You have not won this god yet.' });
+      run('INSERT OR IGNORE INTO god_shows (student_id, god_key, shown_at) VALUES (?, ?, ?)', [me.student_id, key, nowIso()]);
+      res.json({ gods_new: newFor(me.student_id, won) });
+    } catch (e) { console.error('gods shown:', e); res.status(500).json({ error: 'Could not save that.' }); }
+  });
+
   // ── What each way asks for, in words a student can act on ─────────────────
   // quest: the god's quest this student can see, { title, required } (or null). A required quest
   // (site 1 is Apollo's, P8) is named without the words "side quest".
@@ -284,8 +303,9 @@ module.exports = function registerGodRoutes(app, deps) {
     run(`DELETE FROM pin_gods WHERE pin_id IN (SELECT pin_id FROM island_pins WHERE class_period = ?)`, [period]);
     run(`DELETE FROM frame_marks WHERE student_id IN ${STU}`, [period]);
     run('DELETE FROM god_settings WHERE class_period = ?', [period]);
+    run(`DELETE FROM god_shows WHERE student_id IN ${STU}`, [period]);
     return n;
   }
 
-  return { list, mine, mythsFor, displayFor, wonBy, pinGods, setPinGods, setFrame, resetPeriod, content };
+  return { list, mine, mythsFor, newFor, displayFor, wonBy, pinGods, setPinGods, setFrame, resetPeriod, content };
 };

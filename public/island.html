@@ -121,6 +121,7 @@
   .response .who { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
 </style>
 <link href="/css/island_clean.css" rel="stylesheet">
+<link href="/css/pixel.css" rel="stylesheet">
 </head>
 <body>
 <div class="topbar">
@@ -138,6 +139,7 @@
   <button class="btn small" id="logout-btn" onclick="logOut()" style="display:none">Log out</button>
 </div>
 
+<div class="next-step" id="god-unlock" style="display:none;"></div>
 <div class="next-step" id="island-news" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="crew-notice" style="display:none;" role="status" aria-live="polite"></div>
 <div class="next-step" id="next-step" style="display:none;" aria-live="polite"></div>
@@ -168,6 +170,7 @@
 <script src="/js/settlement.js"></script>
 <script src="/js/relics.js"></script>
 <script src="/js/steps_card.js"></script>
+<script src="/js/god_show.js"></script>
 <script src="/js/island_clean.js"></script>
 <script>
 const token = localStorage.getItem('token');
@@ -361,7 +364,7 @@ async function pulse() {
     if (changed) {
       try { island.gods = await api('GET', '/gods/display'); renderGods(); } catch (e) { /* the row catches up on the next check */ }
       const fresh = island.gods.gods.filter(g => g.won && !before.has(g.key)).map(g => g.name);
-      if (fresh.length) news.push(`You won ${fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1]}. Look at your row of gods.`);
+      if (fresh.length && !CleanIsland.on()) news.push(`You won ${fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1]}. Look at your row of gods.`);
     }
   }
   // The settlement (P7): a town reached, a name approved or returned, or a step met since the last look.
@@ -380,7 +383,7 @@ async function pulse() {
   const was = island.week && island.week.place, now = p.week && p.week.place;
   if (was && now && was.status === 'submitted' && now.status !== was.status) news.push(now.status === 'approved' ? 'Your teacher approved Place 1.' : 'Your teacher sent Place 1 back with a note.');
   const placeMoved = JSON.stringify(was) !== JSON.stringify(now);
-  island.week = p.week;
+  island.week = p.week; island.gods_new = p.gods_new;
   if (placeMoved && !decided.length) renderMap();
   island.points = p.points; island.next_step = p.next_step; island.crew = p.crew; island.quiz = p.quiz;
   // Redraw the whole page only when no piece is being edited; otherwise just the map and the top of the page
@@ -538,7 +541,10 @@ function renderHome() {
   } else {
     tools.replaceChildren();   // with no map yet, the upload button is in the map area itself
   }
-  if (clean) CleanIsland.draw(island, { pieceOpen: !!current });
+  if (clean) {
+    CleanIsland.draw(island, { pieceOpen: !!current });
+    GodShow.offer(document.getElementById('god-unlock'), { el, api, gods: island.gods ? island.gods.gods : [], fresh: current ? [] : island.gods_new || [], onDone: left => { island.gods_new = left; renderHome(); } });
+  }
 }
 // A button that opens the file picker and uploads the chosen photo as the island map
 function mapPicker(label, cls) {

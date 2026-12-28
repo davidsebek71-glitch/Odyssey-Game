@@ -432,6 +432,8 @@ module.exports = function registerIslandRoutes(app, deps) {
       points: balance,
       // Keys only: small enough for the frequent check. The full row is in /api/island/me.
       gods_won: godsWon,
+      // Gods whose "NEW UNLOCK" celebration is still to be played (clean page only)
+      gods_new: gods && page.layout === 'clean' ? gods.newFor(me.student_id, godsWon) : [],
       settlement_state: place,
       crew, quiz
     };

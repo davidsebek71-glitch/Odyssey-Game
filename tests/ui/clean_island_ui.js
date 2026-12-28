@@ -79,6 +79,19 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   await call(C, 'POST', '/steps/mine/1/solve', { attempt: 'spider' });
   for (const k of ['zeus', 'hera']) await call(T, 'POST', '/teacher/credits/apply', { class_period: 'Test', kind: 'frame', item_key: k, out_of: 12, rows: [{ email: mail, score: 10 }] });
   await s.goto(B + '/island.html'); await s.waitForSelector('#place-pin');
+  // ── NEW UNLOCK: one god after another, each once
+  await s.waitForSelector('#new-unlock'); await shot(s, 'a-unlock');
+  check((await s.getAttribute('#new-unlock', 'data-god')) === 'zeus' && /NEW UNLOCK/.test(await s.textContent('#new-unlock')), 'winning two gods offers the first celebration');
+  const heard = []; s.on('request', r => { if (/pixel\/sound/.test(r.url())) heard.push(r.url()); });
+  await s.click('#new-unlock'); await s.waitForSelector('#god-show.play'); await s.waitForTimeout(150); await shot(s, 'b-strike');
+  check(!(await s.locator('#god-show.lit').count()), 'the god is a dark shape at first'); await s.waitForSelector('#god-show.lit'); await s.waitForTimeout(500); await shot(s, 'c-lit');
+  await s.waitForFunction(() => document.getElementById('show-close').textContent === 'Continue'); await s.waitForTimeout(900); await shot(s, 'd-end');
+  check(heard.length >= 1 && /zeus\.mp3/.test(heard[0]) && (await s.locator('#god-show .row .won').count()) === 1, 'the god lights, with its own sound, and joins the row');
+  await s.click('#show-mute'); await s.click('#show-close'); await s.waitForSelector('#new-unlock[data-god="hera"]'); heard.length = 0;
+  await s.click('#new-unlock'); await s.waitForSelector('#god-show'); await s.keyboard.press('Escape'); await s.waitForSelector('#god-show.lit');
+  check((await s.textContent('#show-close')) === 'Continue' && !heard.length && (await s.textContent('#show-mute')) === 'Sound: off', 'the next god can be skipped, and the mute is remembered');
+  await s.keyboard.press('Escape'); check(!(await s.locator('#god-show').count()) && !(await s.isVisible('#god-unlock')), 'and it closes');
+  await reload(s); await s.waitForSelector('#place-pin'); check(!(await s.isVisible('#god-unlock')), 'neither is offered again after a reload');
   check(/Place 1: The Loom House/.test(await s.textContent('#place-list')) && /1 of 5/.test(await s.textContent('#places-line')) && !(await s.evaluate(() => document.getElementById('bonus-myths').open)) && (await s.locator('#myth-list > li').count()) === 2, 'the place is on the list, counted, and marked on the map; the leftover myths fold away as a bonus');
   await shot(s, '7-place');
   // approval arrives without a reload
