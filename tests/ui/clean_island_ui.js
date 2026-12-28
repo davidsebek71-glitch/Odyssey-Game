@@ -3,7 +3,7 @@
 const ENV = require('../lib/env');
 const { chromium } = require('playwright');
 const { loadQuizContent } = require(ENV.REPO + '/routes/quizzes');
-const { STORY } = require('../lib/place-sample');
+const { CHOICE } = require('../lib/place-sample');
 const SC = ENV.SHOTS + '/clean_shots'; require('fs').mkdirSync(SC, { recursive: true });
 const B = ENV.BASE, results = []; const check = (ok, m) => { results.push((ok ? '✓ ' : '✗ ') + m); };
 const call = async (t, m, p, b) => (await fetch(B + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
@@ -73,10 +73,9 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   check((await s.textContent('#place-go')) === 'Build it' && /Turn in the Comprehension Connection or side quest for Zeus and Hera/.test(await s.textContent('#next-line')), 'two quizzes passed: Place 1 can be started while scores are pending');
   await s.click('#place-go'); await s.waitForSelector('#checklist');
   await s.fill('#f-place_name', 'The Loom House'); await s.waitForFunction(() => document.getElementById('save-state').textContent === 'Saved');
-  check(/You can build and test now/.test(await s.textContent('#step-pending')) && (await s.isDisabled('#send-step')), 'the builder opens, saves, and says sending waits for the scores');
-  await call(C, 'PUT', '/steps/mine/1', { data: { type: 'lock', place_name: 'The Loom House', x: 30, y: 40, myth: 'Hera', borrowed: 'Someone boasts and a goddess answers the boast.', story: STORY, question: 'What sits in the middle of the tapestry?', answer: 'spider',
-    hint_text: 'Look again at the sentence about the tapestry.', carry_name: 'The Olive Shuttle', carry_line: 'A shuttle of pale olive wood, worn smooth.', plan: 'At the end only this shuttle can carry the thread.' } });
-  await call(C, 'POST', '/steps/mine/1/solve', { attempt: 'spider' });
+  check(/built when you have played both/.test(await s.textContent('#status-box')) && !(await s.locator('#send-place').count()), 'the builder opens and saves; nothing can be sent before the place is built');
+  await call(C, 'PUT', '/places/mine/1', { data: CHOICE });
+  for (const side of ['a', 'b']) await call(C, 'POST', '/places/mine/1/play', { choice: side });
   for (const k of ['zeus', 'hera']) await call(T, 'POST', '/teacher/credits/apply', { class_period: 'Test', kind: 'frame', item_key: k, out_of: 12, rows: [{ email: mail, score: 10 }] });
   await s.goto(B + '/island.html'); await s.waitForSelector('#place-pin');
   // ── NEW UNLOCK: one god after another, each once
@@ -101,14 +100,14 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   check(/Place 1: The Loom House/.test(await s.textContent('#place-list')) && /1 of 5/.test(await s.textContent('#places-line')) && !(await s.evaluate(() => document.getElementById('bonus-myths').open)) && (await s.locator('#myth-list > li').count()) === 2, 'the place is on the list, counted, and marked on the map; the leftover myths fold away as a bonus');
   await shot(s, '7-place');
   // approval arrives without a reload
-  await call(C, 'POST', '/steps/mine/1/submit'); await reload(s);
-  const st = (await call(T, 'GET', '/teacher/steps?period=Test')).steps[0]; await call(T, 'POST', `/teacher/steps/${st.step_id}/review`, { action: 'approve' });
+  await call(C, 'POST', '/places/mine/1/submit'); await reload(s);
+  const st = (await call(T, 'GET', '/teacher/places?period=Test')).places[0]; await call(T, 'POST', `/teacher/places/${st.place_id}/review`, { action: 'approve', version: st.version });
   await s.evaluate(() => pulse()); await s.waitForFunction(() => /approved Place 1/.test(document.getElementById('island-news').textContent));
-  check(/Approved/.test(await s.textContent('#place-list')), 'an approval shows up by itself'); await shot(s, '8-approved');
-  await s.click('#place-pin'); await s.waitForURL(/step_builder/); check(true, 'the marker on the map opens the builder');
+  check(/Built and approved/.test(await s.textContent('#place-list')), 'an approval shows up by itself'); await shot(s, '8-approved');
+  await s.click('#place-pin'); await s.waitForURL(/place_builder/); check(true, 'the marker on the map opens the builder');
 
   // ── Whose login is this? On every page a student opens, in the bar and on the browser tab
-  for (const u of ['/island.html', '/quiz.html', '/practice_island.html', '/step_builder.html', '/world.html']) {
+  for (const u of ['/island.html', '/quiz.html', '/practice_island.html', '/step_builder.html', '/place_builder.html', '/world.html']) {
     await s.goto(B + u); await s.waitForSelector('#who');
     check(/Student Clean · Test/.test(await s.textContent('#who')) && (await s.title()).startsWith('Student Clean · '), 'the name is at the top and on the tab: ' + u);
     if (u === '/quiz.html' || u === '/step_builder.html') await shot(s, 'who' + u.replace(/\W/g, '_'));

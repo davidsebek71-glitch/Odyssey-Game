@@ -17,7 +17,7 @@
 const { rubricParts } = require('./island');
 
 module.exports = function registerDashboardRoutes(app, deps) {
-  const { authenticateToken, query, quizzes, gods, settlement, steps } = deps;
+  const { authenticateToken, query, quizzes, gods, settlement, steps, places: placeRoutes } = deps;
   const isTeacher = req => req.user && req.user.type === 'teacher';
 
   // The town's steps come from content/town.json through routes/settlement.js (launch set P7)
@@ -150,13 +150,20 @@ module.exports = function registerDashboardRoutes(app, deps) {
         waiting.push({ kind: 'step', id: st.step_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
           title: st.title, step_kind: st.kind, week: st.week, text: cut(st.text, 3000), minutes: minutesSince(st.submitted_at, now) });
       });
+      // A place of a student's island (routes/places.js), sent after its author played both actions. `version` names the
+      // exact wording shown here; the review sends it back, so the teacher approves what they read.
+      (placeRoutes ? placeRoutes.waiting() : []).forEach(pl => {
+        const s = byId[pl.student_id]; if (!s) return;
+        waiting.push({ kind: 'place', id: pl.place_id, student_id: s.student_id, student_name: s.name, class_period: s.class_period,
+          title: pl.title, place: pl.place, is_change: pl.is_change, version: pl.version, text: cut(pl.text, 4000), minutes: minutesSince(pl.submitted_at, now) });
+      });
       waiting.sort((a, b) => (b.minutes === null ? -1 : b.minutes) - (a.minutes === null ? -1 : a.minutes) || a.student_name.localeCompare(b.student_name));
 
       res.json({
         period, periods, weeks, god_total: godTotal, quiz_total: required.length, town_rule: town, names_need_approval: !!(settlement && settlement.needApproval),
         counts: {
           pieces: waiting.filter(w => w.kind === 'piece').length, troubles: waiting.filter(w => w.kind === 'trouble').length,
-          names: waiting.filter(w => w.kind === 'name').length, steps: waiting.filter(w => w.kind === 'step').length,
+          names: waiting.filter(w => w.kind === 'name').length, steps: waiting.filter(w => w.kind === 'step').length, places: waiting.filter(w => w.kind === 'place').length,
           locked: waiting.filter(w => w.kind === 'quiz').length, rereading: locks.filter(l => l.state === 'cooldown').length,
           longest_minutes: waiting.reduce((m, w) => Math.max(m, w.minutes || 0), 0), students: rows.length
         },

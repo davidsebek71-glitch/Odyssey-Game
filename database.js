@@ -1241,6 +1241,34 @@ function ensureLaunchSetTables() {
     const stepCols = (db.exec("PRAGMA table_info(island_steps)")[0] || { values: [] }).values.map(c => c[1]);
     if (stepCols.length && !stepCols.includes('playtested_by')) db.run('ALTER TABLE island_steps ADD COLUMN playtested_by INTEGER');
     if (stepCols.length && !stepCols.includes('playtest_result')) db.run('ALTER TABLE island_steps ADD COLUMN playtest_result TEXT');
+    // island_places: the five places of a student's island, one row per student and place (routes/places.js).
+    //   data = the working draft as JSON; played = which actions the author has played, and for which wording;
+    //   live = the last complete version the author played through (the place is built);
+    //   approved = the version the teacher approved, which is what classmates are given.
+    //   status: 'draft', 'submitted', 'approved', 'returned'. A change to an approved place waits in `live` until it is sent and approved.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS island_places (
+        place_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id    INTEGER NOT NULL,
+        place         INTEGER NOT NULL,
+        status        TEXT NOT NULL DEFAULT 'draft',
+        data          TEXT,
+        played        TEXT,
+        live          TEXT,
+        approved      TEXT,
+        built_at      DATETIME,
+        submitted_at  DATETIME,
+        approved_at   DATETIME,
+        reviewed_at   DATETIME,
+        reviewed_by   INTEGER,
+        review_note   TEXT,
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (student_id, place),
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_island_places_status ON island_places(status)`);
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,

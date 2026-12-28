@@ -225,3 +225,17 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 ## Whose login is this? (#27)
 
 `public/js/who.js` puts the student's name and period at the top of every student page and first on the browser tab. The name comes from `GET /api/whoami` for the login the page is using. If another tab logs in as someone else, the chip turns yellow and says so. Add the script to every new student page, just before `</body>`; it finds the heading in `.topbar` or `.top`.
+
+## The Place 1 builder with a choice (#29)
+
+`content/places.json`, `public/js/place_rules.js` (pure), `routes/places.js`, `public/place_builder.html`, table `island_places` (one row per student and place).
+
+- **Place 1 is the arrival and the first choice,** not a lock or a riddle: a name and a spot on the map; a story of 75 to 125 words; a question and two actions, each with a reason a player might pick it; a result for each (30 to 60 words) and one line the island remembers for each; a discovery for the journal; what was borrowed from a myth and how it was changed. No hint. Every limit is in the content file.
+- **One part at a time,** seven parts, with the checklist beside the part as the way between them. Saved as it is typed; words that did not reach the game are kept in the browser and brought back.
+- **Built = the author has played both actions** (`POST /api/places/mine/1/play`, kept on the server in `played`). It does not wait for the teacher. The island counts it and ticks it at once. A change a player would read (`playKey`) asks for both plays again; any other change goes straight in.
+- **Three versions in a row:** `data` (the draft), `live` (built), `approved` (what classmates will be given). A change to an approved place waits in `live` until the author sends it and the teacher approves it.
+- **The teacher approves the wording they read:** the review carries `version`; if the place changed, it is refused and shown again. On the dashboard the first press of Approve opens the place.
+- **On the clean island page** the Place 1 row, the map marker and the Next line follow `routes/places.js`. The classic page (older tests) still follows `routes/steps.js`. The lock-and-riddle builder (`step_builder.html`, `island_steps`) is untouched and waits for Place 2.
+- **Who:** `"students": "test"` in `content/places.json`. Set it to `"everyone"` before the first building day.
+- **Look:** `body.px`, a scene behind the page, and a scene when the place is first built. Typing and story text are black on white.
+- **Tests:** `clean_places_api`, `clean_places_ui`; `clean_island_api` and `clean_island_ui` now build Place 1 this way.

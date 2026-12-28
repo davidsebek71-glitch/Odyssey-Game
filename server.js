@@ -521,12 +521,14 @@ const settlementRoutes = require('./routes/settlement')(app, { authenticateToken
 const creditRoutes = require('./routes/credits')(app, { authenticateToken, query, run, points: pointRoutes, gods: godRoutes });
 // Island steps — a student's own step of their island (a place, a story part, a puzzle), saved in the game. See routes/steps.js.
 const stepRoutes = require('./routes/steps')(app, { authenticateToken, query, run, gods: godRoutes, credits: creditRoutes });
-require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes });
+// Island places — the five places of a student's island; Place 1 is the arrival and the first choice. See routes/places.js.
+const placeRoutes = require('./routes/places')(app, { authenticateToken, query, run, steps: stepRoutes, trouble: troubleRoutes });
+require('./routes/dashboard')(app, { authenticateToken, query, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, steps: stepRoutes, places: placeRoutes });
 // Relics (launch set P9) — what a quest piece leaves for a reader who answers its question. See routes/relics.js.
 const relicRoutes = require('./routes/relics')(app, { authenticateToken, query, run });
 // Islands (Stage 1) — quest sites and story pins. See routes/island.js.
 // Registered here, after requireDbReady, so requests wait for the database.
-const islandRoutes = registerIslandRoutes(app, { steps: stepRoutes, credits: creditRoutes, authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
+const islandRoutes = registerIslandRoutes(app, { steps: stepRoutes, places: placeRoutes, credits: creditRoutes, authenticateToken, query, run, saveDatabase, DATA_DIR, monsters: monsterRoutes, crews: crewRoutes, trouble: troubleRoutes, points: pointRoutes, quizzes: quizRoutes, gods: godRoutes, settlement: settlementRoutes, relics: relicRoutes });
 relicRoutes.attach(islandRoutes);
 // The practice island — one finished island to play, the model of what students build. See routes/practice.js.
 require('./routes/practice')(app, { authenticateToken });

@@ -8,7 +8,7 @@ const { nextStep } = require(ENV.REPO + '/lib/next_step');
 const { weekList, currentWeek } = require(ENV.REPO + '/lib/week_list');
 const { groupMyths } = require(ENV.REPO + '/lib/god_rules');
 const { readPage } = require(ENV.REPO + '/lib/island_page');
-const { STORY } = require('../lib/place-sample');
+const { CHOICE } = require('../lib/place-sample');
 let bad = 0; const check = (ok, m) => { if (!ok) bad++; console.log((ok ? '✓ ' : '✗ ') + m); };
 const call = async (t, m, p, b) => { const r = await fetch(ENV.API + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const login = async (k, e) => (await call(null, 'POST', `/auth/${k}/login`, { email: e, password: ENV.PASSWORD })).token;
@@ -54,18 +54,17 @@ const HIDDEN = /crew|settlement|town|relic|inkblot|origin myth|one more thing|wa
   let n = await next(); r = await me();
   check(n.key === 'quiz_choose' && /Choose two of this week's myths/.test(n.text), 'with the quizzes open: ' + n.text);
   check(r.week.round.need === 2 && r.week.round.myths.map(m => m.key).join() === 'zeus,hera,athena,prometheus' && r.week.opening.map(o => o.key).join() === 'trouble', 'the list has this week\'s four myths, and only the opening job still waiting');
-  check((await call(A, 'PUT', '/steps/mine/1', { data: { place_name: 'Too soon' } })).status === 403, 'Place 1 cannot be drafted before two quizzes are passed');
+  check((await call(A, 'PUT', '/places/mine/1', { data: { place_name: 'Too soon' } })).status === 403, 'Place 1 cannot be drafted before two quizzes are passed');
   await pass(A, 'zeus'); check(/Choose one more/.test((await next()).text), 'after one quiz: one more');
   await pass(A, 'hera'); n = await next();
   check(n.key === 'work_turn_in' && /Zeus and Hera/.test(n.text) && /Start Place 1/.test(n.text), 'after two: ' + n.text);
 
   // ── Drafting is open while scores are pending; sending is not
-  const data = { type: 'lock', place_name: 'The Loom House', x: 30, y: 40, myth: 'Hera', borrowed: 'Someone boasts and a goddess answers the boast.', story: STORY, question: 'What sits in the middle of the tapestry?', answer: 'spider',
-    hint_text: 'Look again at the sentence about the tapestry.', carry_name: 'The Olive Shuttle', carry_line: 'A shuttle of pale olive wood, worn smooth.', plan: 'At the end only this shuttle can carry the thread.' };
-  let s = await call(A, 'PUT', '/steps/mine/1', { data });
-  check(s.status === 200 && s.step.left === 0 && s.step.can_send === false, 'with both quizzes passed and scores pending, a draft saves');
-  check((await call(A, 'POST', '/steps/mine/1/solve', { attempt: 'spider' })).ok === true, 'the author can test it');
-  s = await call(A, 'POST', '/steps/mine/1/submit'); check(s.status === 403 && /two|2 myths/.test(s.error), 'sending waits for the myths: ' + s.error);
+  const data = CHOICE, playBoth = async () => { await call(A, 'POST', '/places/mine/1/play', { choice: 'a' }); return call(A, 'POST', '/places/mine/1/play', { choice: 'b' }); };
+  let s = await call(A, 'PUT', '/places/mine/1', { data });
+  check(s.status === 200 && s.item.left === 0 && s.item.can_send === false, 'with both quizzes passed and scores pending, a draft saves');
+  check((await playBoth()).item.built === true, 'the author can play both actions, and the place is built');
+  s = await call(A, 'POST', '/places/mine/1/submit'); check(s.status === 403 && /two|2 myths/.test(s.error), 'sending waits for the myths: ' + s.error);
 
   // ── A score of 0
   const pv = await call(T, 'POST', '/teacher/credits/preview', { class_period: 'Test', kind: 'frame', item_key: 'zeus', out_of: 12, rows: [{ email: 'stuA@test.local', score: 0 }] });
@@ -81,16 +80,16 @@ const HIDDEN = /crew|settlement|town|relic|inkblot|origin myth|one more thing|wa
   // ── A grading change never locks the draft
   await credit('frame', 'zeus', 0); r = await me();
   check(r.week.round.done === 1, 'a score corrected to 0 takes the myth back');
-  s = await call(A, 'PUT', '/steps/mine/1', { data: { ...data, hint_text: 'Look at what is sitting on the cloth in the room.' } });
+  s = await call(A, 'PUT', '/places/mine/1', { data: { ...data, a_result: data.a_result + ' The loom creaks.' } });
   check(s.status === 200, 'and the draft still saves');
-  await credit('frame', 'zeus', 9); await call(A, 'POST', '/steps/mine/1/solve', { attempt: 'spider' });
-  check((await call(A, 'POST', '/steps/mine/1/submit')).step.status === 'submitted', 'with two myths finished it can be sent');
-  check(/Place 1 is with your teacher/.test((await next()).text), 'the line says it is with the teacher');
+  await credit('frame', 'zeus', 9); await playBoth();
+  check((await call(A, 'POST', '/places/mine/1/submit')).item.status === 'submitted', 'with two myths finished it can be sent');
+  check(/Place 1 is built and with your teacher/.test((await next()).text), 'the line says it is with the teacher');
   await credit('frame', 'zeus', 0);
-  const st = (await call(T, 'GET', '/teacher/steps?period=Test')).steps[0];
-  await call(T, 'POST', `/teacher/steps/${st.step_id}/review`, { action: 'return', note: 'Say more about the door.' });
+  const st = (await call(T, 'GET', '/teacher/places?period=Test')).places[0];
+  await call(T, 'POST', `/teacher/places/${st.place_id}/review`, { action: 'return', note: 'Say more about the door.' });
   check((await next()).key === 'step_revise', 'a returned place leads the line');
-  s = await call(A, 'POST', '/steps/mine/1/submit'); check(s.status === 200 && s.step.status === 'submitted', 'a place sent once can be sent again even if a score was taken back');
+  s = await call(A, 'POST', '/places/mine/1/submit'); check(s.status === 200 && s.item.status === 'submitted', 'a place sent once can be sent again even if a score was taken back');
   await credit('frame', 'zeus', 9);
 
   // ── A mini game needs no crewmate while crews are hidden (Student A has one)
@@ -103,7 +102,8 @@ const HIDDEN = /crew|settlement|town|relic|inkblot|origin myth|one more thing|wa
   check(r.week.round.done === 1 && !r.week.round.finished && r.gods_won.includes('apollo') && r.gods_won.includes('artemis'), 'Apollo and Artemis light two gods and count as one myth');
   check(/Choose one more/.test((await next()).text), 'and the line asks for one more');
   await pass(A, 'hermes'); await credit('frame', 'hermes', 8); check((await me()).week.round.finished, 'a second myth finishes the round');
-  await call(T, 'POST', `/teacher/steps/${st.step_id}/review`, { action: 'approve' });
+  const now = (await call(T, 'GET', '/teacher/places?period=Test')).places[0];
+  check((await call(T, 'POST', `/teacher/places/${st.place_id}/review`, { action: 'approve', version: now.version })).status === 'approved', 'and the place can be approved');
   await call(T, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
 
   // ── A real class period, where places are not switched on yet
@@ -114,7 +114,8 @@ const HIDDEN = /crew|settlement|town|relic|inkblot|origin myth|one more thing|wa
   // ── The line in every state, as pure functions
   const states = [], P = { unlocked: true, can_draft: true, can_send: true, need: 2, done: 2, unfinished: [], left: 3, tested: false, has_live: false }, R = { need: 2, done: 2, finished: true, quizzes_passed: 2, can_take: 0, must_wait: 0, unscored: [] };
   [null, R, { ...R, finished: false, quizzes_passed: 1, can_take: 2 }, { ...R, finished: false, quizzes_passed: 1, must_wait: 1 }, { ...R, finished: false, done: 0, unscored: ['Zeus'] }].forEach(round =>
-    [null, P, { ...P, unlocked: false, can_draft: false, can_send: false, done: 0, unfinished: ['Zeus', 'Hera'] }, ...['draft', 'submitted', 'approved', 'returned', 'playtest'].map(x => ({ ...P, status: x })), { ...P, status: 'draft', can_send: false, unlocked: false }].forEach(step =>
+    [null, P, { ...P, unlocked: false, can_draft: false, can_send: false, done: 0, unfinished: ['Zeus', 'Hera'] }, ...['draft', 'submitted', 'approved', 'returned', 'playtest'].map(x => ({ ...P, status: x })), { ...P, status: 'draft', can_send: false, unlocked: false },
+      ...['draft', 'submitted', 'approved', 'returned'].flatMap(x => [{ ...P, kind: 'choice', status: x, changed: false, unsent: false }, { ...P, kind: 'choice', status: x, has_live: true, left: 0, changed: x === 'draft', unsent: x === 'approved' }]), { ...P, kind: 'choice' }].forEach(step =>
       ['none', 'draft', 'submitted', 'returned', 'approved'].forEach(t => states.push(nextStep({ clean: true, has_map: true, trouble: { status: t, has_approved: t === 'approved' }, quiz: { ready_count: 2, ready_title: 'Zeus' }, round, step })))));
   check(states.every(x => x && x.key && x.text && !/undefined|null/.test(x.text)) && !states.concat(lines.map(text => ({ text }))).some(x => HIDDEN.test(x.text)), `in ${states.length} combinations the line never names a crew, the settlement, a relic or an older piece`);
   check(currentWeek([{ open: true, week: 1 }, { open: true, week: 2 }, { open: false, week: 3 }, { open: true, week: null, extra: true }]) === 2 && currentWeek([]) === null, 'the week on show is the latest one the teacher has opened');

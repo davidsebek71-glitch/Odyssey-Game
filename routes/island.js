@@ -74,7 +74,7 @@ function readScores(parts, given) {
 }
 
 module.exports = function registerIslandRoutes(app, deps) {
-  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement, relics, steps, credits } = deps;
+  const { authenticateToken, query, run, saveDatabase, DATA_DIR, monsters, crews, trouble, points, quizzes, gods, settlement, relics, steps, places, credits } = deps;
   const voyage = require('./voyage_helpers')({ query, run });
   const UPLOAD_DIR = path.join(DATA_DIR, 'uploads', 'pins');
   try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error('island upload dir:', e.message); }
@@ -399,11 +399,12 @@ module.exports = function registerIslandRoutes(app, deps) {
       directions: q.unlocked ? `${String(q.directions || '').replace(PLACE_IT, '')}\n\nTurn your finished work in to your teacher.` : '' }));
   }
   // This week's list for the clean page (lib/week_list.js); null on the classic page
+  // The place on the clean page's list is the student's Place 1 with a choice (routes/places.js). The classic page keeps the older step (routes/steps.js).
   function weekFor(me, hasMap, troubleNow) {
     if (page.layout !== 'clean' || !quizzes || !gods) return null;
     const list = quizzes.listFor(me), titles = {}; (credits ? credits.items().side_quest : []).forEach(q => { titles[q.key] = q.title; });
     const myths = gods.mythsFor(me).map(m => Object.assign(m, { side_quest_title: m.gods.map(k => titles[k]).filter(Boolean)[0] || null }));
-    return weekList({ has_map: hasMap, trouble: troubleNow, week: currentWeek(list), quizzes: list, myths, need: page.myths_per_round, step: steps ? steps.nextState(me) : null, places: page.places });
+    return weekList({ has_map: hasMap, trouble: troubleNow, week: currentWeek(list), quizzes: list, myths, need: page.myths_per_round, step: places ? places.nextState(me) : null, places: page.places });
   }
 
   // The parts of the home screen that change while a student sits on it:
@@ -913,6 +914,7 @@ module.exports = function registerIslandRoutes(app, deps) {
       if (gods) cleared.frame_marks = frameMarks;
       if (settlement) cleared.island_settlements = settlement.resetPeriod(TEST_PERIOD);
       if (steps) cleared.island_steps = steps.resetPeriod(TEST_PERIOD);
+      if (places) cleared.island_places = places.resetPeriod(TEST_PERIOD);
       if (credits) cleared.work_credits = credits.resetPeriod(TEST_PERIOD);
       if (relics) cleared.island_relics = relicsCleared;
       res.json({ reset: true, pins_removed: pins.length, cleared });

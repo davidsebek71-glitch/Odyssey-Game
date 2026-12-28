@@ -17,7 +17,7 @@
   var PERIOD_KEY = 'teacherHomePeriod';
   var period = localStorage.getItem(PERIOD_KEY) || '';
   var data = null, lastJson = '', lastAt = 0, gap = EVERY, busy = false;
-  var sortKey = 'name', sortDir = 1, openPanel = null, openText = {}, returning = null, scoring = null, scoreDraft = {}, flash = null;
+  var sortKey = 'name', sortDir = 1, openPanel = null, openText = {}, readVersion = {}, rereadNote = {}, returning = null, scoring = null, scoreDraft = {}, flash = null;
   var RETURN_REASONS = ['Add more detail from the myth.', 'Check your spelling and punctuation.', 'This does not answer the task yet. Reread the directions.',
     'Add your question for visitors.', 'The photo is missing or hard to read.'];
 
@@ -108,13 +108,18 @@
 
   function act(promise, okText) {
     return promise.then(function () { flash = { ok: true, text: okText }; returning = null; lastJson = ''; return load(true); })
-      .catch(function (e) { flash = { ok: false, text: e.message }; draw(); });
+      // (a place that changed while it was open is fetched again, so its new wording is what shows)
+      .catch(function (e) { flash = { ok: false, text: e.message }; if (/changed this place/.test(e.message)) { lastJson = ''; return load(true); } draw(); });
   }
   function review(w, action, note, scores) {
-    var url = w.kind === 'step' ? '/teacher/steps/' + w.id + '/review' : w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
+    var url = w.kind === 'place' ? '/teacher/places/' + w.id + '/review' : w.kind === 'step' ? '/teacher/steps/' + w.id + '/review' : w.kind === 'piece' ? '/teacher/island/pins/' + w.id + '/review' : w.kind === 'name' ? '/teacher/settlement/' + w.id + '/review' : '/teacher/island/troubles/' + w.id + '/review';
     var body = { action: action, note: note || '' };
     if (scores) body.scores = scores;
-    return act(api('POST', url, body).then(function (r) { if (scores) { delete scoreDraft[w.kind + ':' + w.id + ':' + w.student_id]; scoring = null; } return r; }),
+    // A place is approved in the wording the teacher opened under Read, so nothing unread is ever approved
+    if (w.kind === 'place') body.version = readVersion[w.kind + ':' + w.id + ':' + w.student_id] || w.version;
+    return act(api('POST', url, body).then(function (r) { var key = w.kind + ':' + w.id + ':' + w.student_id; if (scores) { delete scoreDraft[key]; scoring = null; }
+      delete openText[key]; delete readVersion[key]; delete rereadNote[key];   // if it comes back later, it comes back closed and unread
+      return r; }),
       action === 'approve' ? 'Approved: ' + w.student_name + ', ' + w.title + (scores ? ' (' + (function () { var n = scores.reduce(function (a, b) { return a + b; }, 0), max = (w.rubric || []).reduce(function (a, p) { return a + p.max; }, 0);
         return w.points && max && w.points !== max ? Math.floor(n * w.points / max + 0.5) : n; })() + ' points).' : '.') : 'Sent back to ' + w.student_name + ' with your note.');
   }
@@ -127,19 +132,21 @@
         [el('div', { style: S.muted, text: label }), el('div', { style: 'font-size:1.6rem;font-weight:700;color:' + (hot && n ? '#f0c75e' : '#fff'), text: String(n) })]);
     };
     var tiles = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px' }, [
-      tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), c.steps ? tile(c.steps, 'Island steps', true, 'th-count-steps') : null, tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
+      tile(c.pieces, 'Pieces to approve', true, 'th-count-pieces'), tile(c.places || 0, 'Places to read', true, 'th-count-places'), c.steps ? tile(c.steps, 'Island steps', true, 'th-count-steps') : null, tile(c.troubles, 'Founding troubles', true, 'th-count-troubles'),
       data.names_need_approval ? tile(c.names || 0, 'Settlement names', true, 'th-count-names') : null,
       tile(c.locked, 'Locked quizzes', true, 'th-count-locked'),
       tile(list.length ? (c.longest_minutes < 60 ? c.longest_minutes + ' min' : Math.round(c.longest_minutes / 60) + ' hr') : '0 min', 'Longest wait', false, 'th-count-wait')]);
     var rows = list.map(function (w) {
       var key = w.kind + ':' + w.id + ':' + w.student_id, kids = [];
-      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'step' ? 'a step of their island, week ' + w.week + ' (the answer is shown under Read)' : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
+      var sub = [w.class_period + ' period', w.kind === 'piece' ? (w.crew_task ? 'crew task' : w.side_quest_of && !w.required ? 'side quest' : 'island piece') + (w.points ? ', ' + (w.rubric ? 'up to ' : '') + w.points + ' points' + (w.crew_task ? ' for each crew member' : '') : '') : w.kind === 'place' ? (w.is_change ? 'a change to Place ' + w.place + ', which you approved (classmates keep the approved version)' : 'Place ' + w.place + ' of their island, built (both results are under Read)') : w.kind === 'step' ? 'a step of their island, week ' + w.week + ' (the answer is shown under Read)' : w.kind === 'trouble' ? 'founding trouble' : w.kind === 'name' ? 'name and reason, shown to visitors once approved' : w.attempts + ' failed tries', wait(w.minutes)].filter(Boolean).join(' · ');
       var buttons = [];
       if (w.kind !== 'quiz') {
-        if (w.text || w.relic) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; draw(); } }, openText[key] ? 'Hide' : 'Read'));
+        if (w.text || w.relic) buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-read', onclick: function () { openText[key] = !openText[key]; rereadNote[key] = false; if (openText[key] && w.version) readVersion[key] = w.version; draw(); } }, openText[key] ? 'Hide' : 'Read'));
         buttons.push(el('button', { type: 'button', style: S.btn, class: 'th-return', onclick: function () { returning = returning === key ? null : key; scoring = null; draw(); } }, 'Return'));
         // A rubric piece (P8) is scored first: Approve opens the four scores
         buttons.push(el('button', { type: 'button', style: S.go, class: 'th-approve', onclick: function () {
+          // A place is read before it is approved: the first press opens it
+          if (w.kind === 'place' && !openText[key]) { openText[key] = true; readVersion[key] = w.version; flash = { ok: false, text: 'Read ' + w.student_name + '\'s place first. Then approve it or return it.' }; draw(); return; }
           if (w.kind === 'piece' && w.rubric) { scoring = scoring === key ? null : key; returning = null; draw(); } else review(w, 'approve');
         } }, w.kind === 'piece' && w.rubric ? 'Score and approve' : 'Approve'));
       } else {
@@ -152,6 +159,9 @@
         el('div', { style: 'flex:1;min-width:220px' }, [el('div', { style: 'font-weight:600', text: w.student_name + ' · ' + w.title }), el('div', { style: S.muted, text: sub })]),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, buttons)]));
       if (openText[key] && (w.text || w.relic)) {
+        // A place that changed while it was open: say so, and from here on it is the new wording that is being read
+        if (w.kind === 'place' && readVersion[key] && readVersion[key] !== w.version) { readVersion[key] = w.version; rereadNote[key] = true; }
+        if (rereadNote[key]) { kids.push(el('div', { class: 'th-changed', role: 'status', style: 'margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid rgba(240,199,94,0.7);color:#f0c75e;font-size:0.9rem', text: 'The student changed this place after you opened it. This is the new wording.' })); }
         if (w.text) kids.push(el('div', { class: 'th-text', style: 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.05);white-space:pre-wrap;line-height:1.5;font-size:0.92rem', text: w.text }));
         // P9: the relic the piece leaves is approved with it
         if (w.relic) kids.push(el('div', { class: 'th-relic', style: 'margin-top:6px;font-size:0.92rem', text: '🏺 Relic: ' + w.relic.name + '. ' + w.relic.line }));
