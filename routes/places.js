@@ -25,6 +25,7 @@
 // the whole island when it is published [David, December 29, 2026].
 //
 //   GET  /api/places/mine[?place=N][&map=1]  the student's state for one place (left out: the place they are on)
+//   POST /api/places/mine/test-first         { replace }         Test Period only: a built Place 1 from the worked example
 //   PUT  /api/places/mine/:place             { data }            save the working draft
 //   POST /api/places/mine/:place/play        { choice[, moves] } the author played one action or opening: 'a' or 'b'.
 //                                                                A consequence also sends the moves that survived its mini game.
@@ -186,6 +187,8 @@ module.exports = function registerPlaceRoutes(app, deps) {
     const t = templates[place], un = unlock(student, place), row = rowFor(student.student_id, place), may = doors(un, row), ctx = ctxFor(student.student_id, place), first = missing(student.student_id, place);
     const out = { open: true, place, kind: t.kind, sends: sends(t), unlock: un, can_draft: may.draft && !first, can_send: may.send && sends(t), item: placeOut(row, t, may, ctx), built: builtCount(student.student_id), total: page.places,
       blocked: first ? `Build Place ${first} first. Place ${place} is written from it.` : null,
+      // Test Period only: a way to try a later place without writing Place 1 first (POST /api/places/mine/test-first)
+      test_shortcut: student.class_period === TEST_PERIOD && !((rowFor(student.student_id, FIRST) || {}).live) ? { has_draft: !!rowFor(student.student_id, FIRST) } : null,
       places: ORDER.filter(p => openTo(student.class_period, p)).map(p => ({ place: p, title: templates[p].title, built: !!((rowFor(student.student_id, p) || {}).live), can_open: !missing(student.student_id, p) })) };
     if (withForm) {
       const m = query('SELECT map_image FROM students WHERE student_id = ?', [student.student_id])[0];
@@ -226,6 +229,25 @@ module.exports = function registerPlaceRoutes(app, deps) {
       if (req.query.place !== undefined && !(asked && openTo(me.class_period, asked))) return res.status(404).json({ error: 'That place cannot be built yet.' });
       res.json(stateFor(me, asked || currentPlace(me) || FIRST, req.query.map === '1'));
     } catch (e) { console.error('places/mine error:', e); res.status(500).json({ error: 'Your place could not be loaded.' }); }
+  });
+
+  // TEST PERIOD ONLY: give this student a built Place 1 made from the worked example, so a later place can be tried
+  // without passing quizzes and writing an arrival first. It never runs for a real class period. A Place 1 the
+  // student has started is replaced only when the request says so; a built one is left alone.
+  app.post('/api/places/mine/test-first', authenticateToken, (req, res) => {
+    try {
+      const me = studentFor(req, res); if (!me) return;
+      if (me.class_period !== TEST_PERIOD || !openTo(me.class_period, FIRST)) return res.status(403).json({ error: 'This shortcut is for Test Period only.' });
+      const t = templates[FIRST], row = rowFor(me.student_id, FIRST);
+      if (row && row.live) return res.json({ success: true, already: true });
+      if (row && !(req.body || {}).replace) return res.status(409).json({ error: 'This student has started Place 1. Say so to replace it with the example.', has_draft: true });
+      const data = R.tidy(Object.assign({}, t.example, { x: 30, y: 62 }), t.kind);
+      if (!R.written(data, t, {})) return res.status(500).json({ error: 'The worked example in content/places.json is not a finished place.' });
+      const text = JSON.stringify(data), played = JSON.stringify({ v: R.playKey(data, t.kind), a: true, b: true });
+      if (row) run(`UPDATE island_places SET data = ?, played = ?, live = ?, status = 'draft', built_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE place_id = ?`, [text, played, text, row.place_id]);
+      else run(`INSERT INTO island_places (student_id, place, status, data, played, live, built_at) VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)`, [me.student_id, FIRST, 'draft', text, played, text]);
+      res.json({ success: true, already: false, name: data.place_name });
+    } catch (e) { console.error('places test-first error:', e); res.status(500).json({ error: 'The example could not be set up.' }); }
   });
 
   // Save the working draft. The status never changes here. The built version follows only when the draft is

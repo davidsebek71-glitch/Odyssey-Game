@@ -606,8 +606,15 @@ function celebrate() {
   try { d = await api('GET', '/places/mine?map=1' + (PLACE ? '&place=' + PLACE : '')); } catch (e) { return fatal(el('p', { text: e.message }), home()); }
   if (!d.open) return fatal(el('p', { id: 'not-open', text: 'Building a place is not open for your class yet.' }), home());
   PLACE = d.place;   // (the tab's title is left alone: public/js/who.js puts the student's name in front of it)
-  if (d.blocked) return fatal(el('p', { id: 'blocked-line', text: d.blocked }), el('p', {}, el('a', { href: '/place_builder.html?place=1', text: 'Open Place 1' })), home());
-  if (!d.can_draft) return fatal(el('p', { id: 'locked-line', text: `Place ${d.place} opens when you pass the quizzes for ${d.unlock.need} of this week's myths.` }), el('p', { text: d.unlock.gods.map(g => (g.quiz ? '✓ ' : '○ ') + g.name).join('   ') }), home());
+  // Test Period only: skip writing Place 1 by using the worked example, to try a later place
+  const shortcut = () => { if (!d.test_shortcut) return null;
+    const msg = el('span', { id: 'test-first-msg', role: 'status', style: 'margin-left:10px' });
+    const to = (d.places || []).filter(p => p.place > 1).map(p => p.place)[0];
+    return el('div', { id: 'test-first-box', style: 'margin-top:18px;padding-top:14px;border-top:2px dashed #7f95d6' }, el('p', { style: 'margin:0 0 8px', text: 'Test Period only: to try ' + (to ? 'Place ' + to : 'a later place') + ' without writing Place 1, use the worked example as this student\'s Place 1.' + (d.test_shortcut.has_draft ? ' It replaces the Place 1 this student has started.' : '') }),
+      el('button', { class: 'btn primary', id: 'test-first', type: 'button', onclick: async e => { e.target.disabled = true;
+        try { await api('POST', '/places/mine/test-first', { replace: true }); location.href = '/place_builder.html' + (to ? '?place=' + to : ''); } catch (err) { msg.textContent = err.message; e.target.disabled = false; } } }, 'Use the example as Place 1' + (to ? ' and open Place ' + to : '')), msg); };
+  if (d.blocked) return fatal(el('p', { id: 'blocked-line', text: d.blocked }), el('p', {}, el('a', { href: '/place_builder.html?place=1', text: 'Open Place 1' })), home(), shortcut());
+  if (!d.can_draft) return fatal(el('p', { id: 'locked-line', text: `Place ${d.place} opens when you pass the quizzes for ${d.unlock.need} of this week's myths.` }), el('p', { text: d.unlock.gods.map(g => (g.quiz ? '✓ ' : '○ ') + g.name).join('   ') }), home(), shortcut());
   T = d.template; MAP = d.map_image; TROUBLE = d.trouble; UNLOCK = d.unlock; CAN_SEND = d.can_send; took(d);
   FIRST = d.first || null; SOFAR = d.so_far || []; GAMES = d.games || []; HELPER = d.helper || null; SENDS = d.sends !== false; OTHERS = d.places || [];
   place = PlaceRules.tidy(META ? META.data : {}, T.kind);

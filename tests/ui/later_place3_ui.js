@@ -44,7 +44,7 @@ const ex = FILE.places['3'].example;
 
   // ── Before Place 1 is built
   const early = await open(C, 'student', '/place_builder.html?place=3'); await early.waitForSelector('#blocked-line');
-  check(/Build Place 1 first/.test(await early.textContent('#fatal')), 'Place 3 says to build Place 1 first');
+  check(/Build Place 1 first/.test(await early.textContent('#fatal')) && /Use the example as Place 1 and open Place 3/.test(await early.textContent('#test-first')), 'Place 3 says to build Place 1 first, and offers a Test student the example');
   early.errs.length = 0;
   await call(C, 'PUT', '/places/mine/1', { data: CHOICE }); await call(C, 'POST', '/places/mine/1/play', { choice: 'a' }); await call(C, 'POST', '/places/mine/1/play', { choice: 'b' });
 

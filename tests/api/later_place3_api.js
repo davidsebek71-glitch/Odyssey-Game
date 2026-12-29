@@ -156,6 +156,18 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   check(/very cold/.test(r.place.more[0].draft_text) && !/very cold/.test(r.place.more[0].text), 'and what the student is changing right now, apart from the built place');
   check((await call(TT, 'GET', '/teacher/dashboard')).waiting.filter(w => w.kind === 'place').length === 0, 'nothing about Place 3 waits on the teacher');
 
+  // ── Test Period only: the worked example as Place 1, to try Place 3 without writing one
+  r = await call(B, 'GET', '/places/mine?place=3');
+  check(/Build Place 1 first/.test(r.blocked) && r.test_shortcut && r.test_shortcut.has_draft === false && (await three()).test_shortcut === null, 'a Test student with no Place 1 is offered the shortcut; one with a Place 1 is not');
+  check((await call(X, 'POST', '/places/mine/test-first', { replace: true })).status === 403 && (await call(TT, 'POST', '/places/mine/test-first', {})).status === 403, 'a real period and a teacher cannot use it');
+  await pass(B, 'zeus'); await pass(B, 'hera');
+  check((await call(B, 'PUT', '/places/mine/1', { data: { ...CHOICE, story: 'Started.' } })).status === 200 && (await call(B, 'GET', '/places/mine?place=3')).test_shortcut.has_draft === true, 'the student starts a Place 1 of their own');
+  check((await call(B, 'POST', '/places/mine/test-first', {})).status === 409, 'a Place 1 already started is replaced only when asked');
+  r = await call(B, 'POST', '/places/mine/test-first', { replace: true });
+  check(r.success && r.name === 'The Wet Steps' && (await call(B, 'POST', '/places/mine/test-first', {})).already === true, 'the example becomes a built Place 1, once');
+  r = await call(B, 'GET', '/places/mine?place=3&map=1');
+  check(r.blocked === null && r.can_draft && r.first.a_action === FILE.places['1'].example.a_action && r.built === 1 && (await call(B, 'GET', '/island/me')).week.place.place === 3, 'and Place 3 opens for that student, written from the example\'s two actions');
+
   // ── Place 1 never holds the island back unless it is returned
   const frame = k => call(TT, 'POST', '/teacher/credits/apply', { class_period: 'Test', kind: 'frame', item_key: k, out_of: 12, rows: [{ email: 'stuA@test.local', score: 10 }] });
   await frame('zeus'); await frame('hera'); r = await me();
@@ -168,7 +180,7 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
 
   // ── Test Period reset
   r = await call(TT, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
-  check(r.cleared.island_places === 2 && /Build Place 1 first/.test((await three()).blocked), 'a Test Period reset clears the places');
+  check(r.cleared.island_places === 3 && /Build Place 1 first/.test((await three()).blocked), 'a Test Period reset clears the places');
   await call(TT, 'POST', '/teacher/quizzes/open', { class_period: 'Test', open: true, week: 1 });
   await pass(A, 'zeus'); await pass(A, 'hera');
   await call(A, 'PUT', '/places/mine/1', { data: CHOICE }); await call(A, 'POST', '/places/mine/1/play', { choice: 'a' }); await call(A, 'POST', '/places/mine/1/play', { choice: 'b' });
