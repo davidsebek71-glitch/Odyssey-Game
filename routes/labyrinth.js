@@ -12,8 +12,7 @@ const logic = require('../lib/logic');
 const points = (cats) => cats.length === 3 ? 20 : cats[0].items.length === 4 ? 15 : 10;
 
 module.exports = function registerLabyrinthRoutes(app, deps) {
-  const { authenticateToken, query, run } = deps;
-  const voyage = require('./voyage_helpers')({ query, run });
+  const { authenticateToken, query, run, points: ledger } = deps;
   const isTeacher = req => req.user && req.user.type === 'teacher';
   const teacherOnly = (req, res) => { if (!isTeacher(req)) { res.status(403).json({ error: 'Teacher access required' }); return false; } return true; };
   const parse = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };
@@ -196,9 +195,10 @@ module.exports = function registerLabyrinthRoutes(app, deps) {
     const totalLinks = n * (k - 1);
     const correct = logic.isCorrect(solution, answer);
     let awarded = 0;
-    if (correct && !att.solved && me.alliance_id) {
-      awarded = points(cats);
-      voyage.addPoints(me.alliance_id, me.student_id, awarded, 'labyrinth_logic', `Solved Labyrinth Logic "${p.title}"`);
+    if (correct && !att.solved) {
+      // To the student who solved it, once (routes/points.js)
+      const worth = points(cats);
+      awarded = worth > 0 ? ledger.award(me.student_id, worth, 'labyrinth_logic', `Solved Labyrinth Logic "${p.title}"`).amount : 0;
     }
     run(`UPDATE logic_attempts SET checks = checks + 1, solved = MAX(solved, ?), points_awarded = points_awarded + ?,
          completed_at = CASE WHEN ? = 1 AND completed_at IS NULL THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE attempt_id = ?`,

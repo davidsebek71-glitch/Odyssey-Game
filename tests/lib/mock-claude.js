@@ -1,7 +1,8 @@
 // TEST ONLY: a stand-in for the Claude Messages API (Stage 8 tests). Records every
 // request to MOCK_LOG and returns canned mini games. Keywords in the student's
 // sentence pick the reply: broken (unwinnable first, fixed on retry), stubborn
-// (always unwinnable), refuse (stop_reason refusal), fail500 (server error).
+// (always unwinnable), refuse (stop_reason refusal), fail500 (server error),
+// itemless (a game that can be won but has nothing to pick up).
 const http = require('http'); const fs = require('fs');
 const LOG = require('./env').MOCK_LOG; fs.writeFileSync(LOG, '[]');
 const good = { start: { x: 1, y: 4 }, things: [
@@ -14,6 +15,7 @@ const good = { start: { x: 1, y: 4 }, things: [
   { when: { event: 'answers', thing: 'king', answer: 'wrong' }, if_carrying: '', if_not: false, then: { do: 'perish', thing: '', text: '', x: -1, y: -1 } },
   { when: { event: 'enters', thing: 'exit', answer: 'none' }, if_carrying: '', if_not: false, then: { do: 'survive', thing: '', text: '', x: -1, y: -1 } }] };
 const broken = JSON.parse(JSON.stringify(good)); broken.rules = broken.rules.filter(r => r.then.do !== 'survive');
+const itemless = JSON.parse(JSON.stringify(good)); itemless.things = itemless.things.filter(t => t.id !== 'fleece'); itemless.rules = itemless.rules.filter(r => r.then.do !== 'message').map(r => Object.assign({}, r, { if_carrying: '', if_not: false }));
 http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = JSON.parse(b || '{}'); const log = JSON.parse(fs.readFileSync(LOG)); log.push({ url: req.url, headers: { beta: req.headers['anthropic-beta'], key: req.headers['x-api-key'] ? 'set' : 'none' }, body }); fs.writeFileSync(LOG, JSON.stringify(log, null, 1));
@@ -22,6 +24,7 @@ http.createServer((req, res) => {
     if (/refuse/.test(first)) stop = 'refusal';
     if (/broken/.test(first) && n === 1) game = broken;
     if (/stubborn/.test(first)) game = broken;
+    if (/itemless/.test(first)) game = itemless;
     if (/fail500/.test(first)) { res.writeHead(500, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'boom' } })); }
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: body.model, stop_reason: stop, stop_details: null,

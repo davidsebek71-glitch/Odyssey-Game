@@ -16,6 +16,8 @@
 //   if:      the reader is carrying (or, with not: true, is NOT carrying) an item
 //   then.do: survive | perish | message | open_path | appear | vanish | move
 // There is no timer trigger. Losing just returns the reader to the story.
+// A game may be started with items already in hand (newState and findWin take the list): a place of a student's
+// island does this for the player whose earlier choice earned one (routes/places.js). Left out, nothing is carried.
 // ============================================================================
 (function (root, factory) {
   const api = factory();
@@ -31,10 +33,16 @@
   const SOLID = { character: true, obstacle: true };
 
   // ── Play state ────────────────────────────────────────────────────────────
-  function newState(game) {
-    const things = {};
+  // `carrying` (optional): ids of items the reader arrives already holding. Each is in hand from the first move and
+  // is not in the room. No "picks up" rule fires for it, because the reader did not pick it up here.
+  function newState(game, carrying) {
+    const things = {}, held = [];
     (game.things || []).forEach(t => { things[t.id] = { x: t.x, y: t.y, visible: !t.hidden }; });
-    return { px: game.start.x, py: game.start.y, carrying: [], things, over: null, messages: [], asking: null };
+    (Array.isArray(carrying) ? carrying : []).forEach(id => {
+      const t = (game.things || []).find(x => x.id === id);
+      if (t && t.type === 'item' && !held.includes(id)) { held.push(id); things[id].visible = false; }
+    });
+    return { px: game.start.x, py: game.start.y, carrying: held, things, over: null, messages: [], asking: null };
   }
   const thingDef = (game, id) => (game.things || []).find(t => t.id === id);
   function thingAt(game, st, x, y) {
@@ -144,8 +152,9 @@
 
   // Search every way the reader could play (moves and answers). Finds whether
   // the reader can survive, and the shortest winning moves if so.
-  function findWin(game, maxStates = 40000) {
-    const start = newState(game);
+  // `carrying` (optional): what the reader arrives already holding (see newState).
+  function findWin(game, maxStates = 40000, carrying) {
+    const start = newState(game, carrying);
     const key = s => `${s.px},${s.py}|${s.carrying.slice().sort().join(',')}|${Object.keys(s.things).sort().map(k => s.things[k].visible ? 1 : 0).join('')}|${s.asking || ''}`;
     const seen = new Set([key(start)]);
     const queue = [{ s: start, moves: [] }];
