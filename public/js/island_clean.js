@@ -119,7 +119,11 @@
       kids.push(el('ul', { class: 'week-list', id: 'myth-list' }, main.map(mythRow)));
       if (bonus.length) kids.push(el('details', { id: 'bonus-myths' }, el('summary', { text: 'More myths (bonus)' }), el('ul', { class: 'week-list' }, bonus.map(mythRow))));
     }
-    if (w.place && (r || w.place.status)) kids.push(el('ul', { class: 'week-list', id: 'place-list', style: 'border-top:2px solid #111' }, placeRow(w.place)));
+    // The places already built each keep a line, with what is still to do for them; then the place being built
+    var built = ((w.place && w.place.others) || []).map(function (o) {
+      var sub = o.ask === 'send' ? 'Built. Send it to your teacher.' : o.ask === 'resend' ? 'Built. You changed it after it was approved. Send the change to your teacher.' : o.status === 'submitted' ? 'Built. With your teacher.' : o.status === 'approved' ? 'Built and approved.' : 'Built.';
+      return row(true, 'Place ' + o.place + (o.name ? ': ' + o.name : ''), el('a', { class: 'btn small' + (o.ask ? ' primary' : ''), id: 'place-go-' + o.place, href: o.href, text: o.ask ? 'Open and send' : 'Open' }), sub, 'place-' + o.place); });
+    if (w.place && (r || w.place.status || built.length)) kids.push(el('ul', { class: 'week-list', id: 'place-list', style: 'border-top:2px solid #111' }, built.concat([placeRow(w.place)])));
     weekCard.replaceChildren.apply(weekCard, kids);
   }
 
@@ -175,7 +179,7 @@
   function pin(island) {
     var p = (island.week || {}).place, others = (p && p.others) || [];
     // Built places other than the one being worked on keep their own markers
-    var more = others.map(function (o) { var l = 'Place ' + o.place + (o.name ? ': ' + o.name : '');
+    var more = others.filter(function (o) { return o.x !== null && o.y !== null; }).map(function (o) { var l = 'Place ' + o.place + (o.name ? ': ' + o.name : '');
       return c.el('button', { class: 'place-pin', id: 'place-pin-' + o.place, type: 'button', style: 'left:' + o.x + '%;top:' + o.y + '%', title: l, 'aria-label': l + '. Open it.', onclick: function (e) { e.stopPropagation(); location.href = o.href; } }, String(o.place)); });
     var wrap = function (main) { if (!more.length) return main; var f = document.createDocumentFragment(); more.forEach(function (m) { f.appendChild(m); }); if (main) f.appendChild(main); return f; };
     if (!p || !p.status || p.x === null || p.y === null) return wrap(null);

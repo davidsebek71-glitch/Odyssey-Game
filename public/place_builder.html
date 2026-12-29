@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Build Place 1 — Odyssey to Olympus</title>
+<title>Build a place — Odyssey to Olympus</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   /* The pixel look (public/css/pixel.css): a scene behind the page, stepped frames, retro titles.
@@ -466,8 +466,8 @@ function soFarBox() {
     SOFAR.map(x => el('p', { 'data-place': x.place }, el('strong', { text: 'Place ' + x.place + ', ' + x.name + '. ' }), 'In the journal: ' + x.discovery_name + '. ' + x.discovery_line)));
 }
 function othersBox() {
-  const rest = OTHERS.filter(o => o.place !== PLACE && (o.built || o.place < PLACE));
-  return rest.length ? el('div', { class: 'others', id: 'other-places' }, rest.map(o => el('a', { href: '/place_builder.html?place=' + o.place, text: 'Open Place ' + o.place }))) : null;
+  const rest = OTHERS.filter(o => o.place !== PLACE && (o.built || o.can_open));
+  return rest.length ? el('div', { class: 'others', id: 'other-places' }, rest.map(o => el('a', { id: 'open-place-' + o.place, href: '/place_builder.html?place=' + o.place, text: (o.built ? 'Open Place ' : 'Start Place ') + o.place }))) : null;
 }
 async function sendIt() {
   const b = $('send-place'); if (b) b.disabled = true;
@@ -605,7 +605,7 @@ function celebrate() {
   let d;
   try { d = await api('GET', '/places/mine?map=1' + (PLACE ? '&place=' + PLACE : '')); } catch (e) { return fatal(el('p', { text: e.message }), home()); }
   if (!d.open) return fatal(el('p', { id: 'not-open', text: 'Building a place is not open for your class yet.' }), home());
-  PLACE = d.place; document.title = 'Build Place ' + PLACE + ' — Odyssey to Olympus';
+  PLACE = d.place;   // (the tab's title is left alone: public/js/who.js puts the student's name in front of it)
   if (d.blocked) return fatal(el('p', { id: 'blocked-line', text: d.blocked }), el('p', {}, el('a', { href: '/place_builder.html?place=1', text: 'Open Place 1' })), home());
   if (!d.can_draft) return fatal(el('p', { id: 'locked-line', text: `Place ${d.place} opens when you pass the quizzes for ${d.unlock.need} of this week's myths.` }), el('p', { text: d.unlock.gods.map(g => (g.quiz ? '✓ ' : '○ ') + g.name).join('   ') }), home());
   T = d.template; MAP = d.map_image; TROUBLE = d.trouble; UNLOCK = d.unlock; CAN_SEND = d.can_send; took(d);

@@ -163,21 +163,22 @@ module.exports = function registerPlaceRoutes(app, deps) {
       is_approved: !!row.approved, can_send: may.send && sends(t), left: checks.filter(c => !c.ok && c.key !== 'played').length,
       note: row.status === 'returned' ? row.review_note || '' : '', updated_at: row.updated_at, built_at: row.built_at, submitted_at: row.submitted_at, reviewed_at: row.reviewed_at };
   }
-  // The place a student is on: an earlier place that asks for something, or else the first one not built yet
-  function needsAuthor(student, place, row) {
+  // The place a student is on: a place the teacher sent back, or else the first one not built yet.
+  // Nothing else holds a student on a built place [David, December 27, 2026: they move on once it is built].
+  // A built place that could be sent, or whose change has not been sent, says so on its own line of the island's
+  // list instead (`ask` below), beside the place being built.
+  function asks(student, place, row) {
     const t = templates[place];
-    if (!row) return false;
-    if (row.status === 'returned') return true;
-    if (!sends(t) || !row.live) return false;
-    if (row.status === 'approved') return row.live !== row.approved;
-    return row.status === 'draft' && row.live === row.data && doors(unlock(student, place), row).send;
+    if (!row || !row.live || !sends(t)) return null;
+    if (row.status === 'approved') return row.live !== row.approved ? 'resend' : null;
+    return row.status === 'draft' && row.live === row.data && doors(unlock(student, place), row).send ? 'send' : null;
   }
   function currentPlace(student) {
     const open = ORDER.filter(p => openTo(student.class_period, p));
     if (!open.length) return null;
     const rows = open.map(p => rowFor(student.student_id, p));
-    const asks = open.find((p, i) => needsAuthor(student, p, rows[i]));
-    if (asks) return asks;
+    const back = open.find((p, i) => rows[i] && rows[i].status === 'returned');
+    if (back) return back;
     const next = open.find((p, i) => !(rows[i] && rows[i].live));
     return next || open[open.length - 1];
   }
@@ -185,7 +186,7 @@ module.exports = function registerPlaceRoutes(app, deps) {
     const t = templates[place], un = unlock(student, place), row = rowFor(student.student_id, place), may = doors(un, row), ctx = ctxFor(student.student_id, place), first = missing(student.student_id, place);
     const out = { open: true, place, kind: t.kind, sends: sends(t), unlock: un, can_draft: may.draft && !first, can_send: may.send && sends(t), item: placeOut(row, t, may, ctx), built: builtCount(student.student_id), total: page.places,
       blocked: first ? `Build Place ${first} first. Place ${place} is written from it.` : null,
-      places: ORDER.filter(p => openTo(student.class_period, p)).map(p => ({ place: p, title: templates[p].title, built: !!((rowFor(student.student_id, p) || {}).live) })) };
+      places: ORDER.filter(p => openTo(student.class_period, p)).map(p => ({ place: p, title: templates[p].title, built: !!((rowFor(student.student_id, p) || {}).live), can_open: !missing(student.student_id, p) })) };
     if (withForm) {
       const m = query('SELECT map_image FROM students WHERE student_id = ?', [student.student_id])[0];
       Object.assign(out, { template: t, map_image: (m && m.map_image) || null, trouble: trouble ? trouble.approvedText(student.student_id) : null, so_far: soFar(student.student_id, place) });
@@ -373,8 +374,8 @@ module.exports = function registerPlaceRoutes(app, deps) {
       p = placeOut(row, t, may, ctxFor(student.student_id, place)), d = p ? p.data : {}, first = missing(student.student_id, place);
     const spot = v => (typeof v === 'number' && v >= 0 && v <= 100 ? v : null);
     // The student's other built places, so each keeps its marker on the map
-    const others = ORDER.filter(n => n !== place && openTo(student.class_period, n)).map(n => { const o = parse((rowFor(student.student_id, n) || {}).live);
-      return o && spot(o.x) !== null && spot(o.y) !== null ? { place: n, name: String(o.place_name || '').trim().slice(0, 60), x: o.x, y: o.y, href: BUILDER + '?place=' + n } : null; }).filter(Boolean);
+    const others = ORDER.filter(n => n !== place && openTo(student.class_period, n)).map(n => { const r = rowFor(student.student_id, n), o = parse((r || {}).live);
+      return o ? { place: n, name: String(o.place_name || '').trim().slice(0, 60), x: spot(o.x), y: spot(o.y), href: BUILDER + '?place=' + n, ask: asks(student, n, r), status: r.status } : null; }).filter(Boolean);
     return { others, place, kind: t.kind, sends: sends(t), href: BUILDER + (place === FIRST ? '' : '?place=' + place), week: t.round, unlocked: un.unlocked, can_draft: may.draft && !first, can_send: may.send && sends(t), need: un.need, done: un.done, unfinished: un.gods.filter(g => !g.won).map(g => g.name),
       status: p ? p.status : null, left: p ? p.left : null, tested: p ? p.tested : false, has_live: p ? p.built : false, changed: p ? p.changed : false, unsent: p ? p.unsent : false, built: builtCount(student.student_id),
       is_approved: p ? p.is_approved : false, note: p ? p.note : '', name: String(d.place_name || '').trim().slice(0, 60), x: spot(d.x), y: spot(d.y) };

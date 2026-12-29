@@ -112,6 +112,9 @@ const ex = FILE.places['3'].example;
   // ── The island afterwards
   const isl = await open(C, 'student', '/island.html'); await isl.waitForSelector('#place-list');
   check(/Place 3: The Drowned Orchard/.test(await isl.textContent('#place-list')) && /Built\./.test(await isl.textContent('#place-list')) && /2 of 5 places built/.test(await isl.textContent('#places-line')), 'the island lists Place 3 as built, 2 of 5');
+  check(/Place 1: The Loom House/.test(await isl.textContent('#place-list')) && (await isl.getAttribute('#place-go-1', 'href')) === '/place_builder.html?place=1' && (await isl.getAttribute('#place-go', 'href')) === '/place_builder.html?place=3', 'each built place has its own line and its own way in');
+  const one = await open(C, 'student', '/place_builder.html?place=1'); await one.waitForSelector('#open-place-3');
+  check((await one.textContent('#title')) === 'Build Place 1' && (await one.textContent('#open-place-3')) === 'Open Place 3', 'Place 1\'s builder links forward to Place 3');
   check((await isl.locator('#place-pin').textContent()) === '3' && (await isl.locator('#place-pin-1').textContent()) === '1', 'the map has a marker for each place');
   await shot(isl, '06-island');
   check(isl.errs.length === 0, 'no page errors on the island: ' + isl.errs.join(' | '));

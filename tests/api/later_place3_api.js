@@ -156,6 +156,16 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   check(/very cold/.test(r.place.more[0].draft_text) && !/very cold/.test(r.place.more[0].text), 'and what the student is changing right now, apart from the built place');
   check((await call(TT, 'GET', '/teacher/dashboard')).waiting.filter(w => w.kind === 'place').length === 0, 'nothing about Place 3 waits on the teacher');
 
+  // ── Place 1 never holds the island back unless it is returned
+  const frame = k => call(TT, 'POST', '/teacher/credits/apply', { class_period: 'Test', kind: 'frame', item_key: k, out_of: 12, rows: [{ email: 'stuA@test.local', score: 10 }] });
+  await frame('zeus'); await frame('hera'); r = await me();
+  check(r.week.place.place === 3 && r.week.place.others[0].place === 1 && r.week.place.others[0].ask === 'send', 'with two myths finished, Place 1 can be sent: its line says so, and the island stays on Place 3');
+  check((await call(A, 'GET', '/places/mine')).place === 3 && (await call(A, 'GET', '/places/mine?place=3')).places.map(p => p.can_open).join() === 'true,true', 'the builder still opens on Place 3, and both places can be opened');
+  r = await call(A, 'POST', '/places/mine/1/submit'); check(r.item.status === 'submitted' && (await me()).week.place.others[0].ask === null && (await me()).week.place.others[0].status === 'submitted', 'sent: Place 1\'s line says it is with the teacher');
+  const w1 = (await call(TT, 'GET', '/teacher/dashboard')).waiting.find(x => x.kind === 'place');
+  await call(TT, 'POST', `/teacher/places/${w1.id}/review`, { action: 'return', note: 'Say what the player sees first.', version: w1.version }); r = await me();
+  check(r.week.place.place === 1 && r.week.place.status === 'returned' && r.week.place.others.length === 1 && r.week.place.others[0].place === 3 && r.next_step.key === 'step_revise', 'returned by the teacher, Place 1 comes back to the top, and Place 3 keeps its line');
+
   // ── Test Period reset
   r = await call(TT, 'POST', '/teacher/island/reset-test', { confirm_period: 'Test' });
   check(r.cleared.island_places === 2 && /Build Place 1 first/.test((await three()).blocked), 'a Test Period reset clears the places');
