@@ -76,8 +76,8 @@
     return row(m.won, m.name, right, sub, m.key);
   }
   function placeRow(p) {
-    var el = c.el, name = p.name ? 'Place 1: ' + p.name : 'Place 1', sub, label = null, done = false, href = p.href || '/step_builder.html';
-    if (p.kind === 'choice') return choiceRow(p, name, href);
+    var el = c.el, no = p.place || 1, name = p.name ? 'Place ' + no + ': ' + p.name : 'Place ' + no, sub, label = null, done = false, href = p.href || '/step_builder.html';
+    if (p.kind === 'choice' || p.kind === 'consequence') return choiceRow(p, name, href);
     var fix = p.changed ? ' Your changes count once you solve your own puzzle again.' : '';
     if (p.status === 'approved') { done = true; sub = 'Approved.' + fix; label = 'Open'; }
     else if (p.status === 'submitted' || p.status === 'playtest') { sub = (p.status === 'playtest' ? 'With your crew for a play-test.' : 'With your teacher.') + fix; label = 'Open'; }
@@ -91,14 +91,16 @@
   // both actions; the teacher's reading goes on beside it and nobody waits for it.
   function choiceRow(p, name, href) {
     var el = c.el, sub, label = null, strong = false, done = p.has_live && p.status !== 'returned';
-    var fix = p.changed ? ' Your changes count once you play both actions again.' : '';
+    var later = p.kind === 'consequence', both = later ? 'play it once for each opening' : 'play both actions';
+    var fix = p.changed ? ' Your changes count once you ' + both + ' again.' : '';
     if (p.status === 'returned') { sub = 'Your teacher sent it back' + (p.note ? ': "' + p.note + '"' : '.'); label = 'Revise'; strong = true; }
     else if (p.status === 'approved') { sub = p.unsent ? 'Built. You changed it after it was approved. Send the change to your teacher.' : 'Built and approved.' + fix; label = p.unsent ? 'Open and send' : 'Open'; strong = p.unsent; }
     else if (p.status === 'submitted') { sub = 'Built. With your teacher.' + fix; label = 'Open'; }
+    else if (p.status && p.has_live && p.sends === false) { sub = 'Built.' + (p.changed ? fix : ' Your teacher can read it at any time.'); label = 'Open'; strong = !!p.changed; }
     else if (p.status && p.has_live) { sub = 'Built.' + (p.changed ? fix : p.can_send ? ' Send it to your teacher.' : ' You can send it once your myths are finished.'); label = !p.changed && p.can_send ? 'Open and send' : 'Open'; strong = !p.changed && p.can_send; }
-    else if (p.status) { sub = p.left ? plural(p.left, 'thing') + ' left on its list.' : 'Now play both actions.'; label = 'Keep building'; strong = true; }
+    else if (p.status) { sub = p.left ? plural(p.left, 'thing') + ' left on its list.' : 'Now ' + both + '.'; label = 'Keep building'; strong = true; }
     else if (p.can_draft) { sub = p.unlocked ? 'Unlocked.' : 'You can start now, while your teacher scores your work.'; label = 'Build it'; strong = true; }
-    else sub = 'Opens when you pass the quizzes for ' + p.need + ' myths.';
+    else sub = later && !p.need ? 'Opens when the place before it is built.' : 'Opens when you pass the quizzes for ' + p.need + ' myths.';
     return row(done, name, label ? el('a', { class: 'btn small' + (strong ? ' primary' : ''), id: 'place-go', href: href, text: label }) : null, sub, 'place');
   }
 
@@ -171,11 +173,15 @@
 
   // The student's own place, on their map. It opens the builder.
   function pin(island) {
-    var p = (island.week || {}).place;
-    if (!p || !p.status || p.x === null || p.y === null) return null;
-    var label = 'Place 1' + (p.name ? ': ' + p.name : '');
-    return c.el('button', { class: 'place-pin' + (p.has_live ? '' : ' draft'), id: 'place-pin', type: 'button', style: 'left:' + p.x + '%;top:' + p.y + '%', title: label, 'aria-label': label + '. Open it.',
-      onclick: function (e) { e.stopPropagation(); location.href = p.href || '/step_builder.html'; } }, '1');
+    var p = (island.week || {}).place, others = (p && p.others) || [];
+    // Built places other than the one being worked on keep their own markers
+    var more = others.map(function (o) { var l = 'Place ' + o.place + (o.name ? ': ' + o.name : '');
+      return c.el('button', { class: 'place-pin', id: 'place-pin-' + o.place, type: 'button', style: 'left:' + o.x + '%;top:' + o.y + '%', title: l, 'aria-label': l + '. Open it.', onclick: function (e) { e.stopPropagation(); location.href = o.href; } }, String(o.place)); });
+    var wrap = function (main) { if (!more.length) return main; var f = document.createDocumentFragment(); more.forEach(function (m) { f.appendChild(m); }); if (main) f.appendChild(main); return f; };
+    if (!p || !p.status || p.x === null || p.y === null) return wrap(null);
+    var label = 'Place ' + (p.place || 1) + (p.name ? ': ' + p.name : '');
+    return wrap(c.el('button', { class: 'place-pin' + (p.has_live ? '' : ' draft'), id: 'place-pin', type: 'button', style: 'left:' + p.x + '%;top:' + p.y + '%', title: label, 'aria-label': label + '. Open it.',
+      onclick: function (e) { e.stopPropagation(); location.href = p.href || '/step_builder.html'; } }, String(p.place || 1)));
   }
 
   window.CleanIsland = { start: start, draw: draw, extras: drawExtras, pin: pin, on: function () { return !!c; } };

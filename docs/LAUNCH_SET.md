@@ -251,3 +251,15 @@ Tests: `practice_api`, `practice_ui`. Note: `stage7_ui` needs `island_ui` to `st
 - **`teacher_home_classic.js`** is the dashboard as it was. `"teacher": "classic"` brings it back. The older tests run against it (`ISLAND_CLASSIC=1`).
 - **The dashboard's answer** gained `layout`, `show`, `this_week`, and `round` and `place` on each student; nothing was taken out of it. `routes/places.js` gained `overview()` and `forTeacher()`.
 - **Tests:** `clean_teacher_api`, `clean_teacher_ui`.
+
+## Place 3: the complication, with a mini game (session 11, December 29, 2026)
+
+Branch `launch/place3`, on top of `launch/teacher-clean`. The full record is `LAUNCH_SET_BUILD_LOG.md` in the project; the plan is `PLACES_2_TO_5_PLAN_2026-12-29.md`.
+
+- `content/places.json` now holds two places: 1 (kind `choice`) and 3 (kind `consequence`). Place 3 is `"students": "test"`, `"needs": [1]`, `"send": false`.
+- A consequence: two openings (one for each Place 1 action), the scene both paths share, a mini game, the survival clue as a sentence of the scene, a free hint, a discovery, the mythology note. Built when the author has played it once for each opening and survived; the server replays the moves.
+- The mini game is a ready-made game (`content/game_templates.json`) or a helper draft (`lib/ai_game.js`, `POST /api/places/mine/:place/game-draft`, table `place_game_drafts`). A game must keep the shape of a ready-made game or of one of its author's own drafts.
+- The helper uses the period switch the older mini games use (`ai_helper_settings`; Island Approvals, Mini games). A Test Period reset switches it off.
+- `public/place_builder.html` takes `?place=N`; with none it opens the place the student is on. `public/js/place_rules.js` takes the kind of place.
+- The island's list follows the first place not built; each built place keeps a marker on the map.
+- Tests: `later_place3_api`, `later_place3_ui`. `tests/run.sh` starts the server with `PLACES_ONLY=1` for every file not named `later_*`, so the older tests see Place 1 alone.

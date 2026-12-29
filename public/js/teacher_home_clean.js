@@ -416,6 +416,14 @@
       if (p.draft_text) pk.push(el('details', { id: 'th-student-draft', style: 'margin-top:8px' }, [el('summary', { style: 'cursor:pointer;color:#f0c75e', text: p.built ? 'What they are changing (not part of the built place yet)' : 'Their draft so far' }), el('div', { style: 'margin-top:6px' }, paper(p.draft_text))]));
     }
     kids.push(H('Place 1'), el('div', {}, pk));
+    // The later places (routes/places.js, forTeacher().more): read at any time, never sent one by one
+    ((p && p.more) || []).forEach(function (m) {
+      var mk = [el('div', { id: 'th-student-place-line-' + m.place, style: 'margin-bottom:6px' }, [el('strong', { text: (m.title || 'No name yet') + '. ' }),
+        m.built ? 'Built. It is not sent to you by itself; you read the whole island when it is published.' : 'Writing. Not built yet.'])];
+      if (m.text) mk.push(paper(m.text, 'th-student-place-' + m.place));
+      if (m.draft_text) mk.push(el('details', { id: 'th-student-draft-' + m.place, style: 'margin-top:8px' }, [el('summary', { style: 'cursor:pointer;color:#f0c75e', text: m.built ? 'What they are changing (not part of the built place yet)' : 'Their draft so far' }), el('div', { style: 'margin-top:6px' }, paper(m.draft_text))]));
+      kids.push(H('Place ' + m.place), el('div', {}, mk));
+    });
 
     // Founding trouble
     if (d.trouble && (d.trouble.approved_body || d.trouble.body)) kids.push(H('Founding trouble' + (d.trouble.status === 'approved' ? '' : ' (' + (d.trouble.status === 'submitted' ? 'waiting on you' : d.trouble.status) + ')')), paper(d.trouble.approved_body || d.trouble.body, 'th-student-trouble'));
@@ -563,6 +571,7 @@
       group('th-g-setup', 'Set-up and progress', [line([
         link('Quizzes: open or close, every try, cool-down', '/island_review.html?tab=quizzes' + q), link('Bring in scores from Classroom or paper', '/work_credit.html'),
         link('Gods and Comprehension Connections', '/island_review.html?tab=gods' + q), link('Home screen for each period', '/island_review.html?tab=students' + q),
+        link('Mini game helper: on or off, drafts for each place, what was sent', '/island_review.html?tab=games' + q),
         link('Island Approvals, every tab', '/island_review.html' + (period ? '?period=' + encodeURIComponent(period) : '')),
         // The lock and riddle builder, to fill in and play as a student would (content/step_templates.json). It waits for Place 2.
         link('The lock and riddle builder (for Place 2)', '/step_builder.html')])]),

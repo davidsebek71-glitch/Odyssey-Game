@@ -1269,6 +1269,23 @@ function ensureLaunchSetTables() {
       )
     `);
     db.run(`CREATE INDEX IF NOT EXISTS idx_island_places_status ON island_places(status)`);
+    // place_game_drafts: every mini game the helper drafted for a place of a student's island (routes/places.js,
+    // lib/ai_game.js). `game` is the draft as it was checked and stored; a place's mini game made with the helper
+    // must keep the shape of one of its author's own drafts. outcome: 'ok', 'problems' (it could not be won), 'error'.
+    db.run(`
+      CREATE TABLE IF NOT EXISTS place_game_drafts (
+        draft_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id   INTEGER NOT NULL,
+        place        INTEGER NOT NULL,
+        class_period TEXT,
+        description  TEXT NOT NULL,
+        outcome      TEXT NOT NULL,
+        game         TEXT,
+        created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_id) REFERENCES students(student_id)
+      )
+    `);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_place_game_drafts_student ON place_game_drafts(student_id, place)`);
     db.run(`
       CREATE TABLE IF NOT EXISTS frame_marks (
         student_id  INTEGER NOT NULL,
