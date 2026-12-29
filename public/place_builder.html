@@ -38,6 +38,18 @@
   .act { border: 2px solid #b87a10; background: #fff9e8; padding: 8px 12px 12px; }
   .act h3 { font-family: var(--px); font-weight: 400; font-size: 0.62rem; line-height: 1.6; margin: 2px 0 0; color: #5c3300; }
   .act .label { font-weight: 700; margin: 4px 0 0; }
+  /* Place 3, part 2: one opening on the screen at a time, each named by the Place 1 action it follows */
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; } @media (max-width: 700px) { .sides { grid-template-columns: 1fr; } }
+  .sides button { text-align: left; line-height: 1.35; background: #fff; color: #111; border: 2px solid #14224a; padding: 7px 10px; cursor: pointer; font-size: 0.93rem; }
+  .sides button[aria-pressed="true"] { background: #fff3cf; border-color: #b87a10; box-shadow: inset 0 0 0 2px #b87a10; font-weight: 700; }
+  .sides button .tick { display: inline-block; width: 1.2em; color: #1f6b34; }
+  /* what happened at Place 1 on the left, what the student writes because of it on the right */
+  .act .because { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: start; } @media (max-width: 1000px) { .act .because { grid-template-columns: minmax(0, 1fr); } }
+  .act .because label:first-child { margin-top: 4px; }
+  .act .was { font-family: Georgia, 'Times New Roman', serif; background: #fff; border-left: 6px solid #b87a10; padding: 6px 10px; margin: 6px 0 0; }
+  .act .was .tag { font-family: 'Inter', system-ui, sans-serif; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #6b4e12; }
+  .act .was p { margin: 2px 0 6px; } .act .was p:last-child { margin-bottom: 0; }
+  .fieldhelp { font-size: 0.88rem; color: #333; margin: 2px 0 4px; }
   .note { border-left: 6px solid #1b3a8c; background: #eef2fc; padding: 8px 12px; margin: 0 0 10px; }
   .note .tag { font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #1b3a8c; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 0; }
@@ -184,6 +196,10 @@ const later = () => !!T && T.kind === 'consequence';
 const CTX = () => ({ games: GAMES, first: FIRST });
 let T = null, MAP = null, TROUBLE = null, META = null, CAN_SEND = false, UNLOCK = null, TOTAL = 5, BUILT = 0;
 let place = PlaceRules.tidy({}), current = 'location', run = null;
+// Place 3, part 2: the opening on the screen ('a' or 'b'); chosen afresh each time the part is opened
+let openingSide = null;
+// A Place 1 action as the page names it: in quotation marks, in the student's own words
+const chose = s => (FIRST && PlaceRules.quoted(FIRST[s + '_action'])) || (s === 'a' ? 'the one action' : 'the other action');
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -237,7 +253,7 @@ const leftIn = key => checks().filter(c => c.section === key && !c.ok);
 const written = () => PlaceRules.written(place, T, CTX());
 function go(key, focus) {
   if (sectionAt(key) === -1) return;
-  current = key; try { history.replaceState(null, '', '#' + key); } catch (e) {}
+  current = key; openingSide = null; try { history.replaceState(null, '', '#' + key); } catch (e) {}
   drawSection(); drawRail();
   if (focus !== false) { $('section').focus({ preventScroll: true }); window.scrollTo(0, 0); }
 }
@@ -254,7 +270,7 @@ function text(key, label, o = {}) {
 }
 function area(key, label, lim, o = {}) {
   const c = lim ? counter(key, lim) : null;
-  const box = el('textarea', { id: 'f-' + key, rows: String(o.rows || 4), maxlength: String(o.max || 900), placeholder: o.placeholder || null, oninput: e => { set(key, e.target.value); if (c) c.paint(); } });
+  const box = el('textarea', { id: 'f-' + key, rows: String(o.rows || 4), maxlength: String(o.max || 900), placeholder: o.placeholder || null, oninput: e => { set(key, e.target.value); if (c) c.paint(); if (o.after) o.after(); } });
   box.value = place[key] || '';
   return [el('label', { for: 'f-' + key, text: label }), box, c ? c.box : null];
 }
@@ -264,7 +280,8 @@ function example(key) {
   const line = (label, value) => el('div', {}, el('b', { text: label + ' ' }), value);
   const parts = later() ? {
     location: [line('Name:', x.place_name)],
-    changed: [line('If the player freed the boy at Place 1:', x.a_before), el('div', { style: 'height:8px' }), line('If the player left him chained:', x.b_before)],
+    changed: [el('div', { style: 'margin-bottom:8px' }, 'At ' + ((x.first || {}).place_name || 'Place 1') + ', this author\'s player chose ' + PlaceRules.quoted((x.first || {}).a_action) + ' or ' + PlaceRules.quoted((x.first || {}).b_action) + '.'),
+      line('For a player who chose ' + PlaceRules.quoted((x.first || {}).a_action) + ':', x.a_before), el('div', { style: 'height:8px' }), line('For a player who chose ' + PlaceRules.quoted((x.first || {}).b_action) + ':', x.b_before)],
     story: [line('This island\'s trouble:', x.trouble), el('div', { style: 'margin-top:8px', text: x.story })],
     game: [line('What this author told the helper:', x.describe), el('div', { style: 'margin-top:8px' }, el('b', { text: 'The rules of the game that came back:' })), el('ol', { style: 'margin:4px 0 8px;padding-left:22px' }, (x.game_rules || []).map(r => el('li', { text: r }))), line('The survival clue:', x.clue)],
     discovery: [line('Hint:', x.hint), line(x.discovery_name + '.', x.discovery_line)],
@@ -273,7 +290,7 @@ function example(key) {
     location: [line('Name:', x.place_name)],
     story: [line('This island\'s trouble:', x.trouble), el('div', { style: 'margin-top:8px', text: x.story })],
     choice: [line('The question:', x.prompt), line('First action:', x.a_action), line('Why pick it:', x.a_reason), line('Second action:', x.b_action), line('Why pick it:', x.b_reason)],
-    happens: [line('After "' + x.a_action + '":', x.a_result), line('The island remembers:', x.a_remember), el('div', { style: 'height:8px' }), line('After "' + x.b_action + '":', x.b_result), line('The island remembers:', x.b_remember)],
+    happens: [line('After "' + x.a_action + '":', x.a_result), line('What is different now:', x.a_remember), el('div', { style: 'height:8px' }), line('After "' + x.b_action + '":', x.b_result), line('What is different now:', x.b_remember)],
     discovery: [line(x.discovery_name + '.', x.discovery_line)],
     mythology: [line('Borrowed from ' + x.myth + ':', x.borrowed)]
   }[key];
@@ -385,11 +402,30 @@ function gamePart() {
 
 // ── The parts of the form (the content file says which ones a place has, and in what order) ──
 const PARTS = {
-  changed: () => [FIRST ? null : el('div', { class: 'note' }, 'Place 1 is not built yet, so its two actions cannot be shown here.'),
-    el('div', { class: 'two' }, PlaceRules.SIDES.map((s, i) => actionCard(s, 'If the player chose the ' + (i ? 'second' : 'first'),
-      el('div', { class: 'label', id: 'label-' + s, text: FIRST ? FIRST[s + '_action'] : '' }),
-      el('div', { class: 'count', id: 'remember-' + s, text: FIRST ? 'Your island remembers: ' + FIRST[s + '_remember'] : '' }),
-      area(s + '_before', 'How this place opens for that player', T.before, { rows: 6, max: 900 }))))],
+  // Your choice comes back [David, December 29, 2026]: one opening on the screen at a time. Each is headed by the Place 1
+  // action it follows, shows what the student wrote happened there and what they said was different afterwards, and
+  // offers "Because you…" to start from.
+  changed: () => {
+    if (!FIRST) return [el('div', { class: 'note' }, 'Place 1 is not built yet, so its two actions cannot be shown here.')];
+    const B = T.before, ok = s => { const n = PlaceRules.count(place[s + '_before']); return n >= B.min_words && n <= B.max_words; };
+    if (!openingSide) openingSide = PlaceRules.SIDES.find(s => !ok(s)) || 'a';
+    const s = openingSide, other = s === 'a' ? 'b' : 'a', i = PlaceRules.SIDES.indexOf(s);
+    const turn = to => { openingSide = to; drawSection(); const b = $('f-' + to + '_before'); if (b) b.focus({ preventScroll: true }); };
+    const tabs = el('div', { class: 'sides', id: 'openings', role: 'group', 'aria-label': 'The two openings. One is shown at a time.' }, PlaceRules.SIDES.map(x =>
+      el('button', { type: 'button', id: 'opening-' + x, 'data-side': x, 'aria-pressed': x === s ? 'true' : 'false', onclick: () => turn(x) }, el('span', { class: 'tick', 'aria-hidden': 'true' }), 'For a player who chose ' + chose(x))));
+    const ticks = () => PlaceRules.SIDES.forEach(x => { const b = tabs.querySelector('[data-side="' + x + '"]'); b.querySelector('.tick').textContent = ok(x) ? '✓' : '○'; b.setAttribute('data-ok', ok(x) ? '1' : '0'); });
+    const box = area(s + '_before', B.label || 'Write what they read when they arrive here.', B, { rows: 7, max: 900, placeholder: (B.examples || [])[i] ? 'e.g. ' + B.examples[i] : null, after: () => ticks() });
+    const starter = B.starter ? el('div', { class: 'chips' }, el('button', { class: 'chip', type: 'button', id: 'starter-' + s, onclick: () => { const t = box[1];
+      if (!t.value.trim()) { t.value = B.starter; set(s + '_before', t.value); } t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 'Start with "' + B.starter.trim() + '…"')) : null;
+    // (the button pressed above is this card's heading)
+    const card = el('div', { class: 'act', id: 'act-' + s, role: 'group', 'aria-labelledby': 'opening-' + s }, el('div', { class: 'because' },
+      el('div', { class: 'was', id: 'was-' + s }, el('div', { class: 'tag', text: 'What you wrote happened at ' + (FIRST.name || 'Place 1') }), el('p', { id: 'result-' + s, text: FIRST[s + '_result'] || '' }),
+        el('div', { class: 'tag', text: 'What you said is different now' }), el('p', { id: 'remember-' + s, text: FIRST[s + '_remember'] || '' })),
+      el('div', {}, box[0], starter, box[1], box[2])));
+    const next = el('p', { style: 'margin:10px 0 0' }, el('button', { class: 'chip', type: 'button', id: 'opening-other', onclick: () => turn(other) }, 'Now the other one: for a player who chose ' + chose(other)));
+    ticks();
+    return [tabs, card, next];
+  },
   game: gamePart,
   location: () => [text('place_name', 'The name of this place', { max: T.place_name.max_chars, placeholder: 'e.g. ' + T.example.place_name }), el('label', { text: 'Where it is on your island' }), mapBox()],
   story: () => [el('div', { class: 'note', id: 'trouble-note' }, el('div', { class: 'tag', text: 'Your island\'s trouble' }),
@@ -403,7 +439,8 @@ const PARTS = {
   happens: () => [el('div', { class: 'two' }, PlaceRules.SIDES.map((s, i) => actionCard(s, i ? 'Second' : 'First',
       el('div', { class: 'label', id: 'label-' + s, text: (place[s + '_action'] || '').trim() || '(Write this action in part 3.)' }),
       area(s + '_result', 'What happens next', T.result, { rows: 5, max: 900 }),
-      area(s + '_remember', 'One line: what will your island remember?', T.remember, { rows: 2, max: 400, placeholder: i ? 'e.g. The boy is still chained at the shrine.' : 'e.g. The boy is free and walks with the player.' }))))],
+      el('label', { for: 'f-' + s + '_remember', text: T.remember.ask || 'One line: what is different now because of this action?' }), T.remember.help ? el('div', { class: 'fieldhelp', id: 'remember-help-' + s, text: T.remember.help }) : null,
+      area(s + '_remember', '', T.remember, { rows: 2, max: 400, placeholder: (T.remember.examples || [])[i] ? 'e.g. ' + T.remember.examples[i] : null }).slice(1))))],
   discovery: () => { const card = el('div', { class: 'entry', id: 'entry-preview' });
     const paint = () => card.replaceChildren(el('div', { class: 'tag', text: 'What the player\'s journal will say' }), el('div', { class: 'name', text: (place.discovery_name || '').trim() || '…' }), el('div', { text: (place.discovery_line || '').trim() || '…' }));
     paint();
@@ -428,11 +465,17 @@ const PARTS = {
       p.a && p.b ? el('p', { id: 'play-done', style: 'margin:12px 0 0', text: 'You played both actions. This place is built.' }) : null];
   }
 };
+// A part's question. A later place may name the student's own Place 1 in it: {place1}, and its two actions {a} and {b}.
+function askOf(s) {
+  if (!/\{(place1|a|b)\}/.test(s.ask)) return s.ask;
+  if (!FIRST) return 'What is different here because of the choice at Place 1?';
+  return s.ask.replace('{place1}', (FIRST.name || '').trim() || 'Place 1').replace('"{a}"', chose('a')).replace('"{b}"', chose('b'));
+}
 function drawSection() {
   const i = sectionAt(current), s = sections()[i], box = $('section');
   const back = i > 0 ? el('button', { class: 'btn', id: 'part-back', type: 'button', onclick: () => go(sections()[i - 1].key) }, 'Back') : el('span', {});
   const next = i < sections().length - 1 ? el('button', { class: 'btn primary', id: 'part-next', type: 'button', onclick: () => go(sections()[i + 1].key) }, 'Next: ' + sections()[i + 1].title) : el('span', {});
-  box.replaceChildren(el('div', { class: 'step', text: `Part ${i + 1} of ${sections().length}: ${s.title}` }), el('h2', { id: 'part-ask', text: s.ask }), el('p', { class: 'help', id: 'part-help', text: s.help }),
+  box.replaceChildren(el('div', { class: 'step', text: `Part ${i + 1} of ${sections().length}: ${s.title}` }), el('h2', { id: 'part-ask', text: askOf(s) }), el('p', { class: 'help', id: 'part-help', text: s.help }),
     ...PARTS[s.key]().flat(4).filter(Boolean), el('div', { class: 'moves' }, back, next), example(s.key) || '');
   box.setAttribute('aria-labelledby', 'part-ask');
 }
@@ -502,7 +545,7 @@ async function startPlay(side) {
   run = later() ? { shown: 1, side: PlaceRules.SIDES.indexOf(side) === -1 ? 'a' : side, done: false, hint: false } : { shown: 1, choice: null, note: null };
   show('play'); drawPlay(); $('panel').focus({ preventScroll: true }); window.scrollTo(0, 0);
 }
-// A later place, played the way a classmate will: the opening their first choice earned, the scene, then the mini game.
+// A later place, played the way a classmate will: the opening for the action they chose at Place 1, the scene, then the mini game.
 // Surviving it is what counts as played; the moves go to the game, which replays them.
 function drawPlayLater() {
   const p = played(), s = run.side, other = s === 'a' ? 'b' : 'a';
@@ -514,7 +557,7 @@ function drawPlayLater() {
   const more = run.shown < total ? el('div', { class: 'read-on' }, el('button', { class: 'btn go', id: 'next-piece', type: 'button', onclick: () => { run.shown++; drawPlay(); const n = $('next-piece'); if (n) n.focus({ preventScroll: true }); } }, 'Next'),
     el('span', { class: 'count', style: 'color:#fff', text: `${run.shown} of ${total}` }), el('button', { class: 'link', id: 'show-all', type: 'button', onclick: () => { run.shown = total; drawPlay(); } }, 'Show it all')) : null;
   $('panel').replaceChildren(el('h2', { id: 'play-name', text: place.place_name.trim() }),
-    el('p', { class: 'chose', id: 'chose', text: 'At Place 1 this player chose: ' + (FIRST ? FIRST[s + '_action'].trim().replace(/[.!?]*$/, '.') : '') }),
+    el('p', { class: 'chose', id: 'chose', text: 'At ' + ((FIRST && (FIRST.name || '').trim()) || 'Place 1') + ' you chose: ' + (FIRST ? FIRST[s + '_action'].trim().replace(/[.!?]*$/, '.') : '') }),
     storyBox(read, 'story', run.shown > 1 && run.shown <= total && !run.done ? from : undefined), more || '');
   const box = $('challenge');
   if (run.shown < total) return box.replaceChildren();
@@ -577,7 +620,7 @@ function drawPlay() {
   const s = run.choice, other = s === 'a' ? 'b' : 'a', both = p.a && p.b;
   box.replaceChildren(el('p', { class: 'chose', id: 'chose', text: 'You chose: ' + place[s + '_action'].trim().replace(/[.!?]*$/, '.') }), storyBox(PlaceRules.pieces(place[s + '_result'], 1000).flat(), 'result'),
     el('div', { class: 'entry', id: 'entry-card' }, el('div', { class: 'tag', text: 'Added to your journal' }), el('div', { class: 'name', text: place.discovery_name.trim() }), el('div', { text: place.discovery_line.trim() })),
-    el('div', { class: 'author', id: 'remember-card' }, el('div', { class: 'tag', text: 'Only you see this' }), 'Your island remembers: ' + place[s + '_remember'].trim()),
+    el('div', { class: 'author', id: 'remember-card' }, el('div', { class: 'tag', text: 'Only you see this' }), 'What is different now: ' + place[s + '_remember'].trim(), el('div', { style: 'margin-top:4px', text: 'This line comes back at Place 3.' })),
     el('div', { class: 'msg ' + (both ? 'good' : ''), id: 'play-result', role: 'status', text: both ? (META && META.built && !META.changed ? 'You have played both actions. This place is built.' : 'You have played both actions.') : 'That is one action played. Now play the other one.' }),
     el('p', { style: 'margin:10px 0 0;display:flex;gap:10px;flex-wrap:wrap' },
       el('button', { class: 'btn' + (both ? '' : ' primary'), id: 'play-other', type: 'button', onclick: () => { run = { shown: 1, choice: null }; drawPlay(); $('panel').focus({ preventScroll: true }); window.scrollTo(0, 0); } }, both ? 'Play it again' : 'Play the other action'),
@@ -591,7 +634,7 @@ function celebrate() {
   const veil = el('div', { class: 'built-show', id: 'built-show', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Place ' + PLACE + ' is built', onclick: e => { if (e.target === veil) close(); } },
     el('div', { class: 'box' }, el('div', { class: 'flag', 'aria-hidden': 'true', text: String(PLACE) }), el('div', { class: 'big', role: 'status', text: 'PLACE ' + PLACE + ' BUILT!' }), el('div', { class: 'name', text: place.place_name.trim() }),
       el('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: TOTAL }, (_, i) => el('i', { class: i < BUILT ? 'on' : null }))), el('div', { class: 'line', id: 'built-count', text: BUILT + ' OF ' + TOTAL + ' PLACES BUILT' }),
-      el('p', { text: later() ? 'The player\'s first choice now comes back to meet them, and there is a room to survive. Your teacher can read this place at any time.' : 'A player can now land on your island and make a choice that matters. Send it to your teacher when you are ready. You do not have to wait to keep going.' }), go));
+      el('p', { text: later() ? 'The choice a player made at Place 1 now comes back to meet them, and there is a room to survive. Your teacher can read this place at any time.' : 'A player can now land on your island and make a choice that matters. Send it to your teacher when you are ready. You do not have to wait to keep going.' }), go));
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 0; i < 40; i++) veil.append(el('div', { class: 'bit', style: 'left:' + Math.random() * 100 + '%;--c:' + ['#e0482e', '#ffcf4a', '#ffffff'][i % 3] + ';--t:' + (2 + Math.random() * 2) + 's;--d:' + Math.random() + 's' }));
   document.body.append(veil); document.addEventListener('keydown', key); go.focus();
 }

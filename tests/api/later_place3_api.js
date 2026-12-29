@@ -32,6 +32,14 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   const keys = c => c.filter(x => !x.ok).map(x => x.key).join(), ctx = { games: GAMES };
   check(T.kind === 'consequence' && T.before.min_words === 40 && T.before.max_words === 80 && T.story.min_words === 100 && T.story.max_words === 200 && T.send === false && T.needs.join() === '1', 'Place 3 is a consequence: openings of 40 to 80 words, a scene of 100 to 200, built on Place 1, not sent by itself');
   check(T.sections.map(s => s.key).join() === 'location,changed,story,game,discovery,mythology,play', 'seven parts in order');
+  const part2 = T.sections[1], said = JSON.stringify([T.goal, T.sections, T.before]);
+  check(part2.title === 'Your choice comes back' && /\{place1\}/.test(part2.ask) && /"\{a\}" or "\{b\}"/.test(part2.ask) && /Because you/.test(part2.help) && T.before.starter === 'Because you ' && !/first choice|first action|that player/i.test(said),
+    'part 2 is "Your choice comes back": its question names the student\'s Place 1 and both actions, and the old words are gone');
+  const named = R.check({ ...LATER, a_before: '' }, T, {}, { games: GAMES, first: CHOICE }).find(c => c.key === 'before').text, named2 = R.check({ ...LATER, b_before: many(81) }, T, {}, { games: GAMES, first: { ...CHOICE, b_action: 'Leave it.' } }).find(c => c.key === 'before').text;
+  check(named === 'Write the opening for a player who chose "Pick up the shuttle and mend the cloth".' && /^Shorten the opening for a player who chose "Leave it": 80 words at most/.test(named2) && R.quoted('  Lift the chalice!  ') === '"Lift the chalice"' && R.quoted('') === '',
+    'the list names each opening by the Place 1 action it follows: ' + named);
+  check(/^Because you freed the boy/.test(ex.a_before) && /^Because you left the boy chained/.test(ex.b_before) && ex.first.place_name === FILE.places['1'].example.place_name && ex.first.a_action === FILE.places['1'].example.a_action && ex.first.b_action === FILE.places['1'].example.b_action,
+    'the worked example starts each opening from "Because you", and names the example Place 1 it follows');
   check(keys(R.check(ex, T, { a: true, b: true }, ctx)) === 'spot,game', 'the worked example passes every check but the spot and the game, which it describes in words');
   check(keys(R.check(LATER, T, {}, ctx)) === 'played' && R.written(LATER, T, ctx) && R.ready(LATER, T, { a: true, b: true }, ctx) && !R.ready(LATER, T, { a: true }, ctx), 'a finished place is ready only when both openings have been played');
   check(keys(R.check({ ...LATER, a_before: many(39) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, b_before: many(81) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, b_before: LATER.a_before }, T, {}, ctx)) === 'before,played', 'each opening is 40 to 80 words, and the two cannot be the same');
@@ -56,7 +64,7 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   check(R.check(CHOICE, FILE.places['1'], { a: true, b: true }).every(c => c.ok) && R.playKey(CHOICE) === R.playKey(CHOICE, 'choice') && Object.keys(R.tidy(CHOICE)).indexOf('game') === -1, 'Place 1\'s rules are as they were');
   const line = p => (nextStep({ clean: true, has_map: true, trouble: { status: 'approved', has_approved: true }, round: null, step: p }) || {}).text || '';
   const P = { place: 3, kind: 'consequence', can_draft: true, status: null };
-  check(/Place 3 is open/.test(line(P)) && /Keep building Place 3: 2 things left/.test(line({ ...P, status: 'draft', left: 2 })) && /once for each opening/.test(line({ ...P, status: 'draft', left: 0 })) && /changed Place 3/.test(line({ ...P, status: 'draft', left: 0, has_live: true, changed: true }))
+  check(/Place 3 is open/.test(line(P)) && /the choice from Place 1 comes back/.test(line(P)) && !/first choice/.test(line(P)) && /Keep building Place 3: 2 things left/.test(line({ ...P, status: 'draft', left: 2 })) && /once for each opening/.test(line({ ...P, status: 'draft', left: 0 })) && /changed Place 3/.test(line({ ...P, status: 'draft', left: 0, has_live: true, changed: true }))
     && !/Place 3/.test(line({ ...P, status: 'draft', left: 0, has_live: true })), 'the Next line has words for each stage of a later place, and none once it is built');
 
   // ── Place 3 waits for Place 1
@@ -85,8 +93,8 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   r = await call(A, 'GET', '/places/mine');
   check(r.place === 3, 'the builder opens on Place 3 when no place is named');
   r = await three();
-  check(r.blocked === null && r.can_draft && r.template.kind === 'consequence' && r.first.a_action === CHOICE.a_action && r.first.b_remember === CHOICE.b_remember && r.games.length === GAMES.length && r.helper.available === false
-    && r.so_far.length === 1 && r.so_far[0].discovery_name === 'The Olive Shuttle' && r.item === null, 'Place 3 opens with Place 1\'s two actions, the island so far, the ready-made games, and the helper off');
+  check(r.blocked === null && r.can_draft && r.template.kind === 'consequence' && r.first.a_action === CHOICE.a_action && r.first.b_remember === CHOICE.b_remember && r.first.name === 'The Loom House' && r.first.a_result === CHOICE.a_result && r.first.b_result === CHOICE.b_result && r.games.length === GAMES.length && r.helper.available === false
+    && r.so_far.length === 1 && r.so_far[0].discovery_name === 'The Olive Shuttle' && r.item === null, 'Place 3 opens with Place 1\'s name, its two actions and what happened after each, the island so far, the ready-made games, and the helper off');
 
   // ── Writing it, and surviving the mini game for each opening
   r = await save({ ...LATER, game: null });

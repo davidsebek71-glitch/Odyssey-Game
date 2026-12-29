@@ -24,6 +24,9 @@ const many = (n, w) => Array.from({ length: n }, () => w || 'word').join(' ');
   check(T.sections.map(s => s.key).join() === 'location,story,choice,happens,discovery,mythology,play' && !/hint/i.test(JSON.stringify(T.sections)), 'seven parts in order, and no hint among them');
   check(keys(R.check(ex, T, { a: true, b: true })) === 'spot', 'the worked example passes every check but the spot on a map, which it does not have');
   check(keys(R.check(CHOICE, T, {})) === 'played' && keys(R.check(CHOICE, T, { a: true })) === 'played' && R.ready(CHOICE, T, { a: true, b: true }) && R.written(CHOICE, T), 'a finished place is ready only when both actions have been played');
+  check(/what is different now/.test(T.remember.ask) && /Place 3/.test(T.remember.help) && T.remember.examples.length === 2 && /what is different afterwards/.test(T.sections.find(s => s.key === 'happens').help) && /Place 3/.test(T.sections.find(s => s.key === 'happens').help)
+    && R.check(T.example, T, { a: true, b: true }).filter(c => !c.ok).map(c => c.key).join() === 'spot' && /what is different after the first action/.test(R.check({ ...CHOICE, a_remember: '' }, T, {}).find(c => c.key === 'remember').text),
+    'each action is asked what is different afterwards, and told the line comes back at Place 3; the worked example still passes');
   check(/once more/.test(R.check(CHOICE, T, { b: true }).pop().text) && /twice/.test(R.check(CHOICE, T, {}).pop().text), 'the list says how many plays are left');
   check(keys(R.check({ ...CHOICE, story: many(74) }, T, {})) === 'story,played' && keys(R.check({ ...CHOICE, story: many(126) }, T, {})) === 'story,played' && /too long/.test(R.check({ ...CHOICE, story: many(126) }, T, {})[2].text), 'the story must be 75 to 125 words');
   check(keys(R.check({ ...CHOICE, b_action: ' pick up the SHUTTLE and mend the cloth! ' }, T, {})) === 'actions,played', 'two actions that differ only in capitals and punctuation are the same action');
@@ -36,7 +39,7 @@ const many = (n, w) => Array.from({ length: n }, () => w || 'word').join(' ');
   check(R.changed(CHOICE, { ...CHOICE, story: CHOICE.story + ' More.', b_action: 'Run', x: 2 }).join() === 'the story,the second action,the spot on the map' && R.changed(CHOICE, CHOICE).length === 0, 'the parts that changed can be named');
   const pc = R.pieces(CHOICE.story), long = R.pieces(many(9, 'One two three four five six seven eight nine ten.'));
   check(pc.length === 3 && pc.flat().join(' ').split(/\s+/).length === 105 && long.length === 3 && long.every(p => R.count(p.join(' ')) <= 45), 'a story is read in short pieces, and a long paragraph is cut between sentences');
-  check(/First action: Pick up/.test(R.summary(CHOICE)) && /The island remembers: The cloth is ruined/.test(R.summary(CHOICE)) && /Borrowed from Athena/.test(R.summary(CHOICE)), 'the teacher\'s reading has both actions, both results and the private lines');
+  check(/First action: Pick up/.test(R.summary(CHOICE)) && /What is different afterwards: The cloth is ruined/.test(R.summary(CHOICE)) && /Borrowed from Athena/.test(R.summary(CHOICE)), 'the teacher\'s reading has both actions, both results and the private lines');
 
   // ── Who may build
   const TT = await login('teacher', 'teacher@test.local'), A = await login('student', 'stuA@test.local'), B = await login('student', 'stuB@test.local'), X = await login('student', 'stuX@test.local');

@@ -101,10 +101,11 @@ module.exports = function registerPlaceRoutes(app, deps) {
   const missing = (studentId, place) => (templates[place].needs || []).find(n => { const r = rowFor(studentId, n); return !(r && r.live); }) || null;
 
   // ── What a later place is written from ─────────────────────────────────────
-  // The two actions of Place 1 and what the island remembers after each, from the built version
+  // Place 1 as its author built it: its name, its two actions, what happened after each, and the line saying what is
+  // different afterwards. A later place shows these back to the author in their own words [David, December 29, 2026].
   function firstChoice(studentId) {
     const r = rowFor(studentId, FIRST), d = r && parse(r.live);
-    return d ? { a_action: d.a_action, b_action: d.b_action, a_remember: d.a_remember, b_remember: d.b_remember } : null;
+    return d ? { name: d.place_name, a_action: d.a_action, b_action: d.b_action, a_result: d.a_result, b_result: d.b_result, a_remember: d.a_remember, b_remember: d.b_remember } : null;
   }
   // The mini games this student may start from: the ready-made ones, and their own helper drafts for this place
   function gamesFor(studentId, place) {

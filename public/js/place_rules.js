@@ -3,7 +3,8 @@
 // Used by public/place_builder.html in the browser, and by routes/places.js and the tests in Node.
 //
 // Place 1 is a choice: a short arrival, one question, two actions that are both worth taking, a result
-// for each, one line the island remembers for each, and a discovery for the player's journal.
+// for each, one line for each saying what is different afterwards (the fields a_remember and b_remember), and a discovery
+// for the player's journal.
 // A choice has no wrong answer, so there is no lock to open and no hint. The author's own test is to
 // play the place once for each action.
 //
@@ -32,8 +33,8 @@
   var PLAYED1 = ['place_name', 'story', 'prompt', 'a_action', 'a_result', 'b_action', 'b_result', 'discovery_name', 'discovery_line'];
   // Each field, as the teacher is told about it when an approved place changes
   var LABEL1 = { place_name: 'the name', spot: 'the spot on the map', story: 'the story', prompt: 'the question', a_action: 'the first action', a_reason: 'the reason for the first action', a_result: 'what happens after the first action',
-    a_remember: 'what the island remembers after the first action', b_action: 'the second action', b_reason: 'the reason for the second action', b_result: 'what happens after the second action',
-    b_remember: 'what the island remembers after the second action', discovery_name: 'the discovery', discovery_line: 'the discovery', myth: 'the myth borrowed from', borrowed: 'what was borrowed' };
+    a_remember: 'what is different after the first action', b_action: 'the second action', b_reason: 'the reason for the second action', b_result: 'what happens after the second action',
+    b_remember: 'what is different after the second action', discovery_name: 'the discovery', discovery_line: 'the discovery', myth: 'the myth borrowed from', borrowed: 'what was borrowed' };
   // The same three lists for a consequence. Its mini game is kept beside the text (see tidy).
   var TEXT3 = { place_name: 80, a_before: 900, b_before: 900, story: 2400, clue: 400, hint: 300, discovery_name: 80, discovery_line: 400, myth: 40, borrowed: 1200 };
   var PLAYED3 = ['place_name', 'a_before', 'b_before', 'story', 'hint', 'discovery_name', 'discovery_line'];
@@ -42,6 +43,8 @@
   var isLater = function (kind) { return kind === 'consequence'; };
   var TEXT = function (kind) { return isLater(kind) ? TEXT3 : TEXT1; }, PLAYED = function (kind) { return isLater(kind) ? PLAYED3 : PLAYED1; }, LABEL = function (kind) { return isLater(kind) ? LABEL3 : LABEL1; };
   var gameText = function (g) { return g ? JSON.stringify(g) : ''; };
+  // An action as it is named on the page: in quotation marks, without the full stop it may end in ('' when there is none)
+  var quoted = function (t) { var a = String(t || '').trim().replace(/[.!?]+$/, '').trim(); return a ? '"' + a + '"' : ''; };
 
   // A place as it is stored: only the form's fields, each of the right type and no longer than it could be.
   // Whether the author has played it is never taken from here; the server keeps that itself.
@@ -119,8 +122,8 @@
 
     var resultProblem = pair('result', t.result, 'what happens after the {n} action'), sameResult = !resultProblem && norm(p.a_result) === norm(p.b_result);
     add('results', 'happens', !resultProblem && !sameResult, sameResult ? 'Both actions lead to the same words. Something has to change because of the choice.' : resultProblem, 'Each action has its own result.');
-    var rememberProblem = pair('remember', t.remember, 'the line your island remembers after the {n} action');
-    add('remember', 'happens', !rememberProblem, rememberProblem, 'Your island remembers what the player did.');
+    var rememberProblem = pair('remember', t.remember, 'the line that says what is different after the {n} action');
+    add('remember', 'happens', !rememberProblem, rememberProblem, 'You said what is different after each action.');
 
     var dn = String(p.discovery_name || '').trim(), dl = count(p.discovery_line);
     add('discovery', 'discovery', dn.length >= t.discovery_name.min_chars && dn.length <= t.discovery_name.max_chars && between(dl, t.discovery_line),
@@ -162,16 +165,17 @@
     add('place_name', 'location', name.length >= t.place_name.min_chars && name.length <= t.place_name.max_chars, 'Name this place. The name is yours to choose.', 'The place has a name.');
     add('spot', 'location', typeof p.x === 'number' && typeof p.y === 'number', 'Tap your map to show where this place is.', 'It has a spot on the map.');
 
-    var problem = '';
+    // Each opening is named by the Place 1 action it follows, in the author's own words (`ctx.first`)
+    var problem = '', first = c.first || {};
     SIDES.forEach(function (s) {
-      var n = count(p[s + '_before']), what = 'the opening for the ' + NTH[s] + ' action';
+      var act = quoted(first[s + '_action']), n = count(p[s + '_before']), what = act ? 'the opening for a player who chose ' + act : 'the ' + NTH[s] + ' opening';
       if (problem) return;
       if (!n) problem = 'Write ' + what + '.';
       else if (n < t.before.min_words) problem = 'Add to ' + what + ': at least ' + t.before.min_words + ' words (you have ' + n + ').';
       else if (n > t.before.max_words) problem = 'Shorten ' + what + ': ' + t.before.max_words + ' words at most (you have ' + n + ').';
     });
     var same = !problem && norm(p.a_before) === norm(p.b_before);
-    add('before', 'changed', !problem && !same, same ? 'Both openings are the same. Something has to be different because of the choice.' : problem, 'Each action of Place 1 has its own opening.');
+    add('before', 'changed', !problem && !same, same ? 'Both openings are the same. Something has to be different because of the choice.' : problem, 'Each Place 1 action has its own opening.');
 
     var n = count(p.story);
     add('story', 'story', between(n, t.story), n < t.story.min_words ? 'Write the scene: at least ' + t.story.min_words + ' words (you have ' + n + ').' : 'Your scene is too long: ' + t.story.max_words + ' words at most (you have ' + n + ').', 'The scene is written (' + n + ' words).');
@@ -212,10 +216,10 @@
         'Words in it: ' + (said.length ? said.join(' | ') : 'none'), 'Survival clue: ' + (p.clue || ''), 'Hint: ' + (p.hint || ''), '',
         'Discovery for the journal: ' + (p.discovery_name || '') + '. ' + (p.discovery_line || ''), 'Borrowed from ' + (p.myth || '?') + ': ' + (p.borrowed || '')].join('\n');
     }
-    var side = function (s, n) { return [n + ' action: ' + (p[s + '_action'] || ''), '   Why a player might pick it: ' + (p[s + '_reason'] || ''), '   What happens: ' + (p[s + '_result'] || ''), '   The island remembers: ' + (p[s + '_remember'] || '')]; };
+    var side = function (s, n) { return [n + ' action: ' + (p[s + '_action'] || ''), '   Why a player might pick it: ' + (p[s + '_reason'] || ''), '   What happens: ' + (p[s + '_result'] || ''), '   What is different afterwards: ' + (p[s + '_remember'] || '')]; };
     return [p.story || '', '', 'The choice: ' + (p.prompt || '')].concat(side('a', 'First'), side('b', 'Second'),
       ['', 'Discovery for the journal: ' + (p.discovery_name || '') + '. ' + (p.discovery_line || ''), 'Borrowed from ' + (p.myth || '?') + ': ' + (p.borrowed || '')]).join('\n');
   }
 
-  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, sentences: sentences, gameIssues: gameIssues, won: won, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
+  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, quoted: quoted, sentences: sentences, gameIssues: gameIssues, won: won, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
 });

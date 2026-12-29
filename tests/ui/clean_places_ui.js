@@ -93,6 +93,8 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   // Part 4: what happens
   await s.click('#part-next'); await s.waitForSelector('#f-a_result');
   check((await s.textContent('#label-a')) === CHOICE.a_action && (await s.textContent('#label-b')) === CHOICE.b_action, 'part 4 shows each action above its result');
+  check(/what is different now because of this action/.test(await s.textContent('#act-a label[for="f-a_remember"]')) && /Who is with the player now\?/.test(await s.textContent('#remember-help-b')) && /again at Place 3/.test(await s.textContent('#remember-help-a')) && /^e\.g\. The boy is free/.test(await s.getAttribute('#f-a_remember', 'placeholder')),
+    'each action is asked in one line what is different now, and told the line comes back at Place 3');
   for (const k of ['a_result', 'a_remember', 'b_result', 'b_remember']) await s.fill('#f-' + k, CHOICE[k]);
   check(await fits(s), 'the two results sit side by side'); await shot(s, '4-happens');
 
@@ -113,7 +115,7 @@ const pass = async (tok, k) => { const s = await call(tok, 'POST', `/quizzes/${k
   await s.click('#next-piece'); await s.click('#next-piece'); await s.waitForSelector('#challenge [data-choice="a"]');
   check((await s.locator('#story p').count()) === 3 && (await s.textContent('#play-prompt')) === 'What do you do?' && (await s.textContent('#challenge [data-choice="b"]')).trim() === CHOICE.b_action, 'with the story read, the question and both actions appear beside it'); await shot(s, '9-choice');
   await s.click('#challenge [data-choice="a"]'); await s.waitForSelector('#result');
-  check(/spider climbs onto your wrist/.test(await s.textContent('#result')) && /The Olive Shuttle/.test(await s.textContent('#entry-card')) && /Only you see this/.test(await s.textContent('#remember-card')) && /one action played/.test(await s.textContent('#play-result')), 'the first action: its result, the journal entry, and what the island remembers');
+  check(/spider climbs onto your wrist/.test(await s.textContent('#result')) && /The Olive Shuttle/.test(await s.textContent('#entry-card')) && /Only you see this/.test(await s.textContent('#remember-card')) && /What is different now: The cloth is mended/.test(await s.textContent('#remember-card')) && /comes back at Place 3/.test(await s.textContent('#remember-card')) && /one action played/.test(await s.textContent('#play-result')), 'the first action: its result, the journal entry, and the line saying what is different now');
   check(!(await s.locator('#built-show').count()), 'nothing is celebrated after one action'); await shot(s, '10-result');
   await s.click('#play-other'); await s.waitForSelector('#show-all'); await s.click('#show-all'); await s.waitForSelector('#challenge [data-choice="b"]');
   check(/✓/.test(await s.textContent('#challenge [data-choice="a"]')) && !/✓/.test(await s.textContent('#challenge [data-choice="b"]')), 'the action already played is ticked');

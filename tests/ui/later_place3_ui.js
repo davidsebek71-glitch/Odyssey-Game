@@ -56,12 +56,25 @@ const ex = FILE.places['3'].example;
   await saved(s); check(await done(s, 'location') === '1', 'the location is done');
   await shot(s, '01-location'); check(await fits(s), 'the page fits a Chromebook window');
 
-  // ── What changed
+  // ── Your choice comes back
   await part(s, 'changed'); await s.waitForSelector('#f-a_before');
-  check((await s.textContent('#label-a')) === CHOICE.a_action && /Your island remembers: The cloth is mended/.test(await s.textContent('#remember-a')) && (await s.textContent('#label-b')) === CHOICE.b_action, 'each opening sits under the Place 1 action it follows, with what the island remembers');
-  await s.fill('#f-a_before', ex.a_before); await s.fill('#f-b_before', ex.b_before); await saved(s);
-  check(await done(s, 'changed') === '1' && /60 words/.test(await s.textContent('#count-a_before')), 'both openings written');
+  check(/Part 2 of 7: Your choice comes back/.test(await s.textContent('#section .step')) && (await s.textContent('#part-ask')) === 'At The Loom House, your player chose "Pick up the shuttle and mend the cloth" or "Leave the loom alone and take the shuttle". What is different here because of that?',
+    'part 2 asks its question in the student\'s own words: ' + await s.textContent('#part-ask'));
+  check((await s.textContent('#opening-a')).trim() === '○For a player who chose "Pick up the shuttle and mend the cloth"' && /What you wrote happened at The Loom House/.test(await s.textContent('#was-a')) && /spider climbs onto your wrist/.test(await s.textContent('#result-a')) && (await s.textContent('#remember-a')) === CHOICE.a_remember,
+    'the opening is headed by the Place 1 action, and shows what the student wrote happened there and what they said was different');
+  check((await s.locator('#section textarea').count()) === 1 && !(await s.locator('#f-b_before').count()) && (await s.getAttribute('#opening-a', 'aria-pressed')) === 'true' && (await s.getAttribute('#opening-b', 'aria-pressed')) === 'false' && /Leave the loom alone/.test(await s.textContent('#opening-b')), 'one opening is on the screen at a time');
+  check(!/first choice|first action|that player|island remembers/i.test(await s.textContent('#section')), 'the old words are gone from the part');
+  await s.click('#starter-a'); check((await s.inputValue('#f-a_before')) === 'Because you ' && /^e\.g\. Because you freed the boy/.test(await s.getAttribute('#f-a_before', 'placeholder')), 'the box can be started from "Because you"');
+  await shot(s, '02-changed-empty'); check(await fits(s) && await s.evaluate(() => document.getElementById('f-a_before').getBoundingClientRect().bottom <= innerHeight), 'part 2 fits the window, and the box to write in is on the screen without scrolling');
+  await s.fill('#f-a_before', ex.a_before);
+  check((await s.getAttribute('#opening-a', 'data-ok')) === '1' && (await s.getAttribute('#opening-b', 'data-ok')) === '0' && /64 words/.test(await s.textContent('#count-a_before')), 'the first opening is ticked as soon as it is long enough');
+  await s.click('#opening-other'); await s.waitForSelector('#f-b_before');
+  check((await s.getAttribute('#opening-b', 'aria-pressed')) === 'true' && (await s.getAttribute('#act-b', 'aria-labelledby')) === 'opening-b' && /spider folds its legs/.test(await s.textContent('#result-b')) && !(await s.locator('#f-a_before').count()), 'the other opening takes its place, under its own action');
+  await s.fill('#f-b_before', ex.b_before); await saved(s);
+  check(await done(s, 'changed') === '1' && /71 words/.test(await s.textContent('#count-b_before')) && (await s.getAttribute('#opening-b', 'data-ok')) === '1', 'both openings written');
   await shot(s, '02-changed');
+  await part(s, 'location'); await part(s, 'changed'); await s.waitForSelector('#f-a_before');
+  check((await s.inputValue('#f-a_before')) === ex.a_before, 'coming back to the part, the first opening is there as it was written');
 
   // ── The scene, then the game
   await part(s, 'game'); await s.waitForSelector('#game-templates');
@@ -92,8 +105,8 @@ const ex = FILE.places['3'].example;
   const game = SR.cleanGame((await call(C, 'GET', '/places/mine?place=3')).item.data.game), moves = MG.findWin(game).moves;
   async function playThrough(first) {
     await s.waitForSelector('#story');
-    check((await s.textContent('#chose')).includes(first ? 'Pick up the shuttle' : 'Leave the loom alone'), 'the play names the Place 1 choice it follows');
-    check((await s.textContent('#story')).includes(first ? 'The boy runs ahead' : 'You reach the orchard alone') && (await s.textContent('#challenge')).trim() === '', 'it opens with that choice\'s opening, and the game waits until the scene is read');
+    check((await s.textContent('#chose')) === (first ? 'At The Loom House you chose: Pick up the shuttle and mend the cloth.' : 'At The Loom House you chose: Leave the loom alone and take the shuttle.'), 'the play names the Place 1 choice it follows: ' + await s.textContent('#chose'));
+    check((await s.textContent('#story')).includes(first ? 'Because you freed the boy' : 'Because you left the boy chained') && (await s.textContent('#challenge')).trim() === '', 'it opens with that choice\'s opening, and the game waits until the scene is read');
     while (await s.isVisible('#next-piece')) await s.click('#next-piece');
     await s.waitForSelector('#game-board');
     if (first) { await shot(s, '04-play'); check(await s.evaluate(() => document.getElementById('move-down').getBoundingClientRect().bottom <= innerHeight + 1), 'the room and its arrow buttons fit the window without scrolling'); await s.click('#hint-go'); check(/What hangs beside the ladder/.test(await s.textContent('#hint-text')), 'the hint is free'); }
