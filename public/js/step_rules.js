@@ -127,9 +127,10 @@
     return MG.check(game, limits || { maxRules: 10, maxThings: 12 }).problems;
   }
   // Play a list of moves ("up", "down", "left", "right", "answer 2") from the start. Did the player survive?
-  function gameWon(game, moves) {
+  // `carrying` (optional): the items the player arrives already holding (public/js/minigame.js, newState).
+  function gameWon(game, moves, carrying) {
     if (!MG || !game || !Array.isArray(moves) || moves.length > 600) return false;
-    var DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, st = MG.newState(game);
+    var DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, st = MG.newState(game, carrying);
     for (var i = 0; i < moves.length && !st.over; i++) {
       var m = String(moves[i]), a = /^answer (\d)$/.exec(m);
       if (DIR[m]) st = MG.step(game, st, DIR[m][0], DIR[m][1]);

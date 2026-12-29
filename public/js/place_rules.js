@@ -13,6 +13,10 @@
 // a free hint and a discovery. The author's own test is to play it once for each opening and survive both times.
 // The mini game is one of the ready-made games or a draft the helper made for this student (lib/ai_game.js);
 // either way the author may change names, pictures, words, questions and positions, and nothing else.
+// The Place 1 choice reaches the room too (David, December 29, 2026): one of the two players arrives already holding one
+// item of the game, and the other finds it in the room. Who and what are kept on the place, beside the game
+// (carry_side, carry_thing), never inside the game. Both players must be able to survive, and that player's opening
+// has to name the thing. The form says whether this is asked for: game.carried is 'required', 'optional' or left out.
 //
 // Every function takes the kind of place ('choice' or 'consequence'); left out, it is a choice.
 // ============================================================================
@@ -36,10 +40,11 @@
     a_remember: 'what is different after the first action', b_action: 'the second action', b_reason: 'the reason for the second action', b_result: 'what happens after the second action',
     b_remember: 'what is different after the second action', discovery_name: 'the discovery', discovery_line: 'the discovery', myth: 'the myth borrowed from', borrowed: 'what was borrowed' };
   // The same three lists for a consequence. Its mini game is kept beside the text (see tidy).
-  var TEXT3 = { place_name: 80, a_before: 900, b_before: 900, story: 2400, clue: 400, hint: 300, discovery_name: 80, discovery_line: 400, myth: 40, borrowed: 1200 };
+  var TEXT3 = { place_name: 80, a_before: 900, b_before: 900, story: 2400, clue: 400, hint: 300, discovery_name: 80, discovery_line: 400, myth: 40, borrowed: 1200, carry_side: 1, carry_thing: 20 };
   var PLAYED3 = ['place_name', 'a_before', 'b_before', 'story', 'hint', 'discovery_name', 'discovery_line'];
   var LABEL3 = { place_name: 'the name', spot: 'the spot on the map', a_before: 'the opening after the first action', b_before: 'the opening after the second action', story: 'the story', clue: 'the survival clue',
-    hint: 'the hint', discovery_name: 'the discovery', discovery_line: 'the discovery', myth: 'the myth borrowed from', borrowed: 'what was borrowed', game: 'the mini game' };
+    hint: 'the hint', discovery_name: 'the discovery', discovery_line: 'the discovery', myth: 'the myth borrowed from', borrowed: 'what was borrowed', game: 'the mini game',
+    carry_side: 'who arrives already holding something', carry_thing: 'what that player arrives holding' };
   var isLater = function (kind) { return kind === 'consequence'; };
   var TEXT = function (kind) { return isLater(kind) ? TEXT3 : TEXT1; }, PLAYED = function (kind) { return isLater(kind) ? PLAYED3 : PLAYED1; }, LABEL = function (kind) { return isLater(kind) ? LABEL3 : LABEL1; };
   var gameText = function (g) { return g ? JSON.stringify(g) : ''; };
@@ -53,12 +58,18 @@
     var pct = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null; };
     Object.keys(TEXT).forEach(function (k) { out[k] = typeof p[k] === 'string' ? p[k].replace(/\u0000/g, '').slice(0, TEXT[k]) : ''; });
     out.x = pct(p.x); out.y = pct(p.y);
-    if (isLater(kind)) out.game = SR && p.game ? SR.cleanGame(p.game) : null;
+    if (isLater(kind)) {
+      out.game = SR && p.game ? SR.cleanGame(p.game) : null;
+      out.carry_side = SIDES.indexOf(out.carry_side) !== -1 ? out.carry_side : '';
+      out.carry_thing = out.carry_thing.replace(/[^a-z0-9_]/gi, '');
+    }
     return out;
   }
   // One string that changes exactly when what a player reads changes (spaces at the ends do not count)
   function playKey(place, kind) { var p = place || {};
-    return JSON.stringify(PLAYED(kind).map(function (k) { return String(p[k] || '').replace(/\s+/g, ' ').trim(); }).concat(isLater(kind) ? [gameText(SR && p.game ? SR.cleanGame(p.game) : null)] : [])); }
+    var held = isLater(kind) ? carried(p) : null;
+    return JSON.stringify(PLAYED(kind).map(function (k) { return String(p[k] || '').replace(/\s+/g, ' ').trim(); }).concat(isLater(kind) ? [gameText(SR && p.game ? SR.cleanGame(p.game) : null)] : [])
+      .concat(held ? ['holding:' + held.side + ':' + held.thing] : [])); }
   // The parts that differ between two versions, in words, for the teacher: ['the story', 'the second action']
   function changed(before, after, kind) {
     var a = tidy(before, kind), b = tidy(after, kind), out = [], TEXT = (isLater(kind) ? TEXT3 : TEXT1), LABEL = (isLater(kind) ? LABEL3 : LABEL1);
@@ -152,8 +163,48 @@
     if (!SR.sameShape(game, SR.cleanGame(from))) return ['This mini game no longer matches the one it started from. Choose it again to start over.'];
     return MG.check(game, limits || { maxRules: 10, maxThings: 12 }).problems;
   }
-  // Did this list of moves survive the place's mini game?
-  function won(place, moves) { return !!SR && !!place && SR.gameWon(place.game, moves); }
+  // ── What one player arrives already holding ───────────────────────────────
+  // Who arrives holding what: { side, thing }, or null until both are chosen
+  function carried(place) { var p = place || {}; return SIDES.indexOf(p.carry_side) !== -1 && p.carry_thing ? { side: p.carry_side, thing: String(p.carry_thing) } : null; }
+  // What a player who chose this side of Place 1 starts the mini game holding: a list of item ids, usually empty
+  function startFor(place, side) { var c = carried(place); return c && c.side === side ? [c.thing] : []; }
+  // The things of a game a player could arrive holding: every item that starts in the room in plain sight and that no
+  // rule makes appear. `ok` says a player who arrives holding it can still survive (the engine searches for a way).
+  // The last game asked about is kept, because the page asks again at every keystroke.
+  var lastChoices = { key: null, list: [] };
+  function carryChoices(game) {
+    if (!MG || !game || !Array.isArray(game.things)) return [];
+    var key = gameText(game);
+    if (lastChoices.key === key) return lastChoices.list;
+    var appears = {}; (game.rules || []).forEach(function (r) { if (r.then && r.then.do === 'appear') appears[r.then.thing] = true; });
+    // (a game with something still wrong in it is not searched: nothing in it can be offered yet)
+    var plain = MG.problems(game, { maxRules: 99, maxThings: 99 }).length === 0;
+    var list = game.things.filter(function (t) { return t.type === 'item' && !t.hidden && !appears[t.id]; }).map(function (t) {
+      return { id: t.id, name: t.name, emoji: t.emoji, ok: plain && MG.findWin(game, undefined, [t.id]).canWin };
+    });
+    lastChoices = { key: key, list: list };
+    return list;
+  }
+  // What is wrong with who-holds-what, in words; '' when it is fine. `required`: every place must choose.
+  function carryIssue(place, required) {
+    var p = place || {}, c = carried(p);
+    if (!p.game) return required ? 'Choose your mini game first. Then choose which player arrives already holding something from its room.' : '';
+    var list = carryChoices(p.game), can = list.filter(function (x) { return x.ok; });
+    if (!can.length) return required || c ? 'This game has nothing a player can arrive already holding. Start from a game with something to pick up.' : '';
+    if (!c) return required || p.carry_side || p.carry_thing ? 'Choose which player arrives already holding something from the room, and what it is.' : '';
+    var it = list.filter(function (x) { return x.id === c.thing; })[0];
+    if (!it) return 'The thing you chose is not in this game. Choose what that player arrives holding again.';
+    if (!it.ok) return 'A player who arrives already holding ' + quoted(it.name) + ' cannot survive this game. Choose a different thing.';
+    return '';
+  }
+  // The thing one player arrives holding, as the game names it: { side, id, name, emoji }; null when none is chosen or it is not in the game
+  function carriedThing(place) {
+    var c = carried(place), t = c && place.game && (place.game.things || []).filter(function (x) { return x.id === c.thing; })[0];
+    return t ? { side: c.side, id: t.id, name: t.name, emoji: t.emoji } : null;
+  }
+  // Did this list of moves survive the place's mini game? With a side, the game starts as it does for a player who
+  // chose that side of Place 1: holding what they arrive holding.
+  function won(place, moves, side) { return !!SR && !!place && SR.gameWon(place.game, moves, side ? startFor(place, side) : []); }
 
   // Every check for a consequence, in the order the form asks for things.
   // `ctx.games`: the games the author may start from (see gameIssues).
@@ -176,12 +227,24 @@
     });
     var same = !problem && norm(p.a_before) === norm(p.b_before);
     add('before', 'changed', !problem && !same, same ? 'Both openings are the same. Something has to be different because of the choice.' : problem, 'Each Place 1 action has its own opening.');
+    // One player arrives already holding something from the mini game's room: that player's opening has to say so,
+    // naming the thing as the game names it (a puzzle's rules are in the story: David, December 20, 2026)
+    var mode = (t.game || {}).carried, asked = mode === 'required' || mode === 'optional', held = asked ? carriedThing(p) : null;
+    if (held) {
+      var whose = quoted(first[held.side + '_action']) ? 'the opening for a player who chose ' + quoted(first[held.side + '_action']) : 'the ' + NTH[held.side] + ' opening';
+      add('named', 'changed', !!SR && !!String(held.name || '').trim() && SR.holds(p[held.side + '_before'], held.name), 'Name ' + quoted(held.name) + ' in ' + whose + ', spelled the same way. That player arrives already holding it.', 'The opening says what that player arrives holding.');
+    }
 
     var n = count(p.story);
     add('story', 'story', between(n, t.story), n < t.story.min_words ? 'Write the scene: at least ' + t.story.min_words + ' words (you have ' + n + ').' : 'Your scene is too long: ' + t.story.max_words + ' words at most (you have ' + n + ').', 'The scene is written (' + n + ' words).');
 
     var issues = gameIssues(p.game, c.games, (t.game || {}).limits);
     add('game', 'game', !issues.length, issues[0], 'A player can survive your mini game.');
+    if (asked && (mode === 'required' || p.carry_side || p.carry_thing)) {
+      // (while the game itself has something wrong, only a choice not made yet is listed: whether both can survive cannot be told)
+      var carryProblem = issues.length ? (carried(p) ? null : 'Then choose which player arrives already holding something from the room, and what it is.') : carryIssue(p, mode === 'required');
+      if (carryProblem !== null) add('carried', 'game', !carryProblem, carryProblem, held ? 'One player arrives already holding ' + quoted(held.name) + ', and both players can survive.' : 'Nobody arrives holding anything.');
+    }
     var minClue = (t.clue || {}).min_words || 5, clue = String(p.clue || '').trim();
     add('clue', 'game', count(clue) >= minClue && !!SR && SR.holds(p.story, clue), count(clue) < minClue ? 'Choose your survival clue: tap the sentence in your scene that tells a careful reader how to survive.' : 'Your survival clue has to be in your scene, word for word. Tap it again.', 'The survival clue is in your scene.');
 
@@ -208,12 +271,14 @@
   function summary(place, kind, ctx) {
     var p = place || {};
     if (isLater(kind)) {
-      var first = (ctx && ctx.first) || {}, g = p.game || { things: [], rules: [] };
+      var first = (ctx && ctx.first) || {}, g = p.game || { things: [], rules: [] }, heldBy = carriedThing(p);
       var said = (g.rules || []).filter(function (r) { return r.then && r.then.text; }).map(function (r) { return r.then.text; })
         .concat((g.things || []).filter(function (x) { return x.question; }).map(function (x) { return x.question.prompt + ' [' + x.question.options.join(' / ') + ']'; }));
       return ['If the player chose "' + (first.a_action || 'the first action') + '":', p.a_before || '', '', 'If the player chose "' + (first.b_action || 'the second action') + '":', p.b_before || '', '', 'Then, for both:', p.story || '', '',
         'The mini game (' + (/^draft:/.test(g.template || '') ? 'from a helper draft' : 'from "' + (g.template || '?') + '"') + '). Things in it: ' + (g.things || []).map(function (x) { return x.name; }).join(', ') + '.',
-        'Words in it: ' + (said.length ? said.join(' | ') : 'none'), 'Survival clue: ' + (p.clue || ''), 'Hint: ' + (p.hint || ''), '',
+        'Words in it: ' + (said.length ? said.join(' | ') : 'none'),
+        heldBy ? 'A player who chose "' + (first[heldBy.side + '_action'] || 'the ' + NTH[heldBy.side] + ' action') + '" arrives already holding: ' + heldBy.name + '. The other player finds it in the room.' : 'Both players start the room the same way: nobody arrives holding anything.',
+        'Survival clue: ' + (p.clue || ''), 'Hint: ' + (p.hint || ''), '',
         'Discovery for the journal: ' + (p.discovery_name || '') + '. ' + (p.discovery_line || ''), 'Borrowed from ' + (p.myth || '?') + ': ' + (p.borrowed || '')].join('\n');
     }
     var side = function (s, n) { return [n + ' action: ' + (p[s + '_action'] || ''), '   Why a player might pick it: ' + (p[s + '_reason'] || ''), '   What happens: ' + (p[s + '_result'] || ''), '   What is different afterwards: ' + (p[s + '_remember'] || '')]; };
@@ -221,5 +286,5 @@
       ['', 'Discovery for the journal: ' + (p.discovery_name || '') + '. ' + (p.discovery_line || ''), 'Borrowed from ' + (p.myth || '?') + ': ' + (p.borrowed || '')]).join('\n');
   }
 
-  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, quoted: quoted, sentences: sentences, gameIssues: gameIssues, won: won, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
+  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, quoted: quoted, sentences: sentences, gameIssues: gameIssues, won: won, carried: carried, carriedThing: carriedThing, startFor: startFor, carryChoices: carryChoices, carryIssue: carryIssue, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
 });

@@ -28,7 +28,9 @@
 //   POST /api/places/mine/test-first         { replace }         Test Period only: a built Place 1 from the worked example
 //   PUT  /api/places/mine/:place             { data }            save the working draft
 //   POST /api/places/mine/:place/play        { choice[, moves] } the author played one action or opening: 'a' or 'b'.
-//                                                                A consequence also sends the moves that survived its mini game.
+//                                                                A consequence also sends the moves that survived its mini game;
+//                                                                they are replayed from that opening's own start, since one
+//                                                                player may arrive already holding something from the room.
 //   POST /api/places/mine/:place/game-draft  { description }     ask the helper to draft a mini game from one sentence
 //   POST /api/places/mine/:place/submit                          send it (or a change to it) to the teacher
 //   GET  /api/teacher/places?period=         every place in a period
@@ -78,6 +80,17 @@ module.exports = function registerPlaceRoutes(app, deps) {
   // The older automated tests are about Place 1 alone: tests/run.sh starts the server with PLACES_ONLY=1 for them
   if (process.env.PLACES_ONLY) { const keep = process.env.PLACES_ONLY.split(',').map(x => x.trim()); Object.keys(templates).forEach(k => { if (!keep.includes(k)) delete templates[k]; }); }
   const READY = loadGames();
+  // Does this place ask which player arrives already holding something from the mini game's room? ('required', 'optional' or '')
+  const carryMode = t => { const m = (t.game || {}).carried; return m === 'required' || m === 'optional' ? m : ''; };
+  // Could a player arrive holding something in this game and still survive? (public/js/place_rules.js, carryChoices)
+  const canCarry = g => R.carryChoices(SR.cleanGame(g)).some(x => x.ok);
+  const READY_CARRY = READY.map(g => canCarry(Object.assign({}, g, { template: g.key })));
+  // Added to the helper's fixed instructions for such a place. Nothing about the student is in it.
+  const CARRY_NOTE = `THIS GAME HAS TWO KINDS OF READER. One reader starts the game already carrying one of the items; the other starts with nothing and has to pick that item up in the room.
+- Include at least one item that the reader needs in order to survive. It must start in plain sight (not hidden, and never the target of an "appear" rule).
+- The game must be winnable both ways: starting with nothing, and starting already carrying that item.
+- What the item does must be a "carrying" condition on a touches, talks_to, answers or enters rule. Do not make "picks_up" of that item the rule that wins the game or opens the way, because a reader who starts with it never picks it up.`;
+  const CARRY_PROBLEM = 'The game needs at least one item, in plain sight from the start, that a reader could also start the game already carrying and still survive. Make what the item does a "carrying" condition on a touches, talks_to, answers or enters rule, not a picks_up rule.';
   // The places that have a form, in order. The island's list and Next line follow the first one not yet built.
   const ORDER = Object.keys(templates).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
   const FIRST = ORDER[0] || 1;
@@ -110,7 +123,9 @@ module.exports = function registerPlaceRoutes(app, deps) {
   // The mini games this student may start from: the ready-made ones, and their own helper drafts for this place
   function gamesFor(studentId, place) {
     const mine = query(`SELECT draft_id, description, game FROM place_game_drafts WHERE student_id = ? AND place = ? AND outcome = 'ok' ORDER BY draft_id`, [studentId, place]);
-    return READY.concat(mine.map((d, i) => Object.assign({}, parse(d.game), { key: 'draft:' + d.draft_id, title: 'Helper draft ' + (i + 1), about: d.description })));
+    // (`carry`: a player could arrive already holding something in this game. A place that requires that offers only these.)
+    return READY.map((g, i) => Object.assign({}, g, { carry: READY_CARRY[i] })).concat(mine.map((d, i) => { const g = parse(d.game) || {};
+      return Object.assign({}, g, { key: 'draft:' + d.draft_id, title: 'Helper draft ' + (i + 1), about: d.description, carry: canCarry(g) }); }));
   }
   // What the rules need to know beside the form itself
   const ctxFor = (studentId, place) => (isLater(templates[place]) ? { games: gamesFor(studentId, place), first: firstChoice(studentId) } : {});
@@ -279,7 +294,8 @@ module.exports = function registerPlaceRoutes(app, deps) {
       if (!data) return res.status(404).json({ error: 'Save your place first.' });
       const left = R.check(data, b.t, {}, b.ctx).filter(c => !c.ok && c.key !== 'played');
       if (left.length) return res.status(400).json({ error: 'Finish the list first: ' + left[0].text });
-      if (isLater(b.t) && !R.won(data, body.moves)) return res.status(400).json({ error: 'The game could not survive your mini game with those moves. Play it again.' });
+      // (each opening is replayed from its own start: one player may arrive already holding something)
+      if (isLater(b.t) && !R.won(data, body.moves, choice)) return res.status(400).json({ error: 'The game could not survive your mini game with those moves. Play it again.' });
       const played = Object.assign({ v: R.playKey(data, b.t.kind) }, playedFor(row, data, b.t)); played[choice] = true;
       run('UPDATE island_places SET played = ?, updated_at = CURRENT_TIMESTAMP WHERE place_id = ?', [JSON.stringify(played), row.place_id]);
       const first = !row.live, became = settle(rowFor(b.me.student_id, b.place), b.t, b.ctx);
@@ -312,13 +328,17 @@ module.exports = function registerPlaceRoutes(app, deps) {
         run('INSERT INTO game_ai_drafts (pin_id, student_id, class_period, description, outcome) VALUES (?,?,?,?,?)', [0, b.me.student_id, b.me.class_period, description, outcome]);
       };
       let made;
-      try { made = await AI.draftGame(description, game => { const r = MG.check(tidyGame(game), limits); return { ok: r.ok, problems: r.problems }; }); }
+      const mustCarry = carryMode(b.t) === 'required';
+      try { made = await AI.draftGame(description, game => { const g = tidyGame(game), r = MG.check(g, limits);
+        return r.ok && mustCarry && !canCarry(g) ? { ok: false, problems: [CARRY_PROBLEM] } : { ok: r.ok, problems: r.problems }; }, carryMode(b.t) ? CARRY_NOTE : ''); }
       catch (e) {
         log('error');
         if (e instanceof AI.HelperError) return res.status(502).json({ error: e.message });
         throw e;
       }
-      if (!made.check.ok) { log('problems'); return res.status(422).json({ error: 'The helper made a game nobody could survive, so it was thrown away. It did not use up a draft. Say more plainly how the player gets through, and try again.', helper: helperFor(b.me, b.place) }); }
+      if (!made.check.ok) { log('problems'); const noItem = made.check.problems[0] === CARRY_PROBLEM;
+        return res.status(422).json({ error: noItem ? 'The helper made a game with nothing a player could arrive already holding, so it was thrown away. It did not use up a draft. Put something to pick up in your sentence, and try again.'
+          : 'The helper made a game nobody could survive, so it was thrown away. It did not use up a draft. Say more plainly how the player gets through, and try again.', helper: helperFor(b.me, b.place) }); }
       const game = tidyGame(made.game);
       log('ok', game);
       const id = query(`SELECT MAX(draft_id) AS id FROM place_game_drafts WHERE student_id = ? AND place = ? AND outcome = 'ok'`, [b.me.student_id, b.place])[0].id;

@@ -1,7 +1,8 @@
 // Place 3, the complication (routes/places.js, public/js/place_rules.js, content/places.json), with every place
 // that has a form switched on: the rules as pure functions; Place 3 waiting for Place 1; the island moving on to it;
 // a mini game from a ready-made game; surviving it for each opening, checked by the server; a game that is not one
-// of the author's own; the helper (off, on, its limits, what is sent); the teacher reading it; the Test Period reset.
+// of the author's own; one player arriving already holding something from the room, and each opening replayed from
+// its own start; the helper (off, on, its limits, what is sent); the teacher reading it; the Test Period reset.
 const fs = require('fs');
 const ENV = require('../lib/env');
 const R = require(ENV.REPO + '/public/js/place_rules');
@@ -23,9 +24,11 @@ const many = (n, w) => Array.from({ length: n }, () => w || 'word').join(' ');
 const gate = () => SR.cleanGame(Object.assign({}, JSON.parse(JSON.stringify(GAMES[0])), { template: GAMES[0].key }));
 
 const T = FILE.places['3'], ex = T.example;
-// A finished Place 3, made from the worked example and the first ready-made game
-const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_before, b_before: ex.b_before, story: ex.story, clue: ex.clue, hint: ex.hint,
-  discovery_name: ex.discovery_name, discovery_line: ex.discovery_line, myth: ex.myth, borrowed: ex.borrowed, game: gate() };
+// A finished Place 3, made from the worked example and the first ready-made game. A player who chose the first action
+// of Place 1 arrives already holding the game's key, and their opening says so.
+const holding = name => ex.a_before + ' You still have ' + name + '.';
+const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: holding('the bronze key'), b_before: ex.b_before, story: ex.story, clue: ex.clue, hint: ex.hint,
+  discovery_name: ex.discovery_name, discovery_line: ex.discovery_line, myth: ex.myth, borrowed: ex.borrowed, game: gate(), carry_side: 'a', carry_thing: 'key' };
 
 (async () => {
   // ── The rules, as pure functions
@@ -40,9 +43,9 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
     'the list names each opening by the Place 1 action it follows: ' + named);
   check(/^Because you freed the boy/.test(ex.a_before) && /^Because you left the boy chained/.test(ex.b_before) && ex.first.place_name === FILE.places['1'].example.place_name && ex.first.a_action === FILE.places['1'].example.a_action && ex.first.b_action === FILE.places['1'].example.b_action,
     'the worked example starts each opening from "Because you", and names the example Place 1 it follows');
-  check(keys(R.check(ex, T, { a: true, b: true }, ctx)) === 'spot,game', 'the worked example passes every check but the spot and the game, which it describes in words');
+  check(keys(R.check(ex, T, { a: true, b: true }, ctx)) === 'spot,game,carried', 'the worked example passes every check but the spot, the game and who arrives holding what, which it describes in words');
   check(keys(R.check(LATER, T, {}, ctx)) === 'played' && R.written(LATER, T, ctx) && R.ready(LATER, T, { a: true, b: true }, ctx) && !R.ready(LATER, T, { a: true }, ctx), 'a finished place is ready only when both openings have been played');
-  check(keys(R.check({ ...LATER, a_before: many(39) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, b_before: many(81) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, b_before: LATER.a_before }, T, {}, ctx)) === 'before,played', 'each opening is 40 to 80 words, and the two cannot be the same');
+  check(keys(R.check({ ...LATER, b_before: many(39) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, a_before: many(39) }, T, {}, ctx)) === 'before,named,played' && keys(R.check({ ...LATER, b_before: many(81) }, T, {}, ctx)) === 'before,played' && keys(R.check({ ...LATER, b_before: LATER.a_before }, T, {}, ctx)) === 'before,played', 'each opening is 40 to 80 words, and the two cannot be the same');
   check(keys(R.check({ ...LATER, story: many(99) }, T, {}, ctx)) === 'story,clue,played' && keys(R.check({ ...LATER, clue: 'The eel is asleep by the old well.' }, T, {}, ctx)) === 'clue,played' && keys(R.check({ ...LATER, clue: 'Never step.' }, T, {}, ctx)) === 'clue,played', 'the survival clue is a sentence of the scene, word for word, at least five words long');
   check(keys(R.check({ ...LATER, hint: '' }, T, {}, ctx)) === 'hint,played' && keys(R.check({ ...LATER, myth: 'Zeus' }, T, {}, ctx)) === 'myth,played' && keys(R.check({ ...LATER, discovery_name: '' }, T, {}, ctx)) === 'discovery,played', 'the hint, the discovery and the myth of this round are each checked');
   const extra = gate(); extra.rules.push({ when: { event: 'touches', thing: 'key' }, then: { do: 'survive' } });
@@ -56,11 +59,42 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
     'names, pictures and positions may change, and a change to the game asks for another play');
   const win = MG.findWin(LATER.game).moves;
   check(R.won(LATER, win) && !R.won(LATER, ['up', 'up']) && !R.won(LATER, null) && !R.won({ ...LATER, game: null }, win), 'surviving is worked out by replaying the moves');
+
+  // ── The Place 1 choice reaches the room: one player arrives already holding something
+  const short = MG.findWin(LATER.game, undefined, ['key']).moves, bare = { ...LATER, carry_side: '', carry_thing: '' };
+  const st = MG.newState(LATER.game, ['key', 'gate', 'nope', 'key']);
+  check(st.carrying.join() === 'key' && st.things.key.visible === false && st.things.gate.visible === true && MG.newState(LATER.game).carrying.length === 0 && MG.newState(LATER.game).things.key.visible === true,
+    'the engine can start a game with an item already in hand and out of the room; left out, nothing is carried');
+  check(short.length < win.length && SR.gameWon(LATER.game, short, ['key']) && !SR.gameWon(LATER.game, short) && SR.gameWon(LATER.game, win, ['key']), `arriving with the key is a shorter game (${short.length} moves, not ${win.length}), and those moves do not survive without it`);
+  check(T.game.carried === 'required' && R.carried(LATER).thing === 'key' && R.carried({ ...LATER, carry_thing: '' }) === null && R.startFor(LATER, 'a').join() === 'key' && R.startFor(LATER, 'b').length === 0 && R.carriedThing(LATER).name === 'Bronze key',
+    'who arrives holding what is kept on the place, beside the game');
+  check(R.won(LATER, short, 'a') && !R.won(LATER, short, 'b') && R.won(LATER, win, 'b') && R.won(LATER, win, 'a'), 'each opening is replayed from its own start');
+  check(GAMES.map(g => R.carryChoices(SR.cleanGame({ ...g, template: g.key })).map(x => x.id + ':' + x.ok).join()).join('|') === 'key:true||', 'of the ready-made games, only The Locked Gate has something a player can arrive holding');
+  check(keys(R.check(bare, T, {}, ctx)) === 'carried,played' && /Choose which player/.test(R.carryIssue(bare, true)) && keys(R.check({ ...bare, carry_side: 'b' }, T, {}, ctx)) === 'carried,played' && R.carryIssue(bare, false) === '', 'a place must say who arrives holding something, and what');
+  const told = R.check({ ...LATER, a_before: ex.a_before }, T, {}, { games: GAMES, first: CHOICE });
+  check(keys(told) === 'named,played' && told.find(c => c.key === 'named').text === 'Name "Bronze key" in the opening for a player who chose "Pick up the shuttle and mend the cloth", spelled the same way. That player arrives already holding it.' && told.find(c => c.key === 'named').section === 'changed'
+    && keys(R.check({ ...LATER, a_before: holding('the BRONZE KEY!') }, T, {}, ctx)) === 'played' && keys(R.check({ ...LATER, a_before: holding('the bronze keys') }, T, {}, ctx)) === 'named,played',
+    'that player\'s opening has to name the thing, spelled the same way: ' + told.find(c => c.key === 'named').text);
+  check(keys(R.check({ ...LATER, carry_side: 'b' }, T, {}, ctx)) === 'named,played' && keys(R.check({ ...LATER, carry_side: 'b', b_before: ex.b_before + ' The bronze key is yours.' }, T, {}, ctx)) === 'played', 'either player can be the one');
+  const riddle = SR.cleanGame({ ...GAMES[1], template: GAMES[1].key });
+  check(/nothing a player can arrive already holding/.test(R.check({ ...LATER, game: riddle }, T, {}, ctx).find(c => c.key === 'carried').text) && /not in this game/.test(R.carryIssue({ ...LATER, carry_thing: 'wall1' }, true)), 'a game with nothing to pick up cannot be used, and only a thing of the game can be held');
+  const lampWins = { template: '', start: { x: 0, y: 0 }, things: [{ id: 'lamp', name: 'Lamp', emoji: '🪔', type: 'item', x: 3, y: 0, hidden: false }, { id: 'figs', name: 'Figs', emoji: '🍎', type: 'item', x: 1, y: 0, hidden: false }, { id: 'eel', name: 'Eel', emoji: '🐍', type: 'obstacle', x: 2, y: 0, hidden: false },
+    { id: 'w1', name: 'Wall', emoji: '🧱', type: 'obstacle', x: 2, y: 1, hidden: false }, { id: 'w2', name: 'Wall', emoji: '🧱', type: 'obstacle', x: 1, y: 1, hidden: false }, { id: 'w3', name: 'Wall', emoji: '🧱', type: 'obstacle', x: 0, y: 1, hidden: false }],
+    rules: [{ when: { event: 'touches', thing: 'eel' }, if: { carrying: 'figs' }, then: { do: 'vanish', thing: 'eel' } }, { when: { event: 'picks_up', thing: 'lamp' }, then: { do: 'survive' } }] };
+  check(R.carryChoices(lampWins).map(x => x.id + ':' + x.ok).join() === 'lamp:false,figs:true' && /arrives already holding "Lamp" cannot survive/.test(R.carryIssue({ game: lampWins, carry_side: 'a', carry_thing: 'lamp' }, true)),
+    'a thing is offered only if a player who arrives holding it can still survive: the figs, but not the lamp that is picked up to win');
+  const opt = { ...T, game: { ...T.game, carried: 'optional' } }, off = { ...T, game: { limits: T.game.limits } };
+  check(keys(R.check(bare, opt, {}, ctx)) === 'played' && keys(R.check({ ...LATER, a_before: ex.a_before }, opt, {}, ctx)) === 'named,played' && keys(R.check({ ...bare, carry_side: 'a' }, opt, {}, ctx)) === 'carried,played' && keys(R.check({ ...LATER, a_before: ex.a_before, game: riddle }, off, {}, ctx)) === 'played',
+    'the content file can make it optional, or leave it out');
+  check(R.playKey(bare, 'consequence') === R.playKey({ ...bare, carry_side: 'a' }, 'consequence') && R.playKey(bare, 'consequence') !== R.playKey(LATER, 'consequence') && R.playKey(LATER, 'consequence') !== R.playKey({ ...LATER, carry_side: 'b' }, 'consequence')
+    && JSON.parse(R.playKey(bare, 'consequence')).length === 8, 'changing who holds what asks for both plays again; a place with nobody chosen keeps the plays it had');
+  const odd = R.tidy({ ...LATER, carry_side: 'z', carry_thing: 'ke y!<b>' }, 'consequence');
+  check(odd.carry_side === '' && odd.carry_thing === 'keyb' && !('carry_side' in R.tidy(CHOICE)) && R.changed(LATER, { ...LATER, carry_side: 'b' }, 'consequence').join() === 'who arrives already holding something', 'the two fields are stored tidily, only for a place with a mini game, and a change to them can be named');
   const dirty = R.tidy({ ...LATER, a_action: 'x', tested: true, game: { ...gate(), things: gate().things.concat([{ id: 'z z', name: many(30), emoji: 'nope', type: 'laser', x: 'a', y: 2 }]), secret: 1 } }, 'consequence');
   check(!('a_action' in dirty) && !('tested' in dirty) && !('secret' in dirty.game) && dirty.game.things.length === 11 && dirty.game.things[10].type === 'item' && dirty.game.things[10].emoji === '⭐' && dirty.game.things[10].id === 'zz', 'only the form\'s fields are stored, and a game is stored as the engine understands it');
   check(R.changed(LATER, { ...LATER, b_before: LATER.b_before + ' More.', game: renamed, hint: 'Look up.' }, 'consequence').join() === 'the opening after the second action,the hint,the mini game', 'the parts that changed can be named');
   const sum = R.summary(LATER, 'consequence', { first: CHOICE });
-  check(/If the player chose "Pick up the shuttle and mend the cloth":/.test(sum) && /Then, for both:/.test(sum) && /from "locked_gate"/.test(sum) && /Things in it: Bronze key/.test(sum) && /Survival clue: A sign is scratched/.test(sum) && /Borrowed from Phaethon/.test(sum), 'the teacher\'s reading has both openings under the actions they follow, the game\'s things and words, and the private lines');
+  check(/If the player chose "Pick up the shuttle and mend the cloth":/.test(sum) && /Then, for both:/.test(sum) && /from "locked_gate"/.test(sum) && /Things in it: Bronze key/.test(sum) && /A player who chose "Pick up the shuttle and mend the cloth" arrives already holding: Bronze key\. The other player finds it in the room\./.test(sum) && /nobody arrives holding anything/.test(R.summary(bare, 'consequence', { first: CHOICE })) && /Survival clue: A sign is scratched/.test(sum) && /Borrowed from Phaethon/.test(sum), 'the teacher\'s reading has both openings under the actions they follow, the game\'s things and words, and the private lines');
   check(R.check(CHOICE, FILE.places['1'], { a: true, b: true }).every(c => c.ok) && R.playKey(CHOICE) === R.playKey(CHOICE, 'choice') && Object.keys(R.tidy(CHOICE)).indexOf('game') === -1, 'Place 1\'s rules are as they were');
   const line = p => (nextStep({ clean: true, has_map: true, trouble: { status: 'approved', has_approved: true }, round: null, step: p }) || {}).text || '';
   const P = { place: 3, kind: 'consequence', can_draft: true, status: null };
@@ -93,18 +127,21 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   r = await call(A, 'GET', '/places/mine');
   check(r.place === 3, 'the builder opens on Place 3 when no place is named');
   r = await three();
-  check(r.blocked === null && r.can_draft && r.template.kind === 'consequence' && r.first.a_action === CHOICE.a_action && r.first.b_remember === CHOICE.b_remember && r.first.name === 'The Loom House' && r.first.a_result === CHOICE.a_result && r.first.b_result === CHOICE.b_result && r.games.length === GAMES.length && r.helper.available === false
+  check(r.blocked === null && r.can_draft && r.template.kind === 'consequence' && r.first.a_action === CHOICE.a_action && r.first.b_remember === CHOICE.b_remember && r.first.name === 'The Loom House' && r.first.a_result === CHOICE.a_result && r.first.b_result === CHOICE.b_result && r.games.length === GAMES.length && r.games.map(g => g.carry).join() === 'true,false,false' && r.template.game.carried === 'required' && r.helper.available === false
     && r.so_far.length === 1 && r.so_far[0].discovery_name === 'The Olive Shuttle' && r.item === null, 'Place 3 opens with Place 1\'s name, its two actions and what happened after each, the island so far, the ready-made games, and the helper off');
 
   // ── Writing it, and surviving the mini game for each opening
-  r = await save({ ...LATER, game: null });
-  check(r.item.left === 1 && !r.item.built && r.item.status === 'draft', 'a draft with no game has one thing left');
+  r = await save({ ...LATER, game: null, carry_side: '', carry_thing: '' });
+  check(r.item.left === 2 && !r.item.built && r.item.status === 'draft', 'a draft with no game has two things left: the game, and who arrives holding something from it');
+  r = await save({ ...LATER, carry_thing: '' });
+  check(r.item.left === 1 && r.item.data.carry_side === 'a' && r.item.data.carry_thing === '', 'with a game and nobody holding anything yet, one thing is left');
   r = await save(LATER);
   check(r.item.left === 0 && !r.item.tested && r.item.data.game.template === 'locked_gate' && r.item.data.game.things.length === 10, 'with a ready-made game the list is finished');
   check((await call(A, 'POST', '/places/mine/3/play', { choice: 'a' })).status === 400 && (await call(A, 'POST', '/places/mine/3/play', { choice: 'a', moves: ['up', 'left'] })).status === 400 && (await call(A, 'POST', '/places/mine/3/play', { choice: 'c', moves: win })).status === 400,
     'an opening counts as played only with moves that survive the game');
-  r = await call(A, 'POST', '/places/mine/3/play', { choice: 'a', moves: win });
-  check(r.status === 200 && r.item.played.a && !r.item.played.b && !r.item.built && r.just_built === false, 'one opening played: not built yet');
+  check((await call(A, 'POST', '/places/mine/3/play', { choice: 'b', moves: short })).status === 400, 'the moves of a player who arrives holding the key do not count for the player who has to find it');
+  r = await call(A, 'POST', '/places/mine/3/play', { choice: 'a', moves: short });
+  check(r.status === 200 && r.item.played.a && !r.item.played.b && !r.item.built && r.just_built === false && r.item.data.carry_thing === 'key', 'one opening played, from that player\'s own start: not built yet');
   r = await call(A, 'POST', '/places/mine/3/play', { choice: 'b', moves: win });
   check(r.just_built === true && r.item.built && r.built === 2 && r.item.status === 'draft' && r.item.can_send === false, 'both openings played: Place 3 is built, 2 of 5');
   r = await call(A, 'POST', '/places/mine/3/submit'); check(r.status === 400 && /not sent by itself/.test(r.error), 'it is not sent to the teacher by itself: ' + r.error);
@@ -118,7 +155,10 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   check(r.item.left === 1 && r.item.built, 'a game with a rule of its own is refused by the list, and the built place stands');
   r = await save({ ...LATER, game: own });
   check(r.item.left === 1, 'a game that claims to be a helper draft, and is not, is refused');
+  r = await save({ ...LATER, carry_side: 'b', b_before: ex.b_before + ' The bronze key is yours.' });
+  check(r.item.built && r.item.changed && !r.item.tested && r.item.left === 0, 'changing who arrives holding the key asks for both openings again');
   r = await save({ ...LATER, game: renamed });
+  check(r.item.left === 0, 'the opening names the thing by its new name: ' + r.item.left);
   await call(A, 'POST', '/places/mine/3/play', { choice: 'a', moves: MG.findWin(renamed).moves });
   r = await call(A, 'POST', '/places/mine/3/play', { choice: 'b', moves: MG.findWin(renamed).moves });
   check(r.item.built && !r.item.changed && r.just_built === false && r.item.data.game.things[0].name === 'Dried figs', 'renamed and played again, the change is part of the built place');
@@ -137,14 +177,23 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
   check(r.status === 200 && /^draft:\d+$/.test(r.draft.template) && r.draft.things.length === 3 && r.games.length === GAMES.length + 1 && r.games[GAMES.length].key === r.draft.template && r.helper.left === 1, 'a draft comes back, is kept as one of the author\'s own games, and uses up one draft');
   check(sent.length === 1 && sent[0].body.messages.length === 1 && sent[0].body.messages[0].content === 'The student\'s game: The hero must carry the golden fleece to the king and reach the harbor.' && !/Student A|stuA|Test/.test(JSON.stringify(sent[0].body.messages)),
     'only the sentence is sent: no name, email or class period');
+  check(/TWO KINDS OF READER/.test(sent[0].body.system) && /starts the game already carrying one of the items/.test(sent[0].body.system) && !/Student A|stuA|Loom House|shuttle/.test(sent[0].body.system) && r.games[GAMES.length].carry === true,
+    'the helper\'s fixed instructions ask for an item one reader can start with, and hold nothing about the student');
   const mineGame = { ...r.draft }; mineGame.things = mineGame.things.map(t => ({ ...t })); mineGame.things[0].name = 'The storm god\'s lamp';
   r = await save({ ...LATER, game: mineGame });
-  check(r.item.left === 0 && r.item.data.game.template === mineGame.template, 'the draft, renamed, passes the list');
+  check(r.item.left === 1, 'the key of the old game cannot be held in the new one');
+  const MINE = { ...LATER, game: mineGame, carry_thing: 'fleece', a_before: holding('the storm god\'s lamp') };
+  r = await save(MINE);
+  check(r.item.left === 0 && r.item.data.game.template === mineGame.template, 'the draft, renamed, with its own thing held and named, passes the list');
   await call(A, 'POST', '/places/mine/3/play', { choice: 'a', moves: MG.findWin(SR.cleanGame(mineGame)).moves });
   r = await call(A, 'POST', '/places/mine/3/play', { choice: 'b', moves: MG.findWin(SR.cleanGame(mineGame)).moves });
   check(r.item.built && !r.item.changed, 'and is built by surviving it for each opening');
   r = await draft('A stubborn game about the fleece that nobody could ever win at all.');
   check(r.status === 422 && /nobody could survive/.test(r.error) && r.helper.left === 1, 'a draft nobody could survive is thrown away and does not use one up');
+  const before2 = JSON.parse(fs.readFileSync(ENV.MOCK_LOG)).length;
+  r = await draft('An itemless game where the hero only answers the king and leaves.');
+  const sent2 = JSON.parse(fs.readFileSync(ENV.MOCK_LOG)).slice(before2);
+  check(r.status === 422 && /nothing a player could arrive already holding/.test(r.error) && r.helper.left === 1 && sent2.length === 2 && /needs at least one item/.test(JSON.stringify(sent2[1].body.messages[2])), 'a draft with nothing to pick up is sent back to the helper once, then thrown away without using one up: ' + r.error);
   r = await draft('Please refuse this game about the fleece and the king today.');
   check(r.status === 502, 'when the helper declines, the student is told: ' + r.error);
   r = await draft('The hero carries the fleece past the king and out to the harbor.');
@@ -156,10 +205,10 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: ex.a_
 
   // ── The teacher reads it at any time
   const rows = (await call(TT, 'GET', '/teacher/places?period=Test')).places, row3 = rows.find(p => p.place === 3);
-  check(rows.length === 2 && row3 && row3.built && row3.status === 'draft' && /If the player chose "Pick up the shuttle and mend the cloth":/.test(row3.text) && /from a helper draft/.test(row3.text) && /The storm god's lamp/.test(row3.text), 'the teacher\'s list of places has Place 3, with both openings and the game in words');
+  check(rows.length === 2 && row3 && row3.built && row3.status === 'draft' && /If the player chose "Pick up the shuttle and mend the cloth":/.test(row3.text) && /from a helper draft/.test(row3.text) && /The storm god's lamp/.test(row3.text) && /arrives already holding: The storm god's lamp\./.test(row3.text), 'the teacher\'s list of places has Place 3, with both openings, the game in words, and who arrives holding what');
   r = await call(TT, 'GET', '/teacher/dashboard/student/' + row3.student_id);
   check(r.place && r.place.place === 1 && r.place.more.length === 1 && r.place.more[0].place === 3 && r.place.more[0].built && /Survival clue/.test(r.place.more[0].text) && r.place.more[0].draft_text === null, 'the one-student panel has Place 1 and, under it, Place 3 to read');
-  await save({ ...LATER, game: mineGame, story: LATER.story + ' The water is very cold.' });
+  await save({ ...MINE, story: LATER.story + ' The water is very cold.' });
   r = await call(TT, 'GET', '/teacher/dashboard/student/' + row3.student_id);
   check(/very cold/.test(r.place.more[0].draft_text) && !/very cold/.test(r.place.more[0].text), 'and what the student is changing right now, apart from the built place');
   check((await call(TT, 'GET', '/teacher/dashboard')).waiting.filter(w => w.kind === 'place').length === 0, 'nothing about Place 3 waits on the teacher');
