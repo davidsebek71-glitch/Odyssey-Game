@@ -279,3 +279,17 @@ Branch `launch/place3-carry`, on top of `launch/place3`. David's answers: requir
 - **The page:** under the rules of the game, "Your Place 1 choice reaches this room": who (two buttons named by the Place 1 actions), what (the things that work), then one line saying who starts with it and who finds it. Part 2 shows "What they arrive holding" for the opening on screen. In play that player is told what they arrive holding.
 - **A Place 3 built before this** stays built; its list shows one thing left until its author chooses who holds what.
 - **Tests:** `later_place3_api`, `later_place3_ui`; the stand-in for the Claude API (`tests/lib/mock-claude.js`) gained `itemless`.
+
+## Building on the room: a menu beside it (session 13, December 30, 2026)
+
+Branch `launch/room-builder`, on top of `launch/place3-carry`. David asked for it after the first real helper draft: a student asked for a maze and the helper could not make one. A maze needs more walls than a game's twelve things, and a student could not add any.
+
+- **What a student can do** (Place 3, Mini game part, beside the room): Move things (as before); add a Wall; add another of a gate, hazard or way out that is already in the room; take away a wall or anything they added. One tool is chosen, then squares are tapped. Up to 40 things can be added.
+- **A copy follows the rules of the thing it copies** and takes its name and picture. Things that can be copied: an obstacle or a place in plain sight, with no question, where every rule that mentions it is its own. Items and characters cannot be copied yet.
+- **Data:** a thing the author added has `of`: `'WALL'`, or the id of the thing it is another one of. The rules of copies are written after the game's own rules. `StepRules.cleanGame(g, o)` keeps a bigger game and `of` only when asked (`PlaceRules.cleanGame` asks); the older mini games call it as before and keep twelve things.
+- **The rules (`public/js/place_rules.js`):** `shapeIssue(game, from, build)` replaces the strict shape check for places: the game it started from, plus walls, copies with exactly their rules, and plain walls taken out. `rebuild(game, from)` brings copies up to date after any change. `parts`, `removable`, `newId`, `plain`, `copyable`. `gameIssues` takes `build` as a fourth argument.
+- **The form (`content/places.json`):** `game.build` = `{ max_added, helper_walls, title, help }`. Left out, a game keeps exactly its things, as before.
+- **The helper:** for a place with `game.build`, plain walls do not count toward its twelve things (up to `helper_walls`, 30), and a note in its instructions says how to lay out a maze (`wallNote` in `routes/places.js`). Not tried with a real key.
+- **The page:** walls share one line under "Make it yours" for each look of wall; a copy has no line of its own. Only the game's own rules are listed, with one line saying copies follow them.
+- **This is the start of a parts menu.** More pieces (key and gate, guard with a question, exit) can be added to the same menu later.
+- **Tests:** `later_place3_api`, `later_place3_ui`; the stand-in for the Claude API gained `hedgemaze`.

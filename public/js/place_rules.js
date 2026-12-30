@@ -13,6 +13,9 @@
 // a free hint and a discovery. The author's own test is to play it once for each opening and survive both times.
 // The mini game is one of the ready-made games or a draft the helper made for this student (lib/ai_game.js);
 // either way the author may change names, pictures, words, questions and positions, and nothing else.
+// The author can also build on the room (David, December 30, 2026): add walls, add another of a gate or hazard that is
+// already there (it follows the same rules as the first), and take out a wall that only blocks the way. A thing the author
+// added carries `of`: 'WALL', or the id of the thing it is another one of. The form allows this with game.build.
 // The Place 1 choice reaches the room too (David, December 29, 2026): one of the two players arrives already holding one
 // item of the game, and the other finds it in the room. Who and what are kept on the place, beside the game
 // (carry_side, carry_thing), never inside the game. Both players must be able to survive, and that player's opening
@@ -59,7 +62,7 @@
     Object.keys(TEXT).forEach(function (k) { out[k] = typeof p[k] === 'string' ? p[k].replace(/\u0000/g, '').slice(0, TEXT[k]) : ''; });
     out.x = pct(p.x); out.y = pct(p.y);
     if (isLater(kind)) {
-      out.game = SR && p.game ? SR.cleanGame(p.game) : null;
+      out.game = p.game ? cleanGame(p.game) : null;
       out.carry_side = SIDES.indexOf(out.carry_side) !== -1 ? out.carry_side : '';
       out.carry_thing = out.carry_thing.replace(/[^a-z0-9_]/gi, '');
     }
@@ -68,7 +71,7 @@
   // One string that changes exactly when what a player reads changes (spaces at the ends do not count)
   function playKey(place, kind) { var p = place || {};
     var held = isLater(kind) ? carried(p) : null;
-    return JSON.stringify(PLAYED(kind).map(function (k) { return String(p[k] || '').replace(/\s+/g, ' ').trim(); }).concat(isLater(kind) ? [gameText(SR && p.game ? SR.cleanGame(p.game) : null)] : [])
+    return JSON.stringify(PLAYED(kind).map(function (k) { return String(p[k] || '').replace(/\s+/g, ' ').trim(); }).concat(isLater(kind) ? [gameText(p.game ? cleanGame(p.game) : null)] : [])
       .concat(held ? ['holding:' + held.side + ':' + held.thing] : [])); }
   // The parts that differ between two versions, in words, for the teacher: ['the story', 'the second action']
   function changed(before, after, kind) {
@@ -155,14 +158,97 @@
   }
   // What is wrong with a place's mini game, first problem first; [] when a player can survive it.
   // `games` are the games this author may start from: the ready-made ones and their own helper drafts.
-  function gameIssues(game, games, limits) {
+  function gameIssues(game, games, limits, build) {
     if (!MG || !SR) return ['The mini game engine is not loaded.'];
     if (!game || !game.template) return ['Choose a mini game to start from, or ask the helper for a draft.'];
     var from = (games || []).filter(function (x) { return x.key === game.template; })[0];
     if (!from) return ['Choose a mini game to start from, or ask the helper for a draft.'];
-    if (!SR.sameShape(game, SR.cleanGame(from))) return ['This mini game no longer matches the one it started from. Choose it again to start over.'];
-    return MG.check(game, limits || { maxRules: 10, maxThings: 12 }).problems;
+    var shape = shapeIssue(game, from, build);
+    if (shape) return [shape];
+    // (with building allowed, the game it started from already kept to its own limits, and shapeIssue counted what was added)
+    return MG.check(game, build ? { maxRules: 999, maxThings: 999 } : (limits || { maxRules: 10, maxThings: 12 })).problems;
   }
+  // ── Building on the room ────────────────────────────────────────────────────
+  // A game as a place keeps it: room for the walls and copies an author may add, and each added thing's `of`
+  var ROOMY = { maxThings: 110, maxRules: 400, of: true }, WALL = 'WALL';
+  function cleanGame(g) { return SR ? SR.cleanGame(g, ROOMY) : null; }
+  var mentions = function (r, id) { return r.when.thing === id || (r.then && r.then.thing === id) || (r.if && r.if.carrying === id); };
+  var sameRule = function (r) { var c = JSON.parse(JSON.stringify(r)); if (c.then && c.then.do === 'message') delete c.then.text; return JSON.stringify(c); };
+  // A thing that only blocks the way: an obstacle in plain sight that asks nothing and that no rule mentions
+  function plain(game, t) { return !!t && t.type === 'obstacle' && !t.hidden && !t.question && !(game.rules || []).some(function (r) { return mentions(r, t.id); }); }
+  // A thing there can be another of: an obstacle or a place in plain sight that asks nothing, where every rule that
+  // mentions it is its own ("when the player touches / steps into it"). A copy follows those same rules.
+  function copyable(game, t) {
+    return !!t && (t.type === 'obstacle' || t.type === 'place') && !t.hidden && !t.question
+      && (game.rules || []).every(function (r) { return !mentions(r, t.id) || (r.when.thing === t.id && !(r.if && r.if.carrying === t.id)); });
+  }
+  // The rules of a copy: every rule of the thing it copies, about the copy
+  function copyRules(rules, of, id) {
+    return rules.filter(function (r) { return r.when.thing === of; }).map(function (r) { var c = JSON.parse(JSON.stringify(r)); c.when.thing = id; if (c.then && c.then.thing === of) c.then.thing = id; return c; });
+  }
+  // What is wrong with the shape of a game, in words; '' when it is the game it started from, changed only in ways an
+  // author may change it. Always: names, pictures, words, questions and positions. With `build` (the form's game.build):
+  // walls added, another of a thing that can be copied, and a plain wall taken out; never more than build.max_added added.
+  function shapeIssue(game, from, build) {
+    var bad = 'This mini game no longer matches the one it started from. Choose it again to start over.';
+    var tpl = cleanGame(from), base = {}, seen = {}, ids = {}, extras = [], i, t, o;
+    if (!game || !tpl || !Array.isArray(game.things) || !Array.isArray(game.rules)) return bad;
+    tpl.things.forEach(function (x) { base[x.id] = x; });
+    for (i = 0; i < game.things.length; i++) {
+      t = game.things[i];
+      if (t.of !== undefined) { extras.push(t); continue; }
+      o = base[t.id];
+      if (!o || seen[t.id] || t.type !== o.type || !!t.hidden !== !!o.hidden || !!t.question !== !!o.question) return bad;
+      seen[t.id] = true;
+    }
+    if (tpl.things.some(function (x) { return !seen[x.id] && !(build && plain(tpl, x)); })) return bad;
+    if (extras.length && !build) return bad;
+    var want = tpl.rules.slice();
+    for (i = 0; i < extras.length; i++) {
+      t = extras[i];
+      if (!t.id || base[t.id] || ids[t.id] || t.hidden || t.question) return bad;
+      ids[t.id] = true;
+      if (t.of === WALL) { if (t.type !== 'obstacle') return bad; continue; }
+      o = base[t.of];
+      if (!o || !seen[o.id] || !copyable(tpl, o) || t.type !== o.type) return bad;
+      want = want.concat(copyRules(tpl.rules, o.id, t.id));
+    }
+    if (game.rules.length !== want.length || !game.rules.every(function (r, n) { return sameRule(r) === sameRule(want[n]); })) return bad;
+    var most = (build && build.max_added) || 0;
+    if (extras.length > most) return 'You have added ' + extras.length + ' things to the room. ' + most + ' is the most. Take some away.';
+    return '';
+  }
+  // Bring a game's added things up to date, in place: a copy takes the name and picture of the thing it copies, and
+  // the rules of every copy are written again from the game's own rules (so its words follow too). The page calls
+  // this after anything is added, taken out, renamed or reworded.
+  function rebuild(game, from) {
+    var tpl = cleanGame(from); if (!game || !tpl) return game;
+    var own = game.rules.slice(0, tpl.rules.length), byId = {}, rules = own.slice();
+    game.things.forEach(function (t) { if (t.of === undefined) byId[t.id] = t; });
+    game.things.forEach(function (t) { var b = t.of !== undefined && t.of !== WALL ? byId[t.of] : null; if (!b) return; t.name = b.name; t.emoji = b.emoji; rules = rules.concat(copyRules(own, b.id, t.id)); });
+    game.rules = rules;
+    return game;
+  }
+  // What an author can add to this room: walls (one entry for each look of wall already in it, 'Wall' always among
+  // them), and another of each thing that can be copied. [{ key, kind: 'wall' | 'copy', of, name, emoji, count }]
+  function parts(game, from) {
+    var tpl = cleanGame(from), out = [], walls = {}, base = {};
+    if (!game || !tpl) return out;
+    tpl.things.forEach(function (x) { base[x.id] = x; });
+    var isWall = function (t) { return t.of === WALL || (t.of === undefined && plain(tpl, base[t.id])); };
+    var wall = function (name, emoji, n) { var k = 'wall:' + name + '|' + emoji; if (!walls[k]) { walls[k] = { key: k, kind: 'wall', of: WALL, name: name, emoji: emoji, count: 0 }; out.push(walls[k]); } walls[k].count += n; };
+    wall('Wall', '🧱', 0);
+    game.things.forEach(function (t) { if (isWall(t)) wall(t.name, t.emoji, 1); });
+    game.things.forEach(function (t) {
+      if (t.of !== undefined || isWall(t) || !copyable(tpl, base[t.id])) return;
+      out.push({ key: 'copy:' + t.id, kind: 'copy', of: t.id, name: t.name, emoji: t.emoji, count: 1 + game.things.filter(function (x) { return x.of === t.id; }).length });
+    });
+    return out;
+  }
+  // May the author take this thing out of the room? Anything they added, and a wall that came with the game.
+  function removable(game, from, t) { var tpl = cleanGame(from); return !!t && !!tpl && (t.of !== undefined || plain(tpl, tpl.things.filter(function (x) { return x.id === t.id; })[0])); }
+  // A fresh id for an added thing
+  function newId(game) { var n = 1, has = {}; game.things.forEach(function (t) { has[t.id] = true; }); while (has['x' + n]) n++; return 'x' + n; }
   // ── What one player arrives already holding ───────────────────────────────
   // Who arrives holding what: { side, thing }, or null until both are chosen
   function carried(place) { var p = place || {}; return SIDES.indexOf(p.carry_side) !== -1 && p.carry_thing ? { side: p.carry_side, thing: String(p.carry_thing) } : null; }
@@ -178,9 +264,9 @@
     if (lastChoices.key === key) return lastChoices.list;
     var appears = {}; (game.rules || []).forEach(function (r) { if (r.then && r.then.do === 'appear') appears[r.then.thing] = true; });
     // (a game with something still wrong in it is not searched: nothing in it can be offered yet)
-    var plain = MG.problems(game, { maxRules: 99, maxThings: 99 }).length === 0;
+    var sound = MG.problems(game, { maxRules: 999, maxThings: 999 }).length === 0;
     var list = game.things.filter(function (t) { return t.type === 'item' && !t.hidden && !appears[t.id]; }).map(function (t) {
-      return { id: t.id, name: t.name, emoji: t.emoji, ok: plain && MG.findWin(game, undefined, [t.id]).canWin };
+      return { id: t.id, name: t.name, emoji: t.emoji, ok: sound && MG.findWin(game, undefined, [t.id]).canWin };
     });
     lastChoices = { key: key, list: list };
     return list;
@@ -238,7 +324,7 @@
     var n = count(p.story);
     add('story', 'story', between(n, t.story), n < t.story.min_words ? 'Write the scene: at least ' + t.story.min_words + ' words (you have ' + n + ').' : 'Your scene is too long: ' + t.story.max_words + ' words at most (you have ' + n + ').', 'The scene is written (' + n + ' words).');
 
-    var issues = gameIssues(p.game, c.games, (t.game || {}).limits);
+    var issues = gameIssues(p.game, c.games, (t.game || {}).limits, (t.game || {}).build);
     add('game', 'game', !issues.length, issues[0], 'A player can survive your mini game.');
     if (asked && (mode === 'required' || p.carry_side || p.carry_thing)) {
       // (while the game itself has something wrong, only a choice not made yet is listed: whether both can survive cannot be told)
@@ -272,10 +358,11 @@
     var p = place || {};
     if (isLater(kind)) {
       var first = (ctx && ctx.first) || {}, g = p.game || { things: [], rules: [] }, heldBy = carriedThing(p);
-      var said = (g.rules || []).filter(function (r) { return r.then && r.then.text; }).map(function (r) { return r.then.text; })
+      var once = function (list) { var n = {}, order = []; list.forEach(function (x) { if (!n[x]) { n[x] = 0; order.push(x); } n[x]++; }); return order.map(function (x) { return n[x] > 1 ? x + ' ×' + n[x] : x; }); };
+      var said = (g.rules || []).filter(function (r) { return r.then && r.then.text; }).map(function (r) { return r.then.text; }).filter(function (x, i, all) { return all.indexOf(x) === i; })
         .concat((g.things || []).filter(function (x) { return x.question; }).map(function (x) { return x.question.prompt + ' [' + x.question.options.join(' / ') + ']'; }));
       return ['If the player chose "' + (first.a_action || 'the first action') + '":', p.a_before || '', '', 'If the player chose "' + (first.b_action || 'the second action') + '":', p.b_before || '', '', 'Then, for both:', p.story || '', '',
-        'The mini game (' + (/^draft:/.test(g.template || '') ? 'from a helper draft' : 'from "' + (g.template || '?') + '"') + '). Things in it: ' + (g.things || []).map(function (x) { return x.name; }).join(', ') + '.',
+        'The mini game (' + (/^draft:/.test(g.template || '') ? 'from a helper draft' : 'from "' + (g.template || '?') + '"') + '). Things in it: ' + once((g.things || []).map(function (x) { return x.name; })).join(', ') + '.',
         'Words in it: ' + (said.length ? said.join(' | ') : 'none'),
         heldBy ? 'A player who chose "' + (first[heldBy.side + '_action'] || 'the ' + NTH[heldBy.side] + ' action') + '" arrives already holding: ' + heldBy.name + '. The other player finds it in the room.' : 'Both players start the room the same way: nobody arrives holding anything.',
         'Survival clue: ' + (p.clue || ''), 'Hint: ' + (p.hint || ''), '',
@@ -286,5 +373,5 @@
       ['', 'Discovery for the journal: ' + (p.discovery_name || '') + '. ' + (p.discovery_line || ''), 'Borrowed from ' + (p.myth || '?') + ': ' + (p.borrowed || '')]).join('\n');
   }
 
-  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, quoted: quoted, sentences: sentences, gameIssues: gameIssues, won: won, carried: carried, carriedThing: carriedThing, startFor: startFor, carryChoices: carryChoices, carryIssue: carryIssue, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
+  return { words: words, count: count, norm: norm, tidy: tidy, playKey: playKey, changed: changed, pieces: pieces, check: check, written: written, ready: ready, summary: summary, quoted: quoted, sentences: sentences, gameIssues: gameIssues, won: won, carried: carried, carriedThing: carriedThing, startFor: startFor, carryChoices: carryChoices, carryIssue: carryIssue, cleanGame: cleanGame, shapeIssue: shapeIssue, rebuild: rebuild, parts: parts, removable: removable, newId: newId, plain: plain, copyable: copyable, WALL: WALL, SIDES: SIDES, FIELDS: Object.keys(TEXT1) };
 });

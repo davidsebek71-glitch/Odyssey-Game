@@ -94,10 +94,40 @@ const ex = FILE.places['3'].example;
   check((await s.textContent('#carry-line')) === 'A player who chose "Pick up the shuttle and mend the cloth" starts the room already holding "Bronze key". A player who chose "Leave the loom alone and take the shuttle" finds it in the room. Both can survive.'
     && /Now name "Bronze key" in that player's opening/.test(await s.textContent('#carry-name')), 'chosen: the page says who starts with it, who finds it, and that the opening has to name it: ' + await s.textContent('#carry-line'));
   await s.locator('#carry-box').scrollIntoViewIfNeeded(); await shot(s, '03a-holding');
+  // ── Building on the room: a menu beside it
+  const cell = (x, y) => `#game-room .cell[data-x="${x}"][data-y="${y}"]`, tap = async (x, y) => { await s.click(cell(x, y)); };
+  await s.locator('#room-how').scrollIntoViewIfNeeded();
+  check((await s.getAttribute('#tool-move', 'aria-pressed')) === 'true' && /Wall\s+\(7 in the room\)/.test(await s.textContent('#tool-add-0')) && /Another Gate/.test(await s.textContent('#tool-add-1')) && /Another Way out/.test(await s.textContent('#tool-add-2')) && !(await s.locator('#tool-add-3').count())
+    && /Take something away/.test(await s.textContent('#tool-remove')) && (await s.textContent('#build-count')) === 'You have added 0 of 40.' && (await s.locator('#game-things .thing').count()) === 4 && (await s.getAttribute('#game-things .thing[data-thing="wall1"]', 'data-count')) === '7',
+    'beside the room is a menu: move, add a wall, another Gate, another Way out, take away. The seven walls share one line');
+  await s.click('#tool-add-0');
+  check(/Tap an empty square to put a Wall there/.test(await s.textContent('#room-how')) && (await s.getAttribute('#tool-add-0', 'aria-pressed')) === 'true', 'choosing Wall says what a tap will do');
+  await tap(4, 4); await tap(4, 5);
+  check((await s.getAttribute(cell(4, 4), 'title')) === 'Wall' && (await s.textContent(cell(4, 5))) === '🧱' && (await s.textContent('#build-count')) === 'You have added 2 of 40.' && /\(9 in the room\)/.test(await s.textContent('#tool-add-0')) && (await s.getAttribute('#game-things .thing[data-thing="wall1"]', 'data-count')) === '9' && /can survive/.test(await s.textContent('#game-issue')),
+    'two taps, two walls, and the game can still be survived');
+  await tap(4, 4); check(/That square is taken/.test(await s.textContent('#build-msg')), 'a taken square is refused in words');
+  for (const [x, y] of [[0, 6], [2, 6], [1, 5], [1, 7]]) await tap(x, y);
+  check(/No one can survive this game yet/.test(await s.textContent('#game-issue')) && /No one can survive/.test(await s.textContent('#checklist li[data-section="game"] .todo')), 'walling the player in is caught at once, on the page and in the list');
+  await s.click('#tool-remove');
+  check(/Tap a wall, or anything you added, to take it away/.test(await s.textContent('#room-how')) && (await s.locator('#game-room .cell.can').count()) === 13, 'Take away marks what can go: the walls, and nothing that does something');
+  await s.click(cell(8, 4)); check(/Gate came with your game and does something in it, so it stays/.test(await s.textContent('#build-msg')), 'the gate cannot be taken away');
+  await tap(2, 6); check(/Took away Wall/.test(await s.textContent('#build-msg')) && /can survive/.test(await s.textContent('#game-issue')) && (await s.textContent('#build-count')) === 'You have added 5 of 40.', 'one wall taken away, and the player can get out again');
+  await s.click('#tool-add-1'); check(/Tap an empty square to put another Gate there/.test(await s.textContent('#room-how')), 'choosing Another Gate says what a tap will do');
+  await tap(5, 3);
+  check((await s.getAttribute(cell(5, 3), 'title')) === 'Gate' && /follows the same rules as the first one/.test(await s.textContent('#rules-copies')) && (await s.locator('#game-rules li').count()) === 4 && /Another Gate\s+\(2 in the room\)/.test(await s.textContent('#tool-add-1')) && (await s.locator('#game-things .thing').count()) === 4,
+    'another Gate is in the room, follows the same rules, and adds no line of its own');
+  await s.fill('#thing-1-name', 'Bronze door');
+  check((await s.getAttribute(cell(5, 3), 'title')) === 'Gate' && /Another Bronze door/.test(await s.textContent('#tool-add-1')), 'renaming the gate renames the menu');
+  await s.click('#tool-move'); check((await s.getAttribute(cell(5, 3), 'title')) === 'Bronze door', 'and the copy');
+  await s.evaluate(() => { document.getElementById('room-how').scrollIntoView(); scrollBy(0, -84); }); await shot(s, '03c-building');
+  check(await fits(s) && await s.evaluate(() => document.getElementById('game-room').getBoundingClientRect().bottom <= innerHeight && document.getElementById('build-count').getBoundingClientRect().bottom <= innerHeight), 'the room and the whole menu are on the screen together, without scrolling sideways');
+  await saved(s);
+  const kept = (await call(C, 'GET', '/places/mine?place=3')).item.data.game;
+  check(kept.things.length === 16 && kept.things.filter(t => t.of === 'WALL').length === 5 && kept.things.filter(t => t.of === 'gate').length === 1 && kept.rules.length === 5 && kept.things.find(t => t.of === 'gate').name === 'Bronze door', 'the room is saved as it was built');
   await s.click('#helper-go'); check(/one sentence first/.test(await s.textContent('#helper-msg')), 'the helper asks for a sentence first');
   await s.fill('#helper-say', 'The hero must carry the golden fleece to the king and reach the harbor.'); await s.click('#helper-go');
   await s.waitForFunction(() => /2 of 3 drafts left/.test((document.getElementById('helper-left') || {}).textContent || ''));
-  check(/Your draft is below/.test(await s.textContent('#helper-msg')) && (await s.locator('#game-templates .tile').count()) === 2 && (await s.inputValue('#thing-0-name')) === 'Golden Fleece' && (await s.locator('#game-templates .tile.on').textContent()).startsWith('Helper draft 1'), 'the helper\'s draft arrives, is listed as the author\'s own, and is the game in the room');
+  check(/Your draft is below/.test(await s.textContent('#helper-msg')) && (await s.locator('#game-templates .tile').count()) === 2 && (await s.inputValue('#thing-0-name')) === 'Golden Fleece' && (await s.locator('#build-tools [data-tool^="copy:"]').count()) === 0 && /Wall/.test(await s.textContent('#tool-add-0')) && (await s.locator('#game-templates .tile.on').textContent()).startsWith('Helper draft 1'), 'the helper\'s draft arrives, is listed as the author\'s own, and is the game in the room');
   await s.fill('#thing-0-name', 'The storm lamp'); await s.selectOption('#thing-0-emoji', '🪔');
   check(/storm lamp/.test(await s.textContent('#game-rules')) || true, 'a thing can be renamed and given a picture');
   check((await s.getAttribute('#carry-side-a', 'aria-pressed')) === 'true' && (await s.locator('#carry-things .tile.on').count()) === 0 && /The storm lamp/.test(await s.textContent('#carry-thing-fleece')), 'with a new game, the player is remembered and the thing is chosen again, under its new name');

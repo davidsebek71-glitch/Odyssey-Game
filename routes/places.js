@@ -83,13 +83,20 @@ module.exports = function registerPlaceRoutes(app, deps) {
   // Does this place ask which player arrives already holding something from the mini game's room? ('required', 'optional' or '')
   const carryMode = t => { const m = (t.game || {}).carried; return m === 'required' || m === 'optional' ? m : ''; };
   // Could a player arrive holding something in this game and still survive? (public/js/place_rules.js, carryChoices)
-  const canCarry = g => R.carryChoices(SR.cleanGame(g)).some(x => x.ok);
+  const canCarry = g => R.carryChoices(R.cleanGame(g)).some(x => x.ok);
   const READY_CARRY = READY.map(g => canCarry(Object.assign({}, g, { template: g.key })));
   // Added to the helper's fixed instructions for such a place. Nothing about the student is in it.
   const CARRY_NOTE = `THIS GAME HAS TWO KINDS OF READER. One reader starts the game already carrying one of the items; the other starts with nothing and has to pick that item up in the room.
 - Include at least one item that the reader needs in order to survive. It must start in plain sight (not hidden, and never the target of an "appear" rule).
 - The game must be winnable both ways: starting with nothing, and starting already carrying that item.
 - What the item does must be a "carrying" condition on a touches, talks_to, answers or enters rule. Do not make "picks_up" of that item the rule that wins the game or opens the way, because a reader who starts with it never picks it up.`;
+  // Building on the room (the form's game.build): the helper may use plain walls beyond the usual limit on things,
+  // so that it can lay out a maze. Added to its fixed instructions; nothing about the student is in it.
+  const wallNote = n => `WALLS AND MAZES. In this game, plain walls do not count toward the limit of 12 things. A plain wall is an obstacle that no rule mentions (not in "when", not in "then", not in "if_carrying"), that is not hidden and asks no question. You may use up to ${n} plain walls, each on its own square.
+- Give every plain wall the same name and the same emoji: "Wall" and 🧱, unless the student's sentence calls for hedges (🌳), rocks (🪨) or the like.
+- If the student asks for a maze, a labyrinth, a path, tunnels or corridors, build it from plain walls: corridors one square wide, with at least three turns and at least one dead end. Put the things the reader needs inside the corridors, and the way out at the far end.
+- Before you answer, trace the route square by square from the start to everything the reader needs and then to the way out, and make sure no wall stands on it.
+- If the student did not ask for anything like that, use few plain walls or none.`;
   const CARRY_PROBLEM = 'The game needs at least one item, in plain sight from the start, that a reader could also start the game already carrying and still survive. Make what the item does a "carrying" condition on a touches, talks_to, answers or enters rule, not a picks_up rule.';
   // The places that have a form, in order. The island's list and Next line follow the first one not yet built.
   const ORDER = Object.keys(templates).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
@@ -321,7 +328,15 @@ module.exports = function registerPlaceRoutes(app, deps) {
       if (busy.has(key)) return res.status(409).json({ error: 'The helper is already working on your game.' });
       busy.add(key);
       const limits = (b.t.game || {}).limits || { maxRules: 10, maxThings: 12 };
-      const tidyGame = g => SR.cleanGame(Object.assign({}, g, { template: '' }));
+      // (a draft is a game to start from: nothing in it is marked as added by the student)
+      const tidyGame = g => { const c = R.cleanGame(Object.assign({}, g, { template: '' })); if (c) c.things.forEach(t => { delete t.of; }); return c; };
+      // With building allowed, walls that only block the way do not count toward the limit on things
+      const build = (b.t.game || {}).build, wallsMost = (build && build.helper_walls) || 0;
+      const sized = g => { if (!build) return MG.check(g, limits);
+        const walls = g.things.filter(t => R.plain(g, t)).length, others = g.things.length - walls;
+        if (others > limits.maxThings) return { ok: false, problems: [`Use at most ${limits.maxThings} things, not counting plain walls. You used ${others}.`] };
+        if (walls > wallsMost) return { ok: false, problems: [`Use at most ${wallsMost} plain walls. You used ${walls}.`] };
+        return MG.check(g, { maxRules: limits.maxRules, maxThings: 999 }); };
       const log = (outcome, game) => {
         run('INSERT INTO place_game_drafts (student_id, place, class_period, description, outcome, game) VALUES (?,?,?,?,?,?)', [b.me.student_id, b.place, b.me.class_period, description, outcome, game ? JSON.stringify(game) : null]);
         // The teacher's list of everything sent to the helper (Island Approvals, Mini games) shows these too
@@ -329,8 +344,9 @@ module.exports = function registerPlaceRoutes(app, deps) {
       };
       let made;
       const mustCarry = carryMode(b.t) === 'required';
-      try { made = await AI.draftGame(description, game => { const g = tidyGame(game), r = MG.check(g, limits);
-        return r.ok && mustCarry && !canCarry(g) ? { ok: false, problems: [CARRY_PROBLEM] } : { ok: r.ok, problems: r.problems }; }, carryMode(b.t) ? CARRY_NOTE : ''); }
+      const notes = [carryMode(b.t) ? CARRY_NOTE : '', build ? wallNote(wallsMost) : ''].filter(Boolean).join('\n\n');
+      try { made = await AI.draftGame(description, game => { const g = tidyGame(game), r = sized(g);
+        return r.ok && mustCarry && !canCarry(g) ? { ok: false, problems: [CARRY_PROBLEM] } : { ok: r.ok, problems: r.problems }; }, notes); }
       catch (e) {
         log('error');
         if (e instanceof AI.HelperError) return res.status(502).json({ error: e.message });

@@ -129,6 +129,13 @@
   .board .cell.ghost { opacity: 0.4; }
   .board .cell.hero { background: #ffcf4a; }
   .board:focus-visible { outline: 3px solid #e0482e; outline-offset: 2px; }
+  /* the room, with the menu of what can be done to it beside it (under it on a narrow window) */
+  .roomrow { display: grid; grid-template-columns: minmax(0, 560px) minmax(170px, 1fr); gap: 12px; align-items: start; } @media (max-width: 900px) { .roomrow { grid-template-columns: minmax(0, 1fr); } }
+  .tools { display: grid; gap: 6px; } .tools .tag { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #333; margin-top: 4px; }
+  .tools button { text-align: left; background: #fff; color: #111; border: 2px solid #14224a; padding: 6px 9px; cursor: pointer; font-size: 0.9rem; line-height: 1.3; }
+  .tools button[aria-pressed="true"] { background: #fff3cf; border-color: #b87a10; box-shadow: inset 0 0 0 2px #b87a10; font-weight: 700; }
+  .tools button .n { color: #555; font-weight: 400; }
+  .board.add .cell:not([data-thing]):hover, .board.add .cell[data-thing=""]:hover { background: #dfe9d6; } .board.remove .cell.can { outline: 2px dashed #a01f12; outline-offset: -3px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 6px; }
   .tiles .tile { text-align: left; white-space: normal; line-height: 1.35; background: #fff; color: #111; border: 2px solid #14224a; padding: 8px 10px; cursor: pointer; font-size: 0.92rem; }
   .tiles .tile.on { background: #fff3cf; border-color: #b87a10; box-shadow: inset 0 0 0 2px #b87a10; }
@@ -184,7 +191,8 @@
 //    One place of a student's island, written one short part at a time and saved in the game as it is typed.
 //    Place 1 (kind 'choice'): the arrival and the player's first choice. The author plays it once for each action; then it is built.
 //    Place 3 (kind 'consequence'): what that choice changed, a scene, and a mini game made from a ready-made game or a
-//    helper draft. One of the two players arrives already holding one thing from the game's room, because of what they did at
+//    helper draft. The author can build on its room from a small menu: walls, another of a gate or hazard already there, and
+//    taking a wall out (game.build in the content file). One of the two players arrives already holding one thing from the game's room, because of what they did at
 //    Place 1 (carry_side, carry_thing). The author plays it once for each opening and survives both times; then it is built.
 //    Which place: ?place=N in the address, or the place the game says this student is on. ──
 const token = localStorage.getItem('token');
@@ -344,7 +352,7 @@ function gamePart() {
   const out = [], touch = () => { queueSave(); drawRail(); };
   const start = g => { if (place.game && place.game.template === g.key) return;
     if (place.game && place.game.template && !confirm('Start over from this game? Your changes to the one you have now will be lost.')) return;
-    place.carry_thing = ''; set('game', StepRules.cleanGame(Object.assign({}, clone(g), { template: g.key }))); drawSection(); };
+    place.carry_thing = ''; set('game', PlaceRules.cleanGame(Object.assign({}, clone(g), { template: g.key }))); drawSection(); };
   if (!PlaceRules.count(place.story)) out.push(el('div', { class: 'note', id: 'game-needs-story' }, el('div', { class: 'tag', text: 'Write your scene first' }), 'Your mini game is made from your scene: what is in the room, what is dangerous, and how a careful reader gets through. ',
     el('button', { class: 'chip', type: 'button', onclick: () => go('story') }, 'Go to the scene')));
   const mode = (T.game || {}).carried, offered = mode === 'required' ? GAMES.filter(g => g.carry !== false || (place.game && place.game.template === g.key)) : GAMES;
@@ -359,7 +367,7 @@ function gamePart() {
       if (PlaceRules.count(text) < HELPER.describe.min_words) { msg.className = 'count over'; msg.textContent = `Describe your game in one sentence first (at least ${HELPER.describe.min_words} words).`; say.focus(); return; }
       if (place.game && place.game.template && !confirm('Ask for a new draft? It takes the place of the game you have now.')) return;
       btn.disabled = true; msg.className = 'count'; msg.textContent = 'The helper is drafting your game. This can take a minute. Keep this page open.';
-      try { await flush(); const r = await api('POST', '/places/mine/' + PLACE + '/game-draft', { description: text }); GAMES = r.games; HELPER = r.helper; place.carry_thing = ''; set('game', StepRules.cleanGame(r.draft)); drawSection();
+      try { await flush(); const r = await api('POST', '/places/mine/' + PLACE + '/game-draft', { description: text }); GAMES = r.games; HELPER = r.helper; place.carry_thing = ''; set('game', PlaceRules.cleanGame(r.draft)); drawSection();
         const m = $('helper-msg'); if (m) { m.className = 'count ok'; m.textContent = 'Your draft is below. Now make it yours.'; } }
       catch (e) { msg.className = 'count over'; msg.textContent = e.message; btn.disabled = false; }
     } }, 'Help me build this');
@@ -376,8 +384,12 @@ function gamePart() {
   const clueLabel = el('label', { text: 'Your survival clue: tap the sentence in your scene that tells a careful reader how to survive' });
   if (!place.game) { out.push(clueLabel, clues); return out; }
   const game = place.game, room = el('div', { id: 'game-room-box' }), rules = el('ol', { class: 'rulelist', id: 'game-rules' }), issue = el('div', { class: 'count', id: 'game-issue', 'aria-live': 'polite' });
-  let sel = null;
-  const drawIssue = () => { const bad = PlaceRules.gameIssues(game, GAMES, (T.game || {}).limits); issue.className = 'count ' + (bad.length ? 'over' : 'ok'); issue.textContent = bad.length ? bad[0] : 'A player can survive this game.'; drawCarry(); };
+  // Building on the room [David, December 30, 2026]: the game the author started from, and what the form lets them do to it
+  const from = GAMES.find(g => g.key === game.template), BUILD = from ? (T.game || {}).build || null : null, own = from ? PlaceRules.cleanGame(from).rules.length : game.rules.length;
+  const sync = () => { if (BUILD) PlaceRules.rebuild(game, from); };
+  // The tool in hand: 'move', 'remove', or a part to add (a key from PlaceRules.parts)
+  let sel = null, tool = 'move';
+  const drawIssue = () => { const bad = PlaceRules.gameIssues(game, GAMES, (T.game || {}).limits, BUILD); issue.className = 'count ' + (bad.length ? 'over' : 'ok'); issue.textContent = bad.length ? bad[0] : 'A player can survive this game.'; drawCarry(); };
   // Your Place 1 choice reaches this room [David, December 29, 2026]: one of the two players arrives already holding one
   // thing that can be picked up here, and the other finds it in the room. Only things with which both can survive are offered.
   const carry = mode ? el('div', { class: 'carry', id: 'carry-box' }) : null;
@@ -400,28 +412,79 @@ function gamePart() {
       el('label', { text: W.what || 'What are they holding?' }), el('div', { class: 'tiles', id: 'carry-things' }, can.map(what)),
       ...[cannot.length ? el('div', { class: 'count', id: 'carry-cannot', text: 'Not offered: ' + cannot.map(x => x.name).join(', ') + '. A player who arrived already holding ' + (cannot.length === 1 ? 'it' : 'one of them') + ' could not survive.' }) : null, line, name].filter(Boolean));
   }
-  const drawRules = () => rules.replaceChildren(...game.rules.map(r => el('li', { text: ruleWords(game, r) })));
-  const drawRoom = () => { room.replaceChildren(gameBoard(game, null, (x, y, id) => {
-    if (id) { sel = sel === id ? null : id; return drawRoom(); }
-    if (!sel) return;
-    if (sel === 'hero') game.start = { x, y }; else { const t = game.things.find(z => z.id === sel); t.x = x; t.y = y; }
-    sel = null; touch(); drawRoom(); }, sel)); drawIssue(); };
-  const things = el('div', { id: 'game-things' }, game.things.map((t, i) => {
-    const emo = el('select', { 'aria-label': `Picture for ${t.name}`, id: `thing-${i}-emoji`, onchange: e => { t.emoji = e.target.value; touch(); drawRoom(); } }, MiniGame.EMOJI.map(m => el('option', { value: m, text: m }))); emo.value = t.emoji;
-    const name = el('input', { type: 'text', id: `thing-${i}-name`, maxlength: '40', 'aria-label': `Name of thing ${i + 1}`, oninput: e => { t.name = e.target.value; touch(); drawRules(); drawCarry(); } }); name.value = t.name;
-    const kids = [emo, name, el('div', { class: 'kind', text: KIND_WORDS[t.type] + (t.hidden ? ' (hidden until a rule makes it appear)' : '') })];
-    if (t.question) { const q = t.question;
-      const prompt = el('input', { type: 'text', id: `thing-${i}-prompt`, maxlength: '200', 'aria-label': `The question ${t.name} asks`, placeholder: 'The question this character asks', oninput: e => { q.prompt = e.target.value; touch(); } }); prompt.value = q.prompt;
-      kids.push(el('div', { class: 'q' }, el('strong', { style: 'font-size:0.85rem', text: 'Asks a question. Mark the right answer.' }), prompt, q.options.map((o, j) => {
-        const radio = el('input', { type: 'radio', name: `thing-${i}-right`, id: `thing-${i}-right-${j}`, 'aria-label': `Answer ${j + 1} is right`, onchange: () => { q.correct_index = j; touch(); drawIssue(); } }); radio.checked = q.correct_index === j;
-        const opt = el('input', { type: 'text', id: `thing-${i}-opt-${j}`, maxlength: '80', 'aria-label': `Answer ${j + 1}`, oninput: e => { q.options[j] = e.target.value; touch(); } }); opt.value = o;
-        return el('div', { class: 'opt' }, radio, opt); }))); }
-    return el('div', { class: 'thing', 'data-thing': t.id }, kids); }));
-  const said = game.rules.map((r, i) => ({ r, i })).filter(z => z.r.then.do === 'message').map(z => {
-    const inp = el('input', { type: 'text', id: `rule-${z.i}-text`, maxlength: '200', oninput: e => { z.r.then.text = e.target.value; touch(); drawRules(); } }); inp.value = z.r.then.text || '';
+  // (a copy follows the rules of the thing it copies, so only the game's own rules are listed)
+  const drawRules = () => rules.replaceChildren(...game.rules.slice(0, own).map(r => el('li', { text: ruleWords(game, r) })),
+    ...(game.things.some(t => t.of !== undefined && t.of !== PlaceRules.WALL) ? [el('li', { id: 'rules-copies', style: 'list-style:none;margin-left:-22px;color:#333', text: 'Anything you added another of follows the same rules as the first one.' })] : []));
+  // The menu beside the room: move, add a wall, add another of something already there, take away
+  const how = el('label', { id: 'room-how' }), tools = BUILD ? el('div', { class: 'tools', id: 'build-tools', role: 'group', 'aria-label': 'What to do in the room' }) : null, said1 = el('div', { class: 'count', id: 'build-msg', role: 'status', 'aria-live': 'polite' });
+  const added = () => game.things.filter(t => t.of !== undefined).length;
+  const say = (text, bad) => { said1.className = 'count' + (bad ? ' over' : ''); said1.textContent = text || ''; };
+  const drawTools = () => {
+    const parts = BUILD ? PlaceRules.parts(game, from) : [], part = parts.find(x => x.key === tool);
+    if (tool !== 'move' && tool !== 'remove' && !part) tool = 'move';
+    how.textContent = tool === 'move' ? 'The room. To move something, tap it, then tap an empty square. The yellow square is where the player starts.'
+      : tool === 'remove' ? 'The room. Tap a wall, or anything you added, to take it away.'
+      : `The room. Tap an empty square to put ${part.kind === 'wall' ? 'a ' + part.name : 'another ' + part.name} there. Tap as many squares as you like.`;
+    if (!tools) return;
+    const btn = (key, id, ...kids) => el('button', { type: 'button', id, 'data-tool': key, 'aria-pressed': tool === key ? 'true' : 'false', onclick: () => { tool = key; sel = null; say(''); drawRoom(); } }, kids);
+    tools.replaceChildren(el('label', { style: 'margin-top:0', text: BUILD.title || 'Build on your room' }), el('div', { class: 'fieldhelp', id: 'build-help', text: BUILD.help || '' }),
+      btn('move', 'tool-move', '✋ Move things'),
+      el('div', { class: 'tag', text: 'Add' }),
+      ...parts.map((x, i) => btn(x.key, 'tool-add-' + i, x.emoji + ' ' + (x.kind === 'wall' ? x.name : 'Another ' + x.name) + ' ', el('span', { class: 'n', text: x.count ? '(' + x.count + ' in the room)' : '' }))),
+      el('div', { class: 'tag', text: 'Take away' }),
+      btn('remove', 'tool-remove', '✖ Take something away'),
+      el('div', { class: 'count', id: 'build-count', text: `You have added ${added()} of ${BUILD.max_added}.` }));
+  };
+  const drawRoom = () => { drawTools();
+    const board = gameBoard(game, null, (x, y, id) => {
+      if (tool === 'move') {
+        if (id) { sel = sel === id ? null : id; return drawRoom(); }
+        if (!sel) return;
+        if (sel === 'hero') game.start = { x, y }; else { const t = game.things.find(z => z.id === sel); t.x = x; t.y = y; }
+        sel = null; touch(); return drawRoom();
+      }
+      if (tool === 'remove') {
+        const t = id && id !== 'hero' ? game.things.find(z => z.id === id) : null;
+        if (!t) return;
+        if (!PlaceRules.removable(game, from, t)) return say(`${t.name} came with your game and does something in it, so it stays. You can move it.`, true);
+        if (place.carry_thing === t.id) place.carry_thing = '';
+        game.things.splice(game.things.indexOf(t), 1); sync(); say(`Took away ${t.name}.`); touch(); drawThings(); drawRules(); return drawRoom();
+      }
+      // adding: a wall, or another of something already in the room
+      if (id) return say('That square is taken. Tap an empty one.', true);
+      if (added() >= BUILD.max_added) return say(`You have added ${BUILD.max_added} things, which is the most. Take something away first.`, true);
+      const part = PlaceRules.parts(game, from).find(z => z.key === tool);
+      game.things.push({ id: PlaceRules.newId(game), name: part.name, emoji: part.emoji, type: part.kind === 'wall' ? 'obstacle' : game.things.find(z => z.id === part.of).type, x, y, hidden: false, of: part.of });
+      sync(); say(''); touch(); drawThings(); drawRules(); drawRoom();
+    }, sel);
+    if (tool !== 'move') { board.classList.add(tool === 'remove' ? 'remove' : 'add'); if (tool === 'remove') board.querySelectorAll('.cell').forEach(c => { const t = game.things.find(z => z.id === c.getAttribute('data-thing')); if (t && PlaceRules.removable(game, from, t)) c.classList.add('can'); }); }
+    room.replaceChildren(board); drawIssue(); };
+  // Make it yours. Walls that only block the way share one line for each look of wall, and a copy has no line of its
+  // own: it takes the name and picture of the thing it copies.
+  const things = el('div', { id: 'game-things' });
+  const drawThings = () => { const tpl = from ? PlaceRules.cleanGame(from) : null, groups = {}, rows = [];
+    const isWall = t => !!tpl && !!BUILD && (t.of === PlaceRules.WALL || (t.of === undefined && PlaceRules.plain(tpl, tpl.things.find(z => z.id === t.id))));
+    game.things.forEach((t, i) => {
+      if (t.of !== undefined && t.of !== PlaceRules.WALL) return;
+      if (isWall(t)) { const k = t.name + '|' + t.emoji; if (groups[k]) return groups[k].all.push(t); groups[k] = { t, i, all: [t] }; return rows.push(groups[k]); }
+      rows.push({ t, i, all: [t] }); });
+    things.replaceChildren(...rows.map(({ t, i, all }) => {
+      const copies = game.things.filter(z => z.of === t.id).length, many = all.length + copies;
+      const emo = el('select', { 'aria-label': `Picture for ${t.name}`, id: `thing-${i}-emoji`, onchange: e => { all.forEach(z => { z.emoji = e.target.value; }); sync(); touch(); drawRoom(); } }, MiniGame.EMOJI.map(m => el('option', { value: m, text: m }))); emo.value = t.emoji;
+      const name = el('input', { type: 'text', id: `thing-${i}-name`, maxlength: '40', 'aria-label': `Name of thing ${i + 1}`, oninput: e => { all.forEach(z => { z.name = e.target.value; }); sync(); touch(); drawRules(); drawCarry(); drawTools(); } }); name.value = t.name;
+      const kids = [emo, name, el('div', { class: 'kind', text: KIND_WORDS[t.type] + (t.hidden ? ' (hidden until a rule makes it appear)' : '') + (many > 1 ? ` · ${many} in the room` : '') })];
+      if (t.question) { const q = t.question;
+        const prompt = el('input', { type: 'text', id: `thing-${i}-prompt`, maxlength: '200', 'aria-label': `The question ${t.name} asks`, placeholder: 'The question this character asks', oninput: e => { q.prompt = e.target.value; touch(); } }); prompt.value = q.prompt;
+        kids.push(el('div', { class: 'q' }, el('strong', { style: 'font-size:0.85rem', text: 'Asks a question. Mark the right answer.' }), prompt, q.options.map((o, j) => {
+          const radio = el('input', { type: 'radio', name: `thing-${i}-right`, id: `thing-${i}-right-${j}`, 'aria-label': `Answer ${j + 1} is right`, onchange: () => { q.correct_index = j; touch(); drawIssue(); } }); radio.checked = q.correct_index === j;
+          const opt = el('input', { type: 'text', id: `thing-${i}-opt-${j}`, maxlength: '80', 'aria-label': `Answer ${j + 1}`, oninput: e => { q.options[j] = e.target.value; touch(); } }); opt.value = o;
+          return el('div', { class: 'opt' }, radio, opt); }))); }
+      return el('div', { class: 'thing', 'data-thing': t.id, 'data-count': String(many) }, kids); })); };
+  const said = game.rules.slice(0, own).map((r, i) => ({ r, i })).filter(z => z.r.then.do === 'message').map(z => {
+    const inp = el('input', { type: 'text', id: `rule-${z.i}-text`, maxlength: '200', oninput: e => { z.r.then.text = e.target.value; sync(); touch(); drawRules(); } }); inp.value = z.r.then.text || '';
     return [el('label', { for: `rule-${z.i}-text`, text: `What the player is told in rule ${z.i + 1} below (a nudge toward your scene, not the answer)` }), inp]; });
-  drawRoom(); drawRules();
-  out.push(el('label', { text: 'The room. To move something, tap it, then tap an empty square. The yellow square is where the player starts.' }), room, issue,
+  drawThings(); drawRoom(); drawRules();
+  out.push(how, tools ? el('div', { class: 'roomrow' }, el('div', {}, room, issue, said1), tools) : room, tools ? null : issue,
     el('label', { text: 'Make it yours: rename each thing so it belongs in your scene, and choose its picture' }), things, ...said.flat(),
     el('label', { text: 'How your game is won and lost (these rules come with the game you started from)' }), rules, carry, clueLabel, clues);
   return out;

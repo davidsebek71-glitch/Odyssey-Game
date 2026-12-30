@@ -85,20 +85,24 @@
 
   // ── A mini game inside a step ──────────────────────────────────────────────
   // The game as it is stored: only what the engine understands, each value of the right type. Student input is never run as code.
-  function cleanGame(g) {
+  // `o` (optional, used by a place of an island: public/js/place_rules.js): maxThings and maxRules raise how much of a
+  // game is kept (12 of each without it), and of: true keeps each added thing's `of` (what it is another one of).
+  function cleanGame(g, o) {
     if (!g || typeof g !== 'object' || !MG) return null;
+    o = o || {};
     var s = function (v, max) { return typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : ''; };
     var id = function (v) { return s(v, 20).replace(/[^a-z0-9_]/gi, ''); }, num = function (v) { return Number.isInteger(v) ? v : 0; };
-    var things = (Array.isArray(g.things) ? g.things : []).slice(0, 12).map(function (t) {
+    var things = (Array.isArray(g.things) ? g.things : []).slice(0, o.maxThings || 12).map(function (t) {
       t = t || {};
       var out = { id: id(t.id), name: s(t.name, 40), emoji: MG.EMOJI.indexOf(t.emoji) !== -1 ? t.emoji : '⭐', type: MG.TYPES.indexOf(t.type) !== -1 ? t.type : 'item', x: num(t.x), y: num(t.y), hidden: !!t.hidden };
       if (t.question && out.type === 'character') {
         var opts = (Array.isArray(t.question.options) ? t.question.options : []).slice(0, 4).map(function (o) { return s(o, 80); }), ci = t.question.correct_index;
         out.question = { prompt: s(t.question.prompt, 200), options: opts, correct_index: Number.isInteger(ci) && ci >= 0 && ci < opts.length ? ci : null };
       }
+      if (o.of && typeof t.of === 'string') out.of = id(t.of);
       return out;
     });
-    var rules = (Array.isArray(g.rules) ? g.rules : []).slice(0, 12).map(function (r) {
+    var rules = (Array.isArray(g.rules) ? g.rules : []).slice(0, o.maxRules || 12).map(function (r) {
       var w = (r && r.when) || {}, th = (r && r.then) || {}, out = { when: { event: s(w.event, 20), thing: id(w.thing) }, then: { do: s(th.do, 20) } };
       if (w.answer === 'correct' || w.answer === 'wrong') out.when.answer = w.answer;
       if (r && r.if && r.if.carrying) out.if = r.if.not ? { carrying: id(r.if.carrying), not: true } : { carrying: id(r.if.carrying) };

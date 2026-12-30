@@ -2,7 +2,8 @@
 // that has a form switched on: the rules as pure functions; Place 3 waiting for Place 1; the island moving on to it;
 // a mini game from a ready-made game; surviving it for each opening, checked by the server; a game that is not one
 // of the author's own; one player arriving already holding something from the room, and each opening replayed from
-// its own start; the helper (off, on, its limits, what is sent); the teacher reading it; the Test Period reset.
+// its own start; building on the room (walls, another of a gate, a wall taken out); the helper (off, on, its limits,
+// what is sent, a maze of walls); the teacher reading it; the Test Period reset.
 const fs = require('fs');
 const ENV = require('../lib/env');
 const R = require(ENV.REPO + '/public/js/place_rules');
@@ -59,6 +60,37 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: holdi
     'names, pictures and positions may change, and a change to the game asks for another play');
   const win = MG.findWin(LATER.game).moves;
   check(R.won(LATER, win) && !R.won(LATER, ['up', 'up']) && !R.won(LATER, null) && !R.won({ ...LATER, game: null }, win), 'surviving is worked out by replaying the moves');
+
+  // ── Building on the room: walls, another of something already there, a wall taken out
+  const BUILD = T.game.build, FROM = GAMES[0], wallAt = (g, x, y) => g.things.push({ id: R.newId(g), name: 'Wall', emoji: '🧱', type: 'obstacle', x, y, hidden: false, of: R.WALL });
+  const room = () => R.cleanGame(LATER.game), issues = (g, b) => R.gameIssues(R.cleanGame(g), GAMES, T.game.limits, b === undefined ? BUILD : b);
+  const big = { ...FROM, things: FROM.things.concat(Array.from({ length: 12 }, (_, i) => ({ id: 'more' + i, name: 'Wall', emoji: '🧱', type: 'obstacle', x: i, y: 0, hidden: false, of: R.WALL }))) };
+  check(BUILD.max_added === 40 && BUILD.helper_walls === 30 && SR.cleanGame(big).things.length === 12 && SR.cleanGame(big).things.every(t => !('of' in t)) && R.cleanGame(big).things.length === 22 && R.cleanGame(big).things[21].of === 'WALL' && !('of' in R.cleanGame(big).things[0]),
+    'a place keeps a bigger game and the mark on each added thing; the older mini games still keep twelve things and no mark');
+  check(R.parts(room(), FROM).map(p => p.key + ':' + p.count).join() === 'wall:Wall|🧱:7,copy:gate:1,copy:exit:1' && R.plain(room(), room().things[2]) && !R.plain(room(), room().things[1]) && R.copyable(room(), room().things[1]) && !R.copyable(room(), room().things[0]),
+    'the menu for The Locked Gate: walls, another Gate, another Way out. The key cannot be added again');
+  const built = room(); wallAt(built, 4, 4); wallAt(built, 4, 5); built.things.push({ id: R.newId(built), name: '', emoji: '⭐', type: 'obstacle', x: 5, y: 6, hidden: false, of: 'gate' }); R.rebuild(built, FROM);
+  check(built.things.length === 13 && built.rules.length === 5 && built.things[12].name === 'Gate' && built.things[12].emoji === '🚪' && built.rules[3].when.thing === 'x3' && built.rules[3].then.thing === 'x3' && built.rules[3].if.carrying === 'key' && built.rules[4].then.text === built.rules[1].then.text,
+    'another Gate takes the first one\'s name and picture, and follows the same rules');
+  check(issues(built).length === 0 && /no longer matches/.test(issues(built, null)[0]) && R.shapeIssue(room(), FROM, null) === '' && keys(R.check({ ...LATER, game: built }, T, {}, ctx)) === 'played', 'a room that was built on passes the list, where the form allows building');
+  let held2 = MG.newState(built, ['key']); held2.px = 4; held2.py = 6; held2 = MG.step(built, held2, 1, 0);
+  check(held2.things.x3.visible === false && held2.things.gate.visible === true && MG.step(built, { ...MG.newState(built), px: 4, py: 6 }, 1, 0).messages[0] === built.rules[1].then.text, 'the second gate opens for a player carrying the key, and says the same words to one who is not');
+  built.rules[1].then.text = 'Locked. Read the sign again.'; built.things[1].name = 'Bronze door'; R.rebuild(built, FROM);
+  check(built.rules[4].then.text === 'Locked. Read the sign again.' && built.things[12].name === 'Bronze door' && issues(built).length === 0, 'reworded and renamed, the copy follows');
+  const shut = room(); [[0, 5], [1, 5], [2, 5], [2, 6], [2, 7], [0, 7]].forEach(([x, y]) => wallAt(shut, x, y)); R.rebuild(shut, FROM);
+  check(/No one can survive/.test(issues(shut)[0]), 'walls that shut the player in are caught: ' + issues(shut)[0]);
+  const crowd = room(); for (let i = 0; i < 41; i++) wallAt(crowd, i % 7, 0 + Math.floor(i / 7)); R.rebuild(crowd, FROM);
+  check(issues(crowd)[0] === 'You have added 41 things to the room. 40 is the most. Take some away.', 'no more than 40 things can be added: ' + issues(crowd)[0]);
+  const noWall = room(); noWall.things = noWall.things.filter(t => t.id !== 'wall3'); const noGate = room(); noGate.things = noGate.things.filter(t => t.id !== 'gate');
+  check(issues(noWall).length === 0 && /no longer matches/.test(issues(noWall, null)[0]) && /no longer matches/.test(issues(noGate)[0]) && R.removable(built, FROM, built.things[10]) && R.removable(built, FROM, built.things[2]) && !R.removable(built, FROM, built.things[1]) && !R.removable(built, FROM, built.things[0]),
+    'a wall that came with the game can be taken out; the gate and the key cannot');
+  const secondKey = room(); secondKey.things.push({ id: 'x1', name: 'Bronze key', emoji: '🗝️', type: 'item', x: 3, y: 3, hidden: false, of: 'key' });
+  const noRules = room(); noRules.things.push({ id: 'x1', name: 'Gate', emoji: '🚪', type: 'obstacle', x: 5, y: 6, hidden: false, of: 'gate' });
+  const hiddenWall = room(); hiddenWall.things.push({ id: 'x1', name: 'Wall', emoji: '🧱', type: 'obstacle', x: 5, y: 6, hidden: true, of: 'WALL' });
+  const sameId = room(); sameId.things.push({ id: 'key', name: 'Wall', emoji: '🧱', type: 'obstacle', x: 5, y: 6, hidden: false, of: 'WALL' });
+  check([secondKey, noRules, hiddenWall, sameId].every(g => /no longer matches/.test(issues(g)[0])), 'a second key, a copy without its rules, a hidden wall and a borrowed id are all refused');
+  const sumBuilt = R.summary({ ...LATER, game: built }, 'consequence', { first: CHOICE });
+  check(/Things in it: Bronze key, Bronze door ×2, Wall ×9, Way out\./.test(sumBuilt) && /Words in it: Locked\. Read the sign again\.\n/.test(sumBuilt + '\n'), 'the teacher\'s reading counts the walls and says a copy\'s words once');
 
   // ── The Place 1 choice reaches the room: one player arrives already holding something
   const short = MG.findWin(LATER.game, undefined, ['key']).moves, bare = { ...LATER, carry_side: '', carry_thing: '' };
@@ -196,8 +228,16 @@ const LATER = { place_name: 'The Drowned Orchard', x: 60, y: 55, a_before: holdi
   check(r.status === 422 && /nothing a player could arrive already holding/.test(r.error) && r.helper.left === 1 && sent2.length === 2 && /needs at least one item/.test(JSON.stringify(sent2[1].body.messages[2])), 'a draft with nothing to pick up is sent back to the helper once, then thrown away without using one up: ' + r.error);
   r = await draft('Please refuse this game about the fleece and the king today.');
   check(r.status === 502, 'when the helper declines, the student is told: ' + r.error);
-  r = await draft('The hero carries the fleece past the king and out to the harbor.');
+  const before3 = JSON.parse(fs.readFileSync(ENV.MOCK_LOG)).length;
+  r = await draft('The hero carries the fleece through a hedgemaze past the king to the harbor.');
+  const sent3 = JSON.parse(fs.readFileSync(ENV.MOCK_LOG)).slice(before3);
   check(r.status === 200 && r.helper.left === 0 && r.games.length === GAMES.length + 2, 'the second draft is the last');
+  check(r.draft.things.length === 19 && r.draft.things.filter(t => t.name === 'Hedge').length === 16 && r.draft.things.every(t => !('of' in t)) && sent3.length === 1 && /WALLS AND MAZES/.test(sent3[0].body.system) && /up to 30 plain walls/.test(sent3[0].body.system) && /TWO KINDS OF READER/.test(sent3[0].body.system),
+    'the helper may lay out a maze: plain walls do not count toward its twelve things, and its instructions say so');
+  const mazeGame = R.cleanGame(r.draft); mazeGame.things[0].name = 'The storm god\'s lamp'; mazeGame.things = mazeGame.things.filter(t => t.id !== 'hedge5'); mazeGame.things.push({ id: 'x1', name: 'Hedge', emoji: '🌳', type: 'obstacle', x: 9, y: 2, hidden: false, of: 'WALL' });
+  r = await save({ ...MINE, game: mazeGame });
+  check(r.item.left === 0 && r.item.data.game.things.length === 19 && r.item.data.game.things[18].of === 'WALL' && r.item.changed, 'a student can take a hedge out of the helper\'s maze and plant one somewhere else: ' + r.item.left);
+  r = await save(MINE); check(!r.item.changed, 'put back as it was built, nothing is waiting to be played');
   r = await draft('The hero carries the fleece past the king one more time today.');
   check(r.status === 429 && /used your 2 helper drafts/.test(r.error), 'then the helper says so: ' + r.error);
   r = await call(TT, 'GET', '/teacher/ai-helper?period=Test');
