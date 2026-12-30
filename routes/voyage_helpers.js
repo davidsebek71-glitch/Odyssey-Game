@@ -25,7 +25,9 @@ module.exports = function voyageHelpers({ query, run }) {
     run('UPDATE voyage_tokens SET balance = MAX(0, balance + ?), updated_at = CURRENT_TIMESTAMP WHERE alliance_id = ?', [delta, allianceId]);
     return getBalance(allianceId);
   }
-  // Points with a ledger entry, like the rest of the game
+  // OLD alliance-pool points. Since launch set P4 the islands layer awards points to
+  // students through routes/points.js. This is kept only for the parked built-in
+  // monster battles (routes/monsters.js), which are switched off for the launch set.
   function addPoints(allianceId, studentId, amount, category, reason, teacherId = null) {
     if (!allianceId || !amount) return;
     run('UPDATE alliances SET total_points = total_points + ? WHERE alliance_id = ?', [amount, allianceId]);
